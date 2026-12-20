@@ -17,13 +17,14 @@ Funzionalità:
 """
 
 import asyncio
+from collections import deque
 import json
 import logging
 import os
 import re
 import random
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Deque, Dict, List, Optional, Tuple
 
 import aiohttp
 from central_hub import hub
@@ -105,6 +106,43 @@ class FranchinoBrain:
         self._session_loop: Optional[asyncio.AbstractEventLoop] = None
         self._status_ok_at: float = 0.0
         self._warmed: bool = False
+        # Memoria conversazionale breve per utente (max 3 turni, TTL 3 minuti)
+        self._user_history: Dict[str, Deque[Tuple[float, str, str]]] = {}
+        self._history_max_turns: int = 3
+        self._history_ttl: float = 180.0
+
+    def get_user_history_messages(self, user_id: str) -> List[Dict[str, str]]:
+        """Restituisce i turni conversazionali recenti non scaduti per `user_id`."""
+        uid = str(user_id)
+        dq = self._user_history.get(uid)
+        if not dq:
+            return []
+        now = time.monotonic()
+        while dq and (now - dq[0][0]) > self._history_ttl:
+            dq.popleft()
+        msgs: List[Dict[str, str]] = []
+        for _, u_txt, a_txt in dq:
+            if u_txt:
+                msgs.append({"role": "user", "content": u_txt[:140]})
+            if a_txt:
+                msgs.append({"role": "assistant", "content": a_txt[:140]})
+        return msgs
+
+    def record_user_turn(self, user_id: str, user_text: str, assistant_reply: str) -> None:
+        """Salva l'ultimo turno conversazionale dell'utente."""
+        uid = str(user_id)
+        dq = self._user_history.get(uid)
+        if dq is None:
+            dq = deque(maxlen=self._history_max_turns)
+            self._user_history[uid] = dq
+        dq.append((time.monotonic(), (user_text or "").strip(), (assistant_reply or "").strip()))
+
+    def clear_user_history(self, user_id: Optional[str] = None) -> None:
+        """Pulisce la memoria conversazionale di un utente o di tutti."""
+        if user_id is None:
+            self._user_history.clear()
+        else:
+            self._user_history.pop(str(user_id), None)
 
     def _get_session(self) -> aiohttp.ClientSession:
         """Restituisce la sessione aiohttp condivisa, ricreandola se chiusa o su un altro loop."""
@@ -226,11 +264,42 @@ class FranchinoBrain:
             latency.mark("llm")
             latency.note("engine", "heuristic")
             latency.set_intent(decision.get("intent") or "")
+            self.record_user_turn(user_id, text, decision.get("voice_reply") or decision.get("chat_reply") or "")
             return decision
+
+        # Cache semantica degli intenti su Central Hub (zero LLM su richieste ripetute non-volatili)
+        try:
+            cached_hit = hub.lookup_cached_intent(text, min_similarity=0.92)
+            if cached_hit and cached_hit.get("intent") in ("play_music", "wiki_guide"):
+                meta = cached_hit.get("metadata") or {}
+                cached_decision = {
+                    "intent": cached_hit["intent"],
+                    "music_query": meta.get("music_query"),
+                    "wiki_topic": meta.get("wiki_topic"),
+                    "sport_query": meta.get("sport_query"),
+                    "voice_reply": cached_hit.get("voice_summary") or "Subito fratello!",
+                    "chat_reply": cached_hit.get("ai_response") or cached_hit.get("voice_summary") or "Subito!",
+                }
+                latency.mark("llm")
+                latency.note("engine", "hub_cache")
+                latency.set_intent(cached_decision["intent"])
+                self.record_user_turn(user_id, text, cached_decision["voice_reply"])
+                return cached_decision
+        except Exception as ce:
+            logger.debug(f"Lookup cache hub non riuscito: {ce}")
 
         prompt = f"L'utente {user_name} ha detto a voce: \"{text}\"."
         if current_song_title:
             prompt += f" (In questo momento in console sta suonando: '{current_song_title}')"
+
+        # Few-shot dinamico da interazioni simili nell'Hub
+        try:
+            examples = hub.find_few_shot_examples(text, limit=2, min_similarity=0.55)
+            if examples:
+                ex_lines = "; ".join(f'"{e["query"]}" -> {e["intent"]}' for e in examples)
+                prompt += f"\n[ESEMPI SIMILI DAL SERVER]: {ex_lines}"
+        except Exception as fe:
+            logger.debug(f"Few-shot hub non applicato: {fe}")
 
         # RAG (Retrieval-Augmented Generation) per UO Outlands da SQLite Locale
         try:
@@ -251,12 +320,12 @@ class FranchinoBrain:
             logger.debug(f"Nota memoria non applicata: {e}")
 
         try:
+            messages = [{"role": "system", "content": FRANCHINO_SYSTEM_PROMPT}]
+            messages.extend(self.get_user_history_messages(user_id))
+            messages.append({"role": "user", "content": prompt})
             payload = {
                 "model": self.model,
-                "messages": [
-                    {"role": "system", "content": FRANCHINO_SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
-                ],
+                "messages": messages,
                 "format": "json",
                 "stream": True,
                 "keep_alive": BRAIN_KEEP_ALIVE,
@@ -276,6 +345,7 @@ class FranchinoBrain:
             if decision is not None:
                 latency.note("engine", "gemma2:2b")
                 latency.set_intent(decision.get("intent") or "")
+                self.record_user_turn(user_id, text, decision.get("voice_reply") or decision.get("chat_reply") or "")
                 # Archivia nell'Hub Centrale
                 asyncio.create_task(
                     hub.archive_interaction(
@@ -300,6 +370,7 @@ class FranchinoBrain:
 
         fallback = self._fallback_heuristic_intent(text, user_name)
         latency.note("engine", "heuristic_fallback")
+        self.record_user_turn(user_id, text, fallback.get("voice_reply") or fallback.get("chat_reply") or "")
         asyncio.create_task(
             hub.archive_interaction(
                 user_id=user_id,

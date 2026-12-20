@@ -117,7 +117,28 @@ class TestSportsScraperEngine(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_serie_a_returns_serie_a_fixtures(self):
         """'chi gioca in serie a stasera?' deve restituire incontri di Serie A (anche il prossimo turno se oggi riposa)."""
-        res = await sports_scraper.search_event("chi gioca in serie a stasera?")
+        fake_serie_a = [{
+            "id": "sa_1",
+            "sport": "Calcio",
+            "sport_emoji": "⚽",
+            "league": "Serie A",
+            "title": "Milan vs Inter",
+            "home": "Milan",
+            "away": "Inter",
+            "score": "0-0",
+            "time": "20:45",
+            "status": "⏰ 20:45",
+            "is_live": False,
+            "is_completed": False,
+            "datetime": datetime.now(timezone.utc),
+            "url": "https://web01.madplay77.ru/it/football/serie-a-1/milan-vs-inter.html",
+            "palinsesto_url": "https://web01.madplay77.ru/it/football.html",
+            "tv_channels": "DAZN",
+            "stream_url": "",
+        }]
+        with patch.object(sports_scraper, "get_live_matches", new=AsyncMock(return_value=[])), \
+             patch.object(sports_scraper, "fetch_league_events", new=AsyncMock(return_value=fake_serie_a)):
+            res = await sports_scraper.search_event("chi gioca in serie a stasera?")
         self.assertTrue(res.get("found"))
         self.assertGreater(len(res.get("matches", [])), 0)
         first = res["matches"][0]
@@ -125,7 +146,28 @@ class TestSportsScraperEngine(unittest.IsolatedAsyncioTestCase):
 
     async def test_search_euroleague_matches(self):
         """'chi gioca in eurolega stasera' deve trovare i match di Euroleague con sintesi per il parquet europeo."""
-        res = await sports_scraper.search_event("chi gioca in eurolega stasera")
+        fake_euroleague = [{
+            "id": "el_1",
+            "sport": "Basket",
+            "sport_emoji": "🏀",
+            "league": "Euroleague",
+            "title": "Olimpia Milano vs Real Madrid",
+            "home": "Olimpia Milano",
+            "away": "Real Madrid",
+            "score": "0-0",
+            "time": "20:30",
+            "status": "⏰ 20:30",
+            "is_live": False,
+            "is_completed": False,
+            "datetime": datetime.now(timezone.utc),
+            "url": "https://web01.madplay77.ru/it/basketball/euroleague-1/olimpia-milano-vs-real-madrid.html",
+            "palinsesto_url": "https://web01.madplay77.ru/it/basketball.html",
+            "tv_channels": "Sky Sport",
+            "stream_url": "",
+        }]
+        with patch.object(sports_scraper, "get_live_matches", new=AsyncMock(return_value=[])), \
+             patch.object(sports_scraper, "fetch_league_events", new=AsyncMock(return_value=fake_euroleague)):
+            res = await sports_scraper.search_event("chi gioca in eurolega stasera")
         self.assertTrue(res.get("found"))
         self.assertGreater(len(res.get("matches", [])), 0)
         self.assertTrue(any("Euroleague" in m.get("league", "") for m in res["matches"]))
@@ -222,6 +264,9 @@ class TestSportsScraperEngine(unittest.IsolatedAsyncioTestCase):
 # 3. TEST PERSONALITÀ E VOCALIST CARISMA IN BRAIN.PY
 # ==============================================================================
 class TestFranchinoBrainPersona(unittest.IsolatedAsyncioTestCase):
+
+    async def asyncTearDown(self):
+        await brain.close()
 
     async def test_brain_offline_heuristic_chat_warmth(self):
         """Verifica che le risposte chat abbiano calore umano, empatia e gergo da Vocalist."""

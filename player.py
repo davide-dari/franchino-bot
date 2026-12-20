@@ -83,6 +83,102 @@ def _tts_cache_key(text: str, dramatic_fable: bool = False) -> str:
     return hashlib.md5(f"vocalist_v2_{text.strip().lower()}_{dramatic_fable}".encode("utf-8")).hexdigest()
 
 
+VOICE_OVERRIDES_DIR = os.getenv(
+    "FRANCHINO_VOICE_OVERRIDES_DIR",
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds", "franchino", "custom"),
+)
+
+
+def _build_tts_af_chain(
+    used_gtts_fallback: bool = False,
+    vocalist_mode: bool = True,
+    dramatic_fable: bool = False,
+) -> str:
+    """Costruisce la catena di filtri FFmpeg 'Franchino il Vocalist'."""
+    filters = []
+    if used_gtts_fallback:
+        filters.append("asetrate=24000*0.78,aresample=48000,atempo=1.22")
+
+    filters.append("equalizer=f=250:t=q:w=1.0:g=-3")
+    filters.append("equalizer=f=500:t=q:w=1.2:g=1.5")
+    filters.append("equalizer=f=2000:t=q:w=1.2:g=-2.5")
+    filters.append("equalizer=f=4000:t=q:w=1.5:g=-2")
+    filters.append("acompressor=threshold=-16dB:ratio=4:attack=5:release=50:makeup=3")
+
+    if vocalist_mode:
+        if dramatic_fable:
+            filters.append("aecho=0.8:0.75:165|330:0.36|0.18")
+        else:
+            filters.append("aecho=0.8:0.75:140|280:0.28|0.14")
+    filters.append("volume=1.4")
+    return ",".join(filters)
+
+
+def tts_dsp_cache_path(
+    text: str,
+    dramatic_fable: bool = False,
+    vocalist_mode: bool = True,
+    gtts: bool = False,
+) -> str:
+    """Path del file TTS già processato con la catena DSP (zero filtri a runtime)."""
+    v_flag = "v1" if vocalist_mode else "v0"
+    g_flag = ".gtts" if gtts else ""
+    return os.path.join(TTS_CACHE_DIR, f"tts_{_tts_cache_key(text, dramatic_fable)}_{v_flag}{g_flag}.dsp.mp3")
+
+
+def find_cached_dsp_tts(
+    text: str,
+    dramatic_fable: bool = False,
+    vocalist_mode: bool = True,
+) -> Optional[str]:
+    """Cerca il file TTS post-DSP già renderizzato in cache."""
+    for gtts in (False, True):
+        p = tts_dsp_cache_path(text, dramatic_fable, vocalist_mode, gtts=gtts)
+        try:
+            if os.path.isfile(p) and os.path.getsize(p) > 100:
+                return p
+        except OSError:
+            pass
+    return None
+
+
+async def render_dsp_tts_cache(
+    src_path: str,
+    text: str,
+    dramatic_fable: bool = False,
+    vocalist_mode: bool = True,
+    used_gtts: bool = False,
+) -> Optional[str]:
+    """Pre-renderizza in background la catena DSP su disco per i playback successivi."""
+    dest_path = tts_dsp_cache_path(text, dramatic_fable, vocalist_mode, gtts=used_gtts)
+    try:
+        if os.path.isfile(dest_path) and os.path.getsize(dest_path) > 100:
+            return dest_path
+        af_chain = _build_tts_af_chain(used_gtts, vocalist_mode, dramatic_fable)
+        proc = await asyncio.create_subprocess_exec(
+            "ffmpeg",
+            "-y",
+            "-i",
+            src_path,
+            "-vn",
+            "-af",
+            af_chain,
+            "-c:a",
+            "libmp3lame",
+            "-q:a",
+            "2",
+            dest_path,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        await asyncio.wait_for(proc.wait(), timeout=15.0)
+        if proc.returncode == 0 and os.path.isfile(dest_path) and os.path.getsize(dest_path) > 100:
+            return dest_path
+    except Exception:
+        pass
+    return None
+
+
 def tts_cache_path(text: str, dramatic_fable: bool = False, gtts: bool = False) -> str:
     """Path del file in cache. Il suffisso distingue la voce edge-tts da quella gTTS.
 
@@ -95,7 +191,17 @@ def tts_cache_path(text: str, dramatic_fable: bool = False, gtts: bool = False) 
 
 
 def find_cached_tts(text: str, dramatic_fable: bool = False) -> Tuple[Optional[str], bool]:
-    """Cerca la frase in cache. Ritorna (path, usato_gtts) oppure (None, False)."""
+    """Cerca la frase in cache (prima override voce reale, poi edge-tts/gTTS). Ritorna (path, usato_gtts)."""
+    key = _tts_cache_key(text, dramatic_fable)
+    if VOICE_OVERRIDES_DIR:
+        for ext in (".mp3", ".wav"):
+            override_path = os.path.join(VOICE_OVERRIDES_DIR, f"tts_{key}{ext}")
+            try:
+                if os.path.isfile(override_path) and os.path.getsize(override_path) > 100:
+                    return override_path, False
+            except OSError:
+                pass
+
     edge_path = tts_cache_path(text, dramatic_fable, gtts=False)
     try:
         if os.path.isfile(edge_path) and os.path.getsize(edge_path) > 100:
@@ -187,15 +293,20 @@ async def warm_tts_cache(phrases: Optional[Tuple[str, ...]] = None) -> int:
 
     generati = 0
     for phrase in phrases:
-        cached, _ = find_cached_tts(phrase, False)
-        if cached:
-            continue
-        try:
-            path, _ = await generate_tts_file(phrase, False)
-            if path:
-                generati += 1
-        except Exception as e:
-            logger.debug(f"Warm TTS fallito per '{phrase[:30]}': {e}")
+        cached, used_gtts = find_cached_tts(phrase, False)
+        if not cached:
+            try:
+                cached, used_gtts = await generate_tts_file(phrase, False)
+                if cached:
+                    generati += 1
+            except Exception as e:
+                logger.debug(f"Warm TTS fallito per '{phrase[:30]}': {e}")
+                continue
+        if cached and not find_cached_dsp_tts(phrase, False, True):
+            try:
+                await render_dsp_tts_cache(cached, phrase, dramatic_fable=False, vocalist_mode=True, used_gtts=used_gtts)
+            except Exception:
+                pass
 
     if generati:
         logger.info(f"🔊 Cache TTS preriscaldata: {generati} frasi canoniche pronte a latenza zero.")
@@ -709,38 +820,23 @@ class GuildPlayer:
                 self.bot.loop.call_soon_threadsafe(done_ev.set)
 
             try:
-                # Catena DSP "Franchino il Vocalist":
-                # - Calore ed effetto prossimità da microfono club a condensatore (140Hz a +5dB)
-                # - Taglio inscatolamento e risonanza medio-bassa (450Hz a -2.5dB)
-                # - Presenza e graffio microfonico da console DJ (3200Hz a +4dB)
-                # - Brillantezza ed aria sulle alte frequenze (9500Hz a +2dB)
-                # - Compressore/Limiter analogico broadcast (voce solida, presente e mai saturata)
-                # - Eco/Delay ritmico da console live (Franchino signature club delay)
-                filters = []
-                if used_gtts_fallback:
-                    filters.append("asetrate=24000*0.78,aresample=48000,atempo=1.22")
-
-                # Equalizzatore tarato sulle registrazioni vere (LTAS di 16,2 s di
-                # parlato): la sintesi ha energia in eccesso fra 250 Hz e 4 kHz.
-                # Catena misurata a 1,16 dB di distanza dal riferimento reale
-                # (era 2,24 dB senza equalizzazione, 1,72 con la precedente).
-                filters.append("equalizer=f=250:t=q:w=1.0:g=-3")
-                filters.append("equalizer=f=500:t=q:w=1.2:g=1.5")
-                filters.append("equalizer=f=2000:t=q:w=1.2:g=-2.5")
-                filters.append("equalizer=f=4000:t=q:w=1.5:g=-2")
-
-                # Compressore analogico broadcast live
-                filters.append("acompressor=threshold=-16dB:ratio=4:attack=5:release=50:makeup=3")
-
-                if getattr(self, "vocalist_mode", True):
-                    if dramatic_fable:
-                        filters.append("aecho=0.8:0.75:165|330:0.36|0.18")
-                    else:
-                        filters.append("aecho=0.8:0.75:140|280:0.28|0.14")
-                filters.append("volume=1.4")
-                af_chain = ",".join(filters)
-
-                source = discord.FFmpegPCMAudio(tts_file, options=f'-vn -af "{af_chain}"')
+                vocalist_mode = getattr(self, "vocalist_mode", True)
+                dsp_cached = find_cached_dsp_tts(text, dramatic_fable, vocalist_mode)
+                if dsp_cached:
+                    source = discord.FFmpegPCMAudio(dsp_cached, options="-vn")
+                else:
+                    af_chain = _build_tts_af_chain(used_gtts_fallback, vocalist_mode, dramatic_fable)
+                    source = discord.FFmpegPCMAudio(tts_file, options=f'-vn -af "{af_chain}"')
+                    # Pre-renderizza in background la versione post-DSP per le riproduzioni future
+                    asyncio.create_task(
+                        render_dsp_tts_cache(
+                            tts_file,
+                            text,
+                            dramatic_fable=dramatic_fable,
+                            vocalist_mode=vocalist_mode,
+                            used_gtts=used_gtts_fallback,
+                        )
+                    )
                 transformed = discord.PCMVolumeTransformer(source, volume=min(1.0, self.volume + 0.35))
                 logger.info(f"🗣️ Avvio riproduzione audio TTS nella stanza vocale: '{text[:50]}'")
                 self.voice_client.play(transformed, after=_after_tts)

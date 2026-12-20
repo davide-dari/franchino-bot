@@ -172,7 +172,7 @@ class TestVoicePresenceAndVocalist(unittest.IsolatedAsyncioTestCase):
         import inspect
         from player import GuildPlayer
         import player as player_module
-        src = inspect.getsource(GuildPlayer.speak_tts)
+        src = inspect.getsource(GuildPlayer.speak_tts) + "\n" + inspect.getsource(player_module._build_tts_af_chain)
 
         self.assertIn("equalizer=f=250", src)
         self.assertIn("equalizer=f=500", src)

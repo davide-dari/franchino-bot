@@ -742,6 +742,49 @@ async def on_message(message: discord.Message):
         except Exception as mem_err:
             logger.debug(f"Memoria in chat non applicata: {mem_err}")
 
+        # ROUTER UNIFICATO CHAT+VOCE: risponde a domande naturali rivolte a Franchino in chat
+        if stripped and not stripped.startswith("!"):
+            try:
+                from router import franchino_router
+
+                guild_player = player_manager.get_player(message.guild) if message.guild else None
+                current_title = guild_player.current.title if (guild_player and guild_player.current) else None
+                async with message.channel.typing():
+                    result = await franchino_router.route(
+                        text=stripped,
+                        user_name=message.author.display_name,
+                        user_id=str(message.author.id),
+                        source="chat",
+                        current_song_title=current_title,
+                        channel_name=getattr(message.channel, "name", "chat"),
+                        guild_id=message.guild.id if message.guild else 0,
+                        notify_channel=message.channel,
+                    )
+                if result.handled:
+                    reply_kwargs: Dict[str, Any] = {}
+                    if result.embed is not None:
+                        reply_kwargs["embed"] = result.embed
+                    if result.view is not None:
+                        reply_kwargs["view"] = result.view
+                    reply_text = (result.chat_reply or result.voice_reply or "")[:2000]
+                    await message.reply(reply_text or None, **reply_kwargs)
+
+                    # Se l'utente è nella stessa stanza vocale di Franchino, rispondi anche a voce
+                    if (
+                        guild_player
+                        and guild_player.voice_client
+                        and guild_player.voice_client.is_connected()
+                        and result.voice_reply
+                        and getattr(message.author, "voice", None)
+                        and message.author.voice.channel == guild_player.voice_client.channel
+                    ):
+                        asyncio.create_task(
+                            guild_player.speak_tts(result.voice_reply, wait=False, interrupt_music=True)
+                        )
+                    return
+            except Exception as route_err:
+                logger.warning(f"Errore router chat in on_message: {route_err}")
+
     await bot.process_commands(message)
 
 
