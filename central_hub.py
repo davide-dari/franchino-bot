@@ -135,6 +135,37 @@ class CentralKnowledgeHub:
         CREATE INDEX IF NOT EXISTS idx_interactions_intent ON interactions(intent);
         CREATE INDEX IF NOT EXISTS idx_interactions_created ON interactions(created_at);
         CREATE INDEX IF NOT EXISTS idx_knowledge_topic ON knowledge_vault(topic);
+
+        CREATE TABLE IF NOT EXISTS song_history (
+            id SERIAL PRIMARY KEY,
+            played_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+            guild_id VARCHAR(64) NOT NULL,
+            user_id VARCHAR(64) NOT NULL,
+            user_name VARCHAR(128) NOT NULL,
+            title TEXT NOT NULL,
+            webpage_url TEXT,
+            source_type VARCHAR(32) DEFAULT 'youtube'
+        );
+        CREATE INDEX IF NOT EXISTS idx_song_history_guild ON song_history(guild_id);
+
+        CREATE TABLE IF NOT EXISTS user_intros (
+            guild_id VARCHAR(64) NOT NULL,
+            user_id VARCHAR(64) NOT NULL,
+            user_name VARCHAR(128) NOT NULL,
+            intro_text TEXT NOT NULL,
+            updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (guild_id, user_id)
+        );
+
+        CREATE TABLE IF NOT EXISTS quiz_scores (
+            guild_id VARCHAR(64) NOT NULL,
+            user_id VARCHAR(64) NOT NULL,
+            user_name VARCHAR(128) NOT NULL,
+            points INT DEFAULT 0,
+            correct_answers INT DEFAULT 0,
+            updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (guild_id, user_id)
+        );
         """
         async with self._pg_pool.acquire() as conn:
             await conn.execute(query)
@@ -187,6 +218,40 @@ class CentralKnowledgeHub:
         """)
         cur.execute("CREATE INDEX IF NOT EXISTS idx_interactions_user ON interactions(user_id);")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_interactions_intent ON interactions(intent);")
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS song_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            played_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            guild_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            user_name TEXT NOT NULL,
+            title TEXT NOT NULL,
+            webpage_url TEXT,
+            source_type TEXT DEFAULT 'youtube'
+        );
+        """)
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_song_history_guild ON song_history(guild_id);")
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS user_intros (
+            guild_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            user_name TEXT NOT NULL,
+            intro_text TEXT NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (guild_id, user_id)
+        );
+        """)
+        cur.execute("""
+        CREATE TABLE IF NOT EXISTS quiz_scores (
+            guild_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            user_name TEXT NOT NULL,
+            points INTEGER DEFAULT 0,
+            correct_answers INTEGER DEFAULT 0,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (guild_id, user_id)
+        );
+        """)
         conn.commit()
         conn.close()
 
@@ -465,6 +530,239 @@ class CentralKnowledgeHub:
                 return await asyncio.to_thread(_get_sqlite)
         except Exception as e:
             logger.error(f"Errore recupero interazioni recenti: {e}")
+            return []
+
+    async def record_song_play(
+        self,
+        guild_id: str,
+        user_id: str,
+        user_name: str,
+        title: str,
+        webpage_url: str = "",
+        source_type: str = "youtube",
+    ) -> None:
+        """Registra una riproduzione musicale per le classifiche del server."""
+        if not title:
+            return
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    await conn.execute(
+                        "INSERT INTO song_history (guild_id, user_id, user_name, title, webpage_url, source_type) VALUES ($1, $2, $3, $4, $5, $6);",
+                        str(guild_id), str(user_id), user_name, title, webpage_url or "", source_type or "youtube",
+                    )
+            else:
+                def _ins():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "INSERT INTO song_history (guild_id, user_id, user_name, title, webpage_url, source_type) VALUES (?, ?, ?, ?, ?, ?);",
+                        (str(guild_id), str(user_id), user_name, title, webpage_url or "", source_type or "youtube"),
+                    )
+                    conn.commit()
+                    conn.close()
+                await asyncio.to_thread(_ins)
+        except Exception as e:
+            logger.debug(f"Errore record_song_play: {e}")
+
+    async def get_top_songs(self, guild_id: str, limit: int = 10) -> List[Dict[str, Any]]:
+        """Restituisce i brani più riprodotti nel server."""
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    rows = await conn.fetch(
+                        "SELECT title, MAX(webpage_url) AS webpage_url, COUNT(*) AS plays "
+                        "FROM song_history WHERE guild_id = $1 GROUP BY title ORDER BY plays DESC LIMIT $2;",
+                        str(guild_id), limit,
+                    )
+                    return [{"title": r["title"], "webpage_url": r["webpage_url"], "plays": r["plays"]} for r in rows]
+            else:
+                def _q():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "SELECT title, MAX(webpage_url), COUNT(*) as plays "
+                        "FROM song_history WHERE guild_id = ? GROUP BY title ORDER BY plays DESC LIMIT ?;",
+                        (str(guild_id), limit),
+                    )
+                    out = [{"title": r[0], "webpage_url": r[1], "plays": r[2]} for r in cur.fetchall()]
+                    conn.close()
+                    return out
+                return await asyncio.to_thread(_q)
+        except Exception as e:
+            logger.debug(f"Errore get_top_songs: {e}")
+            return []
+
+    async def get_top_djs(self, guild_id: str, limit: int = 5) -> List[Dict[str, Any]]:
+        """Restituisce gli utenti che hanno richiesto più brani nel server."""
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    rows = await conn.fetch(
+                        "SELECT user_name, COUNT(*) AS plays FROM song_history WHERE guild_id = $1 GROUP BY user_name ORDER BY plays DESC LIMIT $2;",
+                        str(guild_id), limit,
+                    )
+                    return [{"user_name": r["user_name"], "plays": r["plays"]} for r in rows]
+            else:
+                def _q():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "SELECT user_name, COUNT(*) as plays FROM song_history WHERE guild_id = ? GROUP BY user_name ORDER BY plays DESC LIMIT ?;",
+                        (str(guild_id), limit),
+                    )
+                    out = [{"user_name": r[0], "plays": r[1]} for r in cur.fetchall()]
+                    conn.close()
+                    return out
+                return await asyncio.to_thread(_q)
+        except Exception as e:
+            logger.debug(f"Errore get_top_djs: {e}")
+            return []
+
+    async def set_user_intro(self, guild_id: str, user_id: str, user_name: str, intro_text: str) -> None:
+        """Imposta l'intro vocale personalizzata di un utente all'ingresso in stanza."""
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    await conn.execute(
+                        "INSERT INTO user_intros (guild_id, user_id, user_name, intro_text, updated_at) "
+                        "VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP) "
+                        "ON CONFLICT (guild_id, user_id) DO UPDATE SET user_name = EXCLUDED.user_name, intro_text = EXCLUDED.intro_text, updated_at = CURRENT_TIMESTAMP;",
+                        str(guild_id), str(user_id), user_name, intro_text.strip(),
+                    )
+            else:
+                def _up():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "INSERT INTO user_intros (guild_id, user_id, user_name, intro_text, updated_at) "
+                        "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP) "
+                        "ON CONFLICT(guild_id, user_id) DO UPDATE SET user_name = excluded.user_name, intro_text = excluded.intro_text, updated_at = CURRENT_TIMESTAMP;",
+                        (str(guild_id), str(user_id), user_name, intro_text.strip()),
+                    )
+                    conn.commit()
+                    conn.close()
+                await asyncio.to_thread(_up)
+        except Exception as e:
+            logger.debug(f"Errore set_user_intro: {e}")
+
+    async def get_user_intro(self, guild_id: str, user_id: str) -> Optional[str]:
+        """Recupera l'intro vocale personalizzata dell'utente, se impostata."""
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    return await conn.fetchval(
+                        "SELECT intro_text FROM user_intros WHERE guild_id = $1 AND user_id = $2;",
+                        str(guild_id), str(user_id),
+                    )
+            else:
+                def _q():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "SELECT intro_text FROM user_intros WHERE guild_id = ? AND user_id = ?;",
+                        (str(guild_id), str(user_id)),
+                    )
+                    row = cur.fetchone()
+                    conn.close()
+                    return row[0] if row else None
+                return await asyncio.to_thread(_q)
+        except Exception as e:
+            logger.debug(f"Errore get_user_intro: {e}")
+            return None
+
+    async def clear_user_intro(self, guild_id: str, user_id: str) -> None:
+        """Rimuove l'intro vocale personalizzata dell'utente."""
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    await conn.execute(
+                        "DELETE FROM user_intros WHERE guild_id = $1 AND user_id = $2;",
+                        str(guild_id), str(user_id),
+                    )
+            else:
+                def _d():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "DELETE FROM user_intros WHERE guild_id = ? AND user_id = ?;",
+                        (str(guild_id), str(user_id)),
+                    )
+                    conn.commit()
+                    conn.close()
+                await asyncio.to_thread(_d)
+        except Exception as e:
+            logger.debug(f"Errore clear_user_intro: {e}")
+
+    async def record_quiz_win(self, guild_id: str, user_id: str, user_name: str, points: int = 1) -> None:
+        """Incrementa il punteggio quiz di un utente."""
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    await conn.execute(
+                        "INSERT INTO quiz_scores (guild_id, user_id, user_name, points, correct_answers, updated_at) "
+                        "VALUES ($1, $2, $3, $4, 1, CURRENT_TIMESTAMP) "
+                        "ON CONFLICT (guild_id, user_id) DO UPDATE SET "
+                        "user_name = EXCLUDED.user_name, points = quiz_scores.points + $4, correct_answers = quiz_scores.correct_answers + 1, updated_at = CURRENT_TIMESTAMP;",
+                        str(guild_id), str(user_id), user_name, int(points),
+                    )
+            else:
+                def _up():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "INSERT INTO quiz_scores (guild_id, user_id, user_name, points, correct_answers, updated_at) "
+                        "VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP) "
+                        "ON CONFLICT(guild_id, user_id) DO UPDATE SET "
+                        "user_name = excluded.user_name, points = quiz_scores.points + ?, correct_answers = quiz_scores.correct_answers + 1, updated_at = CURRENT_TIMESTAMP;",
+                        (str(guild_id), str(user_id), user_name, int(points), int(points)),
+                    )
+                    conn.commit()
+                    conn.close()
+                await asyncio.to_thread(_up)
+        except Exception as e:
+            logger.debug(f"Errore record_quiz_win: {e}")
+
+    async def get_quiz_leaderboard(self, guild_id: str, limit: int = 10) -> List[Dict[str, Any]]:
+        """Restituisce la classifica del quiz nel server."""
+        if not self._initialized:
+            await self.initialize()
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    rows = await conn.fetch(
+                        "SELECT user_name, points, correct_answers FROM quiz_scores WHERE guild_id = $1 ORDER BY points DESC, correct_answers DESC LIMIT $2;",
+                        str(guild_id), limit,
+                    )
+                    return [{"user_name": r["user_name"], "points": r["points"], "correct_answers": r["correct_answers"]} for r in rows]
+            else:
+                def _q():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    cur.execute(
+                        "SELECT user_name, points, correct_answers FROM quiz_scores WHERE guild_id = ? ORDER BY points DESC, correct_answers DESC LIMIT ?;",
+                        (str(guild_id), limit),
+                    )
+                    out = [{"user_name": r[0], "points": r[1], "correct_answers": r[2]} for r in cur.fetchall()]
+                    conn.close()
+                    return out
+                return await asyncio.to_thread(_q)
+        except Exception as e:
+            logger.debug(f"Errore get_quiz_leaderboard: {e}")
             return []
 
 

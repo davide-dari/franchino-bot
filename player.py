@@ -925,8 +925,29 @@ class GuildPlayer:
             logger.debug(f"Errore ripresa brano interrotto: {e}")
 
     async def play_entrance_greeting(self, member: Optional[discord.Member] = None):
-        """Disabilitato: Franchino non saluta più all'ingresso per non disturbare la conversazione vocale."""
-        return
+        """Saluta l'utente all'ingresso solo se ha configurato un'intro personalizzata."""
+        if not member or getattr(member, "bot", False):
+            return
+        if not self.voice_client or not self.voice_client.is_connected():
+            return
+        now = time.monotonic()
+        cooldowns = getattr(self, "_intro_cooldowns", None)
+        if cooldowns is None:
+            cooldowns = {}
+            self._intro_cooldowns = cooldowns
+        last_ts = cooldowns.get(member.id, 0.0)
+        if (now - last_ts) < 300.0:
+            return
+        try:
+            from central_hub import hub
+            intro_text = await hub.get_user_intro(str(self.guild.id), str(member.id))
+            if not intro_text:
+                return
+            cooldowns[member.id] = now
+            phrase = intro_text.replace("{user}", member.display_name)
+            await self.speak_tts(phrase, wait=False, interrupt_music=not self.is_playing())
+        except Exception as e:
+            logger.debug(f"Intro personalizzata non riprodotta: {e}")
 
     # ==========================================================================
     # Effetti DJ in Tempo Reale (FFmpeg Filter Hot-Swap)
@@ -1806,6 +1827,24 @@ class GuildPlayer:
                 self._track_start_monotonic = time.monotonic()
                 self.voice_client.play(transformed_source, after=after_playback)
                 self._consecutive_play_errors = 0
+
+                try:
+                    from central_hub import hub
+                    req_user = getattr(next_song, "requester", None)
+                    req_id = str(getattr(req_user, "id", "0") or "0")
+                    req_name = getattr(req_user, "display_name", None) or getattr(req_user, "name", None) or "Console"
+                    asyncio.create_task(
+                        hub.record_song_play(
+                            guild_id=str(self.guild.id),
+                            user_id=req_id,
+                            user_name=req_name,
+                            title=next_song.title,
+                            webpage_url=next_song.webpage_url or "",
+                            source_type=getattr(next_song, "source_type", "youtube"),
+                        )
+                    )
+                except Exception:
+                    pass
 
                 await self._send_now_playing_message(next_song)
 

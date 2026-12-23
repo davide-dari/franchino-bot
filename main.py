@@ -87,6 +87,22 @@ player_manager = PlayerManager(bot, source_manager)
 _presence_loop_task: Optional[asyncio.Task] = None
 _uo_news_task: Optional[asyncio.Task] = None
 _uo_patch_task: Optional[asyncio.Task] = None
+_match_tracker_task: Optional[asyncio.Task] = None
+
+
+async def _live_match_tracker_loop():
+    """Controlla ogni 60 secondi le squadre seguite per annunciare gol, inizi e finali."""
+    from community_features import match_tracker
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        try:
+            if match_tracker.has_any_followed():
+                await match_tracker.poll_once(bot, player_manager=player_manager)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.debug(f"Errore loop match tracker: {e}")
+        await asyncio.sleep(60.0)
 _tts_warm_task: Optional[asyncio.Task] = None
 
 
@@ -394,7 +410,7 @@ async def _uo_patch_monitor_loop(check_interval_sec: float = 120.0):
 # ==========================================
 @bot.event
 async def on_ready():
-    global _presence_loop_task, _uo_news_task, _uo_patch_task
+    global _presence_loop_task, _uo_news_task, _uo_patch_task, _match_tracker_task
     logger.info("==========================================")
     logger.info(f"Franchino è online come: {bot.user} (ID: {bot.user.id})")
     logger.info(f"Prefisso comandi testuali: {COMMAND_PREFIX}")
@@ -414,6 +430,9 @@ async def on_ready():
 
     if _uo_patch_task is None or _uo_patch_task.done():
         _uo_patch_task = asyncio.create_task(_uo_patch_monitor_loop())
+
+    if _match_tracker_task is None or _match_tracker_task.done():
+        _match_tracker_task = asyncio.create_task(_live_match_tracker_loop())
 
     # 3. Sincronizza i comandi slash in background (così eventuali rate-limit Discord non bloccano mai la voce)
     asyncio.create_task(_sync_slash_commands_bg())
@@ -2345,6 +2364,125 @@ async def hub_recent_cmd(ctx: commands.Context):
             value=f"🗣️ *\"{r.get('raw_query', '')}\"*\n🤖 Risposta: {r.get('voice_summary', '')[:100]}...",
             inline=False,
         )
+    await ctx.send(embed=embed)
+
+
+@bot.hybrid_command(name="top", aliases=["classifica", "topbrani"], description="Mostra i brani più ascoltati e i Top DJ della console")
+async def top_cmd(ctx: commands.Context):
+    from central_hub import hub
+    gid = str(ctx.guild.id) if ctx.guild else "0"
+    songs = await hub.get_top_songs(gid, limit=10)
+    djs = await hub.get_top_djs(gid, limit=5)
+    embed = discord.Embed(
+        title="🏆 Top Console Franchino • Classifica del Server",
+        color=0xF1C40F,
+    )
+    if songs:
+        song_lines = [
+            f"`{i}.` **{s['title'][:60]}** — `{s['plays']}x`"
+            for i, s in enumerate(songs, 1)
+        ]
+        embed.add_field(name="🎵 Brani più riprodotti", value="\n".join(song_lines)[:1024], inline=False)
+    else:
+        embed.add_field(name="🎵 Brani più riprodotti", value="Nessuna traccia registrata ancora! Metti musica con `/play`.", inline=False)
+    if djs:
+        dj_lines = [f"`{i}.` **{d['user_name']}** (`{d['plays']}` brani)" for i, d in enumerate(djs, 1)]
+        embed.add_field(name="🎧 Top DJ", value="\n".join(dj_lines)[:1024], inline=False)
+    await ctx.send(embed=embed)
+
+
+@bot.hybrid_command(name="intro", description="Imposta (o rimuove con 'off') la tua intro vocale personalizzata all'ingresso")
+async def intro_cmd(ctx: commands.Context, *, frase: Optional[str] = None):
+    from central_hub import hub
+    if not ctx.guild:
+        await ctx.send("Questo comando funziona solo in un server.")
+        return
+    gid = str(ctx.guild.id)
+    uid = str(ctx.author.id)
+    if not frase:
+        current_intro = await hub.get_user_intro(gid, uid)
+        if current_intro:
+            await ctx.send(f"🎙️ La tua intro attuale è: *\"{current_intro}\"*\nUsa `/intro off` per rimuoverla.")
+        else:
+            await ctx.send("ℹ️ Non hai nessuna intro impostata. Esempio: `/intro Magia! È arrivato {user} in console!`")
+        return
+    if frase.strip().lower() in ("off", "reset", "nessuna", "rimuovi", "cancella"):
+        await hub.clear_user_intro(gid, uid)
+        await ctx.send("🗑️ Intro vocale personalizzata rimossa!")
+        return
+    cleaned = frase.strip()[:160]
+    await hub.set_user_intro(gid, uid, ctx.author.display_name, cleaned)
+    await ctx.send(f"✅ Intro vocale salvata per **{ctx.author.display_name}**: *\"{cleaned}\"*")
+
+
+@bot.hybrid_command(name="segui", description="Segui una squadra per ricevere avvisi automatici di inizio partita, gol e finale")
+async def segui_cmd(ctx: commands.Context, *, squadra: str):
+    from community_features import match_tracker
+    if not ctx.guild:
+        await ctx.send("Questo comando funziona solo in un server.")
+        return
+    added, teams = match_tracker.follow_team(ctx.guild.id, ctx.channel.id, squadra)
+    if added:
+        await ctx.send(f"⚽🔔 Squadra **{squadra.strip()}** aggiunta! Avviserò in questo canale (e in vocale) su inizio, gol e risultato finale.\n📋 Seguite: {', '.join(teams)}")
+    else:
+        await ctx.send(f"ℹ️ Stai già seguendo **{squadra.strip()}**.\n📋 Seguite: {', '.join(teams)}")
+
+
+@bot.hybrid_command(name="unsegui", description="Smetti di seguire gli aggiornamenti live di una squadra")
+async def unsegui_cmd(ctx: commands.Context, *, squadra: str):
+    from community_features import match_tracker
+    if not ctx.guild:
+        return
+    removed, teams = match_tracker.unfollow_team(ctx.guild.id, squadra)
+    if removed:
+        await ctx.send(f"🔕 Rimossa **{squadra.strip()}** dagli avvisi live." + (f" Rimangono: {', '.join(teams)}" if teams else ""))
+    else:
+        await ctx.send(f"ℹ️ **{squadra.strip()}** non era nella lista delle squadre seguite.")
+
+
+@bot.hybrid_command(name="seguite", description="Mostra le squadre seguite per gli avvisi live gol")
+async def seguite_cmd(ctx: commands.Context):
+    from community_features import match_tracker
+    if not ctx.guild:
+        return
+    teams = match_tracker.list_followed(ctx.guild.id)
+    if not teams:
+        await ctx.send("ℹ️ Nessuna squadra seguita al momento. Usa `/segui <squadra>`!")
+    else:
+        await ctx.send(f"⚽🔔 Squadre seguite su questo server: **{', '.join(teams)}**")
+
+
+@bot.hybrid_command(name="quiz", description="Avvia una domanda Quiz interattiva (musica, calcio, outlands)")
+async def quiz_cmd(ctx: commands.Context, categoria: Optional[str] = None):
+    from community_features import QuizAnswerView, pick_quiz_question
+    q = pick_quiz_question(categoria)
+    view = QuizAnswerView(q, timeout=25.0)
+    embed = discord.Embed(
+        title=f"🧠 Quiz di Franchino • {q['category'].upper()}",
+        description=f"**{q['question']}**\n\n⏱️ *Avete 25 secondi per rispondere cliccando un pulsante!*",
+        color=0x9B59B6,
+    )
+    await ctx.send(embed=embed, view=view)
+
+
+@bot.hybrid_command(name="quiz_classifica", description="Mostra la classifica del Quiz di Franchino sul server")
+async def quiz_classifica_cmd(ctx: commands.Context):
+    from central_hub import hub
+    if not ctx.guild:
+        return
+    board = await hub.get_quiz_leaderboard(str(ctx.guild.id), limit=10)
+    if not board:
+        await ctx.send("🏆 Classifica ancora vuota! Lancia `/quiz` per iniziare.")
+        return
+    lines = [
+        f"`{i}.` **{row['user_name']}** — **{row['points']} pt** ({row['correct_answers']} corrette)"
+        for i, row in enumerate(board, 1)
+    ]
+    embed = discord.Embed(
+        title="🏆 Classifica Quiz di Franchino",
+        description="\n".join(lines),
+        color=0xF1C40F,
+    )
     await ctx.send(embed=embed)
 
 
