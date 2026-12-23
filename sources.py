@@ -41,6 +41,9 @@ YOUTUBE_BLOCK_COOLDOWN = float(os.getenv("YOUTUBE_BLOCK_COOLDOWN", "300") or 300
 DISABLE_YOUTUBE_COOKIES = (
     os.getenv("MUSIC_DISABLE_COOKIES", "0") or "0"
 ).strip().lower() in ("1", "true", "yes", "on")
+DISABLE_YOUTUBE = (
+    os.getenv("MUSIC_DISABLE_YOUTUBE", "0") or "0"
+).strip().lower() in ("1", "true", "yes", "on")
 
 _REQUIRED_YT_AUTH_COOKIES = {
     "LOGIN_INFO",
@@ -755,6 +758,14 @@ class SourceManager:
 
     def _extract_youtube_single(self, target: str, requester: Optional[Union[discord.Member, discord.User]]) -> SongInfo:
         """Estrae direttamente il flusso audio e i metadati in un unico passaggio ad altissima velocità."""
+        if DISABLE_YOUTUBE:
+            if ALLOW_SOUNDCLOUD_FALLBACK:
+                logger.info(f"ℹ️ YouTube disabilitato (MUSIC_DISABLE_YOUTUBE=1): cerco su SoundCloud '{target}'")
+                fallback_song = self._extract_soundcloud_fallback(target, requester)
+                if fallback_song and fallback_song.stream_url:
+                    self._cache_song(target.strip().lower(), fallback_song)
+                    return fallback_song
+            raise RuntimeError(f"YouTube disabilitato (MUSIC_DISABLE_YOUTUBE=1) e nessun risultato su SoundCloud per '{target}'.")
         # Se il target contiene già un video ID, controlla se è già in cache locale su disco (avvio istantaneo 0 ms)
         vid_match = re.search(r"(?:v=|youtu\.be/|shorts/)([a-zA-Z0-9_-]{11})", target)
         if vid_match:

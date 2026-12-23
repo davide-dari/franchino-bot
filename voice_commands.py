@@ -1490,6 +1490,15 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                     )
                     return
 
+        # 3-quinquies. COMANDI VOCALI COMMUNITY & UO OUTLANDS GILDA
+        # (/top, /segui, /unsegui, /seguite, /quiz, /quiz_classifica, /aspect, /dps, /echo, /gilda_*)
+        try:
+            from voice_new_commands import try_handle_new_voice_command
+            if await try_handle_new_voice_command(self, user, command_part, cmd_lower):
+                return
+        except Exception as vn_err:
+            logger.debug(f"Errore voice_new_commands: {vn_err}")
+
         # 4. Feedback audio / microfono / qualità connessione
         audio_feedback_pat = re.compile(
             r'\b(?:non\s+(?:ti|si)\s+sente|si\s+sente\s+(?:male|basso|piano)|lagghi|'
