@@ -54,6 +54,22 @@ _REQUIRED_YT_AUTH_COOKIES = {
 }
 
 
+COOKIE_FILE_CANDIDATES = (
+    "cookies.txt",
+    "cookie.txt",
+    "../cookies.txt",
+    "../cookie.txt",
+    "/app/cookies.txt",
+    "/app/cookie.txt",
+)
+
+def _find_cookie_file() -> Optional[str]:
+    for p in COOKIE_FILE_CANDIDATES:
+        if os.path.exists(p) and os.path.getsize(p) > 0:
+            return p
+    return None
+
+
 def validate_youtube_cookies_file(path: str) -> Tuple[bool, str]:
     """Verifica che cookies.txt esista, non sia vuoto e contenga cookie di auth YouTube non scaduti."""
     if not path or not os.path.exists(path) or os.path.getsize(path) == 0:
@@ -301,6 +317,7 @@ class SourceManager:
         self._cookies_enabled: bool = False
         self._cookies_explicitly_disabled: bool = False
         self._cookies_path: Optional[str] = None
+        self._cookies_mtime: float = 0.0
         self._configure_cookies()
 
     def _get_cached_song(self, key: str, requester: Optional[Union[discord.Member, discord.User, str]] = None) -> Optional[SongInfo]:
@@ -341,37 +358,66 @@ class SourceManager:
         if song.webpage_url:
             self._resolution_cache[song.webpage_url.strip().lower()] = (song, _t.time())
 
-    def _configure_cookies(self):
-        """Rileva cookies.txt valido e ne crea una copia scrivibile in /tmp per evitare errori di permessi."""
+    def _configure_cookies(self, force_reload: bool = False):
+        """Rileva cookies.txt o cookie.txt valido e ne crea una copia scrivibile in /tmp."""
         if DISABLE_YOUTUBE_COOKIES:
             logger.info("ℹ️ Cookie YouTube disabilitati via MUSIC_DISABLE_COOKIES=1: uso client alternativi.")
             self._cookies_explicitly_disabled = True
             return
-        if getattr(self, "_cookies_explicitly_disabled", False):
+        if not force_reload and getattr(self, "_cookies_explicitly_disabled", False):
             return
         import shutil
-        for cookie_path in ["cookies.txt", "../cookies.txt", "/app/cookies.txt"]:
-            if os.path.exists(cookie_path) and os.path.getsize(cookie_path) > 0:
-                valid, reason = validate_youtube_cookies_file(cookie_path)
-                if not valid:
-                    logger.warning(
-                        f"⚠️ cookies.txt ignorato ({reason}). "
-                        "Uso client mobili alternativi + fallback SoundCloud; per sbloccare YouTube su server cloud configura POT_PROVIDER_URL."
-                    )
-                    self._cookies_explicitly_disabled = True
-                    return
-                writable_cookie = "/tmp/franchino_cookies.txt"
-                try:
-                    shutil.copyfile(cookie_path, writable_cookie)
-                    self.ydl_opts_stream["cookiefile"] = writable_cookie
-                    self.ydl_opts_flat["cookiefile"] = writable_cookie
-                except Exception:
-                    self.ydl_opts_stream["cookiefile"] = cookie_path
-                    self.ydl_opts_flat["cookiefile"] = cookie_path
-                self._cookies_enabled = True
-                self._cookies_path = cookie_path
-                logger.info(f"File cookies valido rilevato e configurato da: {cookie_path}")
-                return
+        cookie_path = _find_cookie_file()
+        if not cookie_path:
+            return
+        try:
+            mtime = os.path.getmtime(cookie_path)
+        except OSError:
+            mtime = 0.0
+
+        valid, reason = validate_youtube_cookies_file(cookie_path)
+        if not valid:
+            logger.warning(
+                f"⚠️ {cookie_path} ignorato ({reason}). "
+                "Uso client mobili alternativi + fallback SoundCloud; per sbloccare YouTube su server cloud configura POT_PROVIDER_URL."
+            )
+            self._cookies_enabled = False
+            self._cookies_explicitly_disabled = True
+            self._cookies_mtime = mtime
+            self.ydl_opts_stream.pop("cookiefile", None)
+            self.ydl_opts_flat.pop("cookiefile", None)
+            return
+        writable_cookie = "/tmp/franchino_cookies.txt"
+        try:
+            shutil.copyfile(cookie_path, writable_cookie)
+            self.ydl_opts_stream["cookiefile"] = writable_cookie
+            self.ydl_opts_flat["cookiefile"] = writable_cookie
+        except Exception:
+            self.ydl_opts_stream["cookiefile"] = cookie_path
+            self.ydl_opts_flat["cookiefile"] = cookie_path
+        self._cookies_enabled = True
+        self._cookies_explicitly_disabled = False
+        self._cookies_path = cookie_path
+        self._cookies_mtime = mtime
+        logger.info(f"File cookies valido rilevato e configurato da: {cookie_path}")
+
+    def _refresh_cookies_if_updated(self):
+        """Ricarica automaticamente cookies.txt/cookie.txt se è stato aggiornato su disco."""
+        if DISABLE_YOUTUBE_COOKIES:
+            return
+        cookie_path = _find_cookie_file()
+        if not cookie_path:
+            return
+        try:
+            mtime = os.path.getmtime(cookie_path)
+        except OSError:
+            return
+        last_mtime = getattr(self, "_cookies_mtime", 0.0)
+        if mtime > last_mtime or (cookie_path != getattr(self, "_cookies_path", None) and not getattr(self, "_cookies_enabled", False)):
+            logger.info(f"🔄 Rilevato aggiornamento di {cookie_path}: ricarico i cookie YouTube!")
+            self._configure_cookies(force_reload=True)
+            self._youtube_blocked_until = 0.0
+            self._youtube_bot_hits = 0
 
     def disable_cookies(self, reason: str = ""):
         """Disattiva i cookies non validi/scaduti per evitare che blocchino i client di yt-dlp."""
@@ -785,6 +831,7 @@ class SourceManager:
                     is_direct_stream=False
                 )
 
+        self._refresh_cookies_if_updated()
         if "cookiefile" not in self.ydl_opts_stream and not getattr(self, "_cookies_explicitly_disabled", False):
             self._configure_cookies()
 

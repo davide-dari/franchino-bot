@@ -1,11 +1,12 @@
 import asyncio
 import logging
+import os
 import random
 import re
 import sys
 import time
 from datetime import datetime, time as dtime, timedelta
-from typing import Optional, Literal
+from typing import Any, Dict, Optional, Literal
 import discord
 from discord.ext import commands
 
@@ -103,6 +104,100 @@ async def _guild_alerts_loop():
         except Exception as e:
             logger.debug(f"Errore loop alert gilda: {e}")
         await asyncio.sleep(30.0)
+
+
+CHANGELOG_VERSION = "2026-12-23"
+CHANGELOG_STATE_FILE = os.path.join(
+    os.getenv("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")),
+    "last_announced_version.txt",
+)
+
+
+def build_changelog_embed() -> discord.Embed:
+    embed = discord.Embed(
+        title="🚀 Novità di Franchino Bot • Aggiornamento Console",
+        description=(
+            "Ecco tutto quello che è stato appena aggiunto e migliorato! "
+            "Quasi tutti i nuovi comandi funzionano **sia in chat (`/`) sia a voce** (*\"Franchino ...\"*)."
+        ),
+        color=0x9B59B6,
+    )
+    embed.add_field(
+        name="💬 Chat Intelligente & Memoria",
+        value=(
+            "• Menziona Franchino in chat per fargli domande naturali (ora, meteo, matematica, sport, UO Outlands e AI)\n"
+            "• Memoria conversazionale breve e cache semantica degli intenti su Hub\n"
+            "• TTS più veloce con cache audio post-DSP"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🏆 Community, Intro & Quiz",
+        value=(
+            "• **`/top`** — Top 10 brani più ascoltati e Top 5 DJ del server\n"
+            "• **`/intro`** — Intro personalizzata testuale o **file audio** (max 8 MB) e comandi vocali\n"
+            "• **`/quiz`** & **`/quiz_classifica`** — Quiz interattivo (Musica, Calcio, UO Outlands)\n"
+            "• **`/segui` / `/unsegui` / `/seguite`** — Avvisi automatici di inizio partita, gol e fischio finale"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🕵️ Presenza Utenti",
+        value=(
+            "• **`/dove <utente>`** (o a voce *\"Franchino dov'è andato Marco?\"* / *\"da quanto è mutato Luca?\"*): "
+            "traccia l'ultima frase detta, capisce motivi come *bagno/mangiare/caffè* e conta da quanto l'utente è mutato o uscito"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="⚔️ UO Outlands — Utility di Gilda",
+        value=(
+            "• **`/aspect`**, **`/dps`**, **`/echo`** — Calcolatori rapidi Aspect Tier, Link, Echo e DPS\n"
+            "• **`/gilda_timer`**, **`/gilda_society_reset`**, **`/gilda_timers`**, **`/gilda_timer_cancella`** — Alert Boss, Society reset settimanale ed eventi"
+        ),
+        inline=False,
+    )
+    embed.add_field(
+        name="🎵 YouTube & Deploy Veloce",
+        value=(
+            "• Supporto e ricarica automatica di **`cookies.txt` / `cookie.txt`** per YouTube + **`bgutil-provider`** attivo di default\n"
+            "• Aggiornamenti Docker rapidi con build incrementale e `.dockerignore`"
+        ),
+        inline=False,
+    )
+    embed.set_footer(text=f"Franchino Bot • Versione {CHANGELOG_VERSION} • Usa /novita per rileggere questo riepilogo")
+    return embed
+
+
+async def _announce_changelog_once():
+    """Pubblica una sola volta l'annuncio delle novità nel canale principale di ogni server."""
+    try:
+        if os.path.isfile(CHANGELOG_STATE_FILE):
+            with open(CHANGELOG_STATE_FILE, "r", encoding="utf-8") as f:
+                if f.read().strip() == CHANGELOG_VERSION:
+                    return
+    except OSError:
+        pass
+
+    embed = build_changelog_embed()
+    posted_any = False
+    for guild in bot.guilds:
+        target_ch = resolve_preferred_text_channel(guild, None)
+        if target_ch is None:
+            continue
+        try:
+            await target_ch.send(embed=embed)
+            posted_any = True
+        except Exception as e:
+            logger.debug(f"Impossibile pubblicare /novita su '{guild.name}': {e}")
+
+    if posted_any:
+        try:
+            os.makedirs(os.path.dirname(CHANGELOG_STATE_FILE), exist_ok=True)
+            with open(CHANGELOG_STATE_FILE, "w", encoding="utf-8") as f:
+                f.write(CHANGELOG_VERSION)
+        except OSError:
+            pass
 
 
 async def _live_match_tracker_loop():
@@ -451,6 +546,9 @@ async def on_ready():
 
     if _guild_alerts_task is None or _guild_alerts_task.done():
         _guild_alerts_task = asyncio.create_task(_guild_alerts_loop())
+
+    # 2c. Annuncia una sola volta le novità in chat dopo un aggiornamento
+    asyncio.create_task(_announce_changelog_once())
 
     # 3. Sincronizza i comandi slash in background (così eventuali rate-limit Discord non bloccano mai la voce)
     asyncio.create_task(_sync_slash_commands_bg())
@@ -2739,6 +2837,11 @@ async def gilda_timer_cancella_cmd(ctx: commands.Context, alert_id: int):
         await ctx.send(f"🗑️ Alert di gilda `#{alert_id}` rimosso!")
     else:
         await ctx.send(f"⚠️ Nessun alert trovato con ID `#{alert_id}`.")
+
+
+@bot.hybrid_command(name="novita", aliases=["changelog", "aggiornamenti"], description="Mostra tutte le ultime novità e comandi aggiunti a Franchino")
+async def novita_cmd(ctx: commands.Context):
+    await ctx.send(embed=build_changelog_embed())
 
 
 @bot.hybrid_command(name="favola_live", description="Chiede al Cervello Gemma 2 2B di generare una favola inedita in tempo reale")

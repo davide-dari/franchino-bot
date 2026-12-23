@@ -8,7 +8,8 @@ import time
 import unittest
 
 import player as player_mod
-from sources import validate_youtube_cookies_file
+from sources import _find_cookie_file, validate_youtube_cookies_file
+import sources as sources_mod
 
 
 class TestYouTubeCookieValidation(unittest.TestCase):
@@ -71,6 +72,32 @@ class TestYouTubeCookieValidation(unittest.TestCase):
             ok, reason = validate_youtube_cookies_file(p)
             self.assertTrue(ok)
             self.assertEqual(reason, "ok")
+
+    def test_find_cookie_file_supports_singular_and_hot_reload(self):
+        future = int(time.time()) + 36000
+        with tempfile.TemporaryDirectory() as td:
+            orig_candidates = sources_mod.COOKIE_FILE_CANDIDATES
+            cookie_singular = os.path.join(td, "cookie.txt")
+            try:
+                sources_mod.COOKIE_FILE_CANDIDATES = (cookie_singular,)
+                self.assertIsNone(_find_cookie_file())
+                with open(cookie_singular, "w", encoding="utf-8") as f:
+                    f.write(
+                        "# Netscape HTTP Cookie File\n"
+                        f".youtube.com\tTRUE\t/\tTRUE\t{future}\tLOGIN_INFO\tABC\n"
+                        f".youtube.com\tTRUE\t/\tTRUE\t{future}\t__Secure-3PSID\tXYZ\n"
+                    )
+                self.assertEqual(_find_cookie_file(), cookie_singular)
+
+                sm = sources_mod.SourceManager()
+                sm._cookies_enabled = False
+                sm._cookies_explicitly_disabled = True
+                sm._cookies_mtime = 0.0
+                sm._refresh_cookies_if_updated()
+                self.assertTrue(sm._cookies_enabled)
+                self.assertEqual(sm._cookies_path, cookie_singular)
+            finally:
+                sources_mod.COOKIE_FILE_CANDIDATES = orig_candidates
 
 
 class TestAudioIntroFiles(unittest.TestCase):
