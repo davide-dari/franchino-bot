@@ -379,7 +379,7 @@ class SourceManager:
         if not valid:
             logger.warning(
                 f"⚠️ {cookie_path} ignorato ({reason}). "
-                "Uso client mobili alternativi + fallback SoundCloud; per sbloccare YouTube su server cloud configura POT_PROVIDER_URL."
+                "Aggiorna cookies.txt con una sessione YouTube completa (LOGIN_INFO inclusa); intanto uso client mobili + SoundCloud."
             )
             self._cookies_enabled = False
             self._cookies_explicitly_disabled = True
@@ -890,7 +890,7 @@ class SourceManager:
                     logger.warning(
                         "🛡️ YouTube chiede la verifica anti-bot anche ai client mobili: "
                         f"fallback immediato (nessun nuovo tentativo per {int(YOUTUBE_BLOCK_COOLDOWN)}s). "
-                        "Per risolvere in modo stabile configura POT_PROVIDER_URL (vedi .env.example)."
+                        "Aggiorna il file cookies.txt sulla VM con cookie freschi esportati da YouTube."
                     )
                     break
                 logger.warning(f"Tentativo '{nome}' non riuscito per '{target}': {err}")
@@ -930,7 +930,7 @@ class SourceManager:
         if ultimo_errore and is_youtube_bot_or_cookie_error(ultimo_errore):
             raise RuntimeError(
                 f"YouTube ha bloccato il video ('{target}') con la verifica anti-bot e non ho trovato un'alternativa su SoundCloud. "
-                "Assicurati che il servizio `bgutil-provider` sia attivo sulla VM (`docker compose ps`)."
+                "Aggiorna il file `cookies.txt` sulla VM con cookie YouTube freschi."
             )
         dettaglio = f" Ultimo errore: {ultimo_errore}" if ultimo_errore else ""
         raise RuntimeError(f"Impossibile estrarre un flusso audio per '{target}'.{dettaglio}")

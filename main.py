@@ -160,7 +160,7 @@ def build_changelog_embed() -> discord.Embed:
     embed.add_field(
         name="🎵 YouTube & Deploy Veloce",
         value=(
-            "• Supporto e ricarica automatica di **`cookies.txt` / `cookie.txt`** per YouTube + **`bgutil-provider`** attivo di default\n"
+            "• Supporto e ricarica automatica di **`cookies.txt` / `cookie.txt`** per YouTube + fallback SoundCloud\n"
             "• Aggiornamenti Docker rapidi con build incrementale e `.dockerignore`"
         ),
         inline=False,
