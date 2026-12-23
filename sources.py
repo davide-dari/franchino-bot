@@ -413,11 +413,12 @@ class SourceManager:
         except OSError:
             return
         last_mtime = getattr(self, "_cookies_mtime", 0.0)
-        if mtime > last_mtime or (cookie_path != getattr(self, "_cookies_path", None) and not getattr(self, "_cookies_enabled", False)):
+        if mtime > last_mtime:
             logger.info(f"🔄 Rilevato aggiornamento di {cookie_path}: ricarico i cookie YouTube!")
             self._configure_cookies(force_reload=True)
-            self._youtube_blocked_until = 0.0
-            self._youtube_bot_hits = 0
+            if getattr(self, "_cookies_enabled", False):
+                self._youtube_blocked_until = 0.0
+                self._youtube_bot_hits = 0
 
     def disable_cookies(self, reason: str = ""):
         """Disattiva i cookies non validi/scaduti per evitare che blocchino i client di yt-dlp."""
@@ -976,10 +977,13 @@ class SourceManager:
                 if not search_res or "entries" not in search_res:
                     return None
 
-                entries = search_res.get("entries", [])
-                for entry in entries:
-                    if not entry:
-                        continue
+                entries = [e for e in (search_res.get("entries") or []) if e and e.get("url")]
+                # Preferisci tracce complete (> 45s) rispetto alle anteprime Go+ da 30s
+                full_entries = [e for e in entries if (e.get("duration") or 0) > 45 or e.get("duration") is None]
+                preview_entries = [e for e in entries if e not in full_entries]
+                ordered_entries = full_entries + preview_entries
+
+                for entry in ordered_entries:
                     sc_url = entry.get("url")
                     if not sc_url:
                         continue
@@ -994,13 +998,17 @@ class SourceManager:
                             "socket_timeout": 8.0,
                         }) as ydl2:
                             info = ydl2.extract_info(sc_url, download=False)
+                            dur = int(info.get("duration") or 0) if info else 0
                             if info and info.get("url"):
-                                logger.info(f"✅ Trovata traccia alternativa su SoundCloud: '{info.get('title')}'")
+                                # Evita di restituire un'anteprima da 30s se ci sono altri risultati completi
+                                if 0 < dur <= 35 and entry in full_entries and len(ordered_entries) > 1:
+                                    continue
+                                logger.info(f"✅ Trovata traccia alternativa su SoundCloud: '{info.get('title')}' ({dur}s)")
                                 return SongInfo(
                                     title=info.get("title") or entry.get("title") or clean_query,
                                     webpage_url=info.get("webpage_url") or sc_url,
                                     stream_url=info.get("url"),
-                                    duration=int(info.get("duration") or 0),
+                                    duration=dur,
                                     thumbnail=info.get("thumbnail"),
                                     uploader=info.get("uploader"),
                                     requester=requester,
