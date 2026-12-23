@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv
+.pytest_cache
+.reasonix
+__pycache__
+*.pyc
+*.pyo
+data/postgres
+data/ollama
+dataset
+docs
+*.md
+test_*.py
+.DS_Store
