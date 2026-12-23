@@ -536,7 +536,7 @@ class TestYoutubeFastFail:
         monkeypatch.setattr(sources, "POT_PROVIDER_URL", "http://bgutil-provider:4416")
         opts = sm._get_mobile_extractor_opts(sm.ydl_opts_stream)
         pot = opts["extractor_args"].get("youtubepot-bgutilhttp")
-        assert pot and pot["base_url"] == ["http://bgutil-provider:4416/"]
+        assert pot and pot["base_url"] == ["http://bgutil-provider:4416"]
 
         monkeypatch.setattr(sources, "POT_PROVIDER_URL", "")
         opts_senza = sm._get_mobile_extractor_opts(sm.ydl_opts_stream)

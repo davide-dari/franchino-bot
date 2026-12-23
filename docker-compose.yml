@@ -83,10 +83,13 @@ services:
       - DB_NAME=franchino_hub
       - OLLAMA_HOST=http://ollama:11434
       - OLLAMA_MODEL=gemma2:2b
+      - YOUTUBE_PROXY=${YOUTUBE_PROXY:-socks5h://warp-proxy:1080}
     depends_on:
       central-hub-db:
         condition: service_healthy
       ollama:
+        condition: service_started
+      warp-proxy:
         condition: service_started
     volumes:
       - ./data:/app/data
@@ -106,3 +109,29 @@ services:
         reservations:
           cpus: "0.20"
           memory: 256M
+
+  # ========================================================
+  # 4. Proxy SOCKS5 interno Cloudflare WARP (SOLO per YouTube)
+  # --------------------------------------------------------
+  # Instrada unicamente il traffico yt-dlp verso YouTube attraverso un IP
+  # Cloudflare pulito, aggirando il blocco anti-bot sugli IP Oracle Cloud.
+  # SSH, Discord, Postgres, Ollama e gli altri container NON usano WARP.
+  # Nessuna porta esposta sull'host: accessibile solo sulla rete Docker.
+  # ========================================================
+  warp-proxy:
+    image: caomingjun/warp:latest
+    container_name: warp-proxy
+    restart: unless-stopped
+    environment:
+      - WARP_SLEEP=2
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=0
+      - net.ipv4.conf.all.src_valid_mark=1
+    volumes:
+      - ./data/warp:/var/lib/cloudflare-warp
+    deploy:
+      resources:
+        limits:
+          memory: 384M

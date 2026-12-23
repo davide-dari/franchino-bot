@@ -8,6 +8,7 @@ __pycache__
 *.pyo
 data/postgres
 data/ollama
+data/warp
 dataset
 docs
 *.md

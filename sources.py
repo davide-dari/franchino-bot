@@ -256,7 +256,7 @@ class SourceManager:
         # token anti-bot. È la differenza tra "Sign in to confirm you're not a bot"
         # e un'estrazione che funziona da datacenter.
         if POT_PROVIDER_URL:
-            base_pot = POT_PROVIDER_URL if POT_PROVIDER_URL.endswith("/") else POT_PROVIDER_URL + "/"
+            base_pot = POT_PROVIDER_URL.rstrip("/")
             yt_extractor_args["youtubepot-bgutilhttp"] = {"base_url": [base_pot]}
             logger.info(f"🔑 PO token provider configurato per YouTube: {base_pot}")
         else:
@@ -308,10 +308,12 @@ class SourceManager:
         if NODE_PATH:
             self.ydl_opts_flat["js_runtimes"] = {"node": {}}
 
-        # Configurazione eventuale proxy residenziale/SOCKS5/HTTP
+        # Configurazione eventuale proxy residenziale/SOCKS5/HTTP (es. warp-proxy interno)
         if YOUTUBE_PROXY:
             self.ydl_opts_stream["proxy"] = YOUTUBE_PROXY
             self.ydl_opts_flat["proxy"] = YOUTUBE_PROXY
+            self.ydl_opts_stream.pop("source_address", None)
+            self.ydl_opts_flat.pop("source_address", None)
             logger.info(f"Configurato proxy YouTube: {YOUTUBE_PROXY}")
 
         self._cookies_enabled: bool = False
@@ -448,9 +450,22 @@ class SourceManager:
         # Il PO token provider deve sopravvivere al cambio di client: è l'unica
         # contromisura efficace al bot-check, indipendentemente dal client usato.
         if POT_PROVIDER_URL:
-            base_pot = POT_PROVIDER_URL if POT_PROVIDER_URL.endswith("/") else POT_PROVIDER_URL + "/"
+            base_pot = POT_PROVIDER_URL.rstrip("/")
             extractor_args["youtubepot-bgutilhttp"] = {"base_url": [base_pot]}
         clean["extractor_args"] = extractor_args
+        return clean
+
+    def _get_proxy_download_opts(self, base_opts: Dict[str, Any]) -> Dict[str, Any]:
+        """Opzioni pulite per download audio via proxy (es. WARP SOCKS5): niente cookie ruotati, niente source_address IPv4 forzato, client di default yt-dlp."""
+        clean = dict(base_opts)
+        clean.pop("cookiefile", None)
+        clean.pop("source_address", None)
+        if POT_PROVIDER_URL:
+            clean["extractor_args"] = {"youtubepot-bgutilhttp": {"base_url": [POT_PROVIDER_URL.rstrip("/")]}}
+        else:
+            clean.pop("extractor_args", None)
+        if NODE_PATH:
+            clean["js_runtimes"] = {"node": {}}
         return clean
 
     async def resolve_url_or_query(self, query: str, requester: Optional[Union[discord.Member, discord.User]] = None) -> List[SongInfo]:
@@ -851,6 +866,15 @@ class SourceManager:
             )
         elif in_blocco:
             tentativi = [("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False)]
+        elif YOUTUBE_PROXY:
+            # Con proxy SOCKS5 (es. Cloudflare WARP), YouTube lega l'URL stream all'IPv6
+            # del proxy: scaricare il file audio Opus/WebM localmente (~0.7s) garantisce
+            # che FFmpeg lo riproduca senza mai ricevere 403 o errori IPv6.
+            tentativi = [
+                ("proxy_download", self._get_proxy_download_opts(self.ydl_opts_stream), True),
+                ("cookie", self.ydl_opts_stream, False),
+                ("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False),
+            ]
         else:
             tentativi = [
                 ("cookie", self.ydl_opts_stream, False),

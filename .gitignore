@@ -16,6 +16,7 @@ ENV/
 cookies.txt
 cookie.txt
 data/last_announced_version.txt
+data/warp/
 *.txt_cookies
 *.key
 *.pem
