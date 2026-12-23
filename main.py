@@ -88,6 +88,21 @@ _presence_loop_task: Optional[asyncio.Task] = None
 _uo_news_task: Optional[asyncio.Task] = None
 _uo_patch_task: Optional[asyncio.Task] = None
 _match_tracker_task: Optional[asyncio.Task] = None
+_guild_alerts_task: Optional[asyncio.Task] = None
+
+
+async def _guild_alerts_loop():
+    """Controlla ogni 30 secondi gli alert/timer di gilda UO Outlands."""
+    from uo_guild_utils import guild_alerts
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        try:
+            await guild_alerts.process_due_alerts(bot, player_manager=player_manager)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.debug(f"Errore loop alert gilda: {e}")
+        await asyncio.sleep(30.0)
 
 
 async def _live_match_tracker_loop():
@@ -410,7 +425,7 @@ async def _uo_patch_monitor_loop(check_interval_sec: float = 120.0):
 # ==========================================
 @bot.event
 async def on_ready():
-    global _presence_loop_task, _uo_news_task, _uo_patch_task, _match_tracker_task
+    global _presence_loop_task, _uo_news_task, _uo_patch_task, _match_tracker_task, _guild_alerts_task
     logger.info("==========================================")
     logger.info(f"Franchino è online come: {bot.user} (ID: {bot.user.id})")
     logger.info(f"Prefisso comandi testuali: {COMMAND_PREFIX}")
@@ -433,6 +448,9 @@ async def on_ready():
 
     if _match_tracker_task is None or _match_tracker_task.done():
         _match_tracker_task = asyncio.create_task(_live_match_tracker_loop())
+
+    if _guild_alerts_task is None or _guild_alerts_task.done():
+        _guild_alerts_task = asyncio.create_task(_guild_alerts_loop())
 
     # 3. Sincronizza i comandi slash in background (così eventuali rate-limit Discord non bloccano mai la voce)
     asyncio.create_task(_sync_slash_commands_bg())
@@ -2578,6 +2596,149 @@ async def dove_cmd(ctx: commands.Context, *, utente: str):
     player = player_manager.get_player(ctx.guild)
     if player.voice_client and player.voice_client.is_connected():
         asyncio.create_task(player.speak_tts(res_where["voice_reply"], wait=False, interrupt_music=True))
+
+
+# ==========================================
+# UO OUTLANDS — UTILITY DI GILDA
+# ==========================================
+@bot.hybrid_command(name="aspect", description="[UO Outlands] Calcola Core, Distillati e XP necessari tra due Aspect Tier")
+async def aspect_calc_cmd(ctx: commands.Context, da_tier: int = 0, a_tier: int = 10):
+    from uo_guild_utils import calculate_aspect_upgrade
+    res = calculate_aspect_upgrade(da_tier, a_tier)
+    embed = discord.Embed(
+        title=f"⚔️ Calcolatore Aspect Tier • T{res['from_tier']} → T{res['to_tier']}",
+        color=0xE67E22,
+    )
+    embed.add_field(name="📦 Totale Core (stima)", value=f"**{res['total_cores']}**", inline=True)
+    embed.add_field(name="🧪 Totale Distillati (stima)", value=f"**{res['total_distillates']}**", inline=True)
+    embed.add_field(name="✨ Totale XP", value=f"**{res['total_xp']:,}**", inline=True)
+    if res["breakdown"]:
+        embed.add_field(
+            name="📊 Dettaglio per Tier",
+            value="\n".join(res["breakdown"])[:1024],
+            inline=False,
+        )
+    embed.set_footer(text="Stima di riferimento UO Outlands — i valori esatti possono variare in base alla patch.")
+    await ctx.send(embed=embed)
+
+
+@bot.hybrid_command(name="dps", description="[UO Outlands] Calcola scaling DPS stimato (Aspect Tier, Mastery Link, Bonus, Slayer)")
+async def dps_calc_cmd(
+    ctx: commands.Context,
+    base_dps: float,
+    aspect_tier: int = 0,
+    links: int = 0,
+    mastery_pct: float = 0.0,
+    slayer_pct: float = 0.0,
+):
+    from uo_guild_utils import calculate_dps_estimate
+    res = calculate_dps_estimate(
+        base_dps=base_dps,
+        aspect_tier=aspect_tier,
+        link_count=links,
+        mastery_pct=mastery_pct,
+        slayer_pct=slayer_pct,
+    )
+    embed = discord.Embed(
+        title="⚔️ Calcolatore DPS / Aspect / Mastery",
+        description=(
+            f"**DPS Base:** `{res['base_dps']:.1f}`\n"
+            f"**Aspect T{res['aspect_tier']}:** `+{res['aspect_pct']:.1f}%`\n"
+            f"**Mastery Links ({res['link_count']}):** `+{res['links_total_pct']:.1f}%`\n"
+            f"**Mastery/Buff extra:** `+{res['mastery_pct']:.1f}%`\n"
+            f"**Slayer/Tome:** `+{res['slayer_pct']:.1f}%`\n\n"
+            f"🔥 **Moltiplicatore Totale:** `x{res['total_multiplier']:.2f}`\n"
+            f"💥 **DPS Finale Stimato:** **`{res['final_dps']:.1f}`**"
+        ),
+        color=0xE74C3C,
+    )
+    await ctx.send(embed=embed)
+
+
+@bot.hybrid_command(name="echo", description="[UO Outlands] Stima risorse per sbloccare il prossimo slot Echo")
+async def echo_calc_cmd(ctx: commands.Context, posseduti: int = 1):
+    from uo_guild_utils import calculate_echo_upgrade
+    res = calculate_echo_upgrade(posseduti)
+    embed = discord.Embed(
+        title=f"🔮 Calcolatore Echo • Slot #{res['next_slot']}",
+        description=(
+            f"Echo attuali: **{res['echoes_owned']}**\n"
+            f"Prossimo slot: **#{res['next_slot']}**\n"
+            f"Stima Gold equivalente: **`{res['estimated_gold']:,} gp`**\n"
+            f"Mastery XP di riferimento: **`{res['mastery_xp_needed']:,}`**"
+        ),
+        color=0x9B59B6,
+    )
+    await ctx.send(embed=embed)
+
+
+@bot.hybrid_command(name="gilda_timer", description="[UO Outlands] Imposta un alert Boss/Evento di gilda (opzionale ripetizione in ore)")
+async def gilda_timer_cmd(ctx: commands.Context, minuti: int, *, nome: str):
+    from uo_guild_utils import guild_alerts
+    if not ctx.guild:
+        return
+    entry = guild_alerts.add_alert(
+        guild_id=ctx.guild.id,
+        channel_id=ctx.channel.id,
+        label=nome,
+        delay_seconds=max(1, minuti) * 60,
+        created_by=ctx.author.display_name,
+    )
+    ts_int = int(entry["trigger_ts"])
+    await ctx.send(
+        f"⚔️⏰ Alert Gilda **#{entry['id']}** impostato: **{entry['label']}**\n"
+        f"Scadenza: <t:{ts_int}:R> (<t:{ts_int}:t>)."
+    )
+
+
+@bot.hybrid_command(name="gilda_society_reset", description="[UO Outlands] Attiva l'alert settimanale automatico per il reset Society Jobs")
+async def gilda_society_reset_cmd(ctx: commands.Context):
+    from uo_guild_utils import guild_alerts
+    if not ctx.guild:
+        return
+    entry = guild_alerts.add_weekly_society_reset(
+        guild_id=ctx.guild.id,
+        channel_id=ctx.channel.id,
+        created_by=ctx.author.display_name,
+    )
+    ts_int = int(entry["trigger_ts"])
+    await ctx.send(
+        f"🔁⚔️ Alert settimanale **#{entry['id']}** attivato: **{entry['label']}**\n"
+        f"Prossimo avviso: <t:{ts_int}:F> (<t:{ts_int}:R>)."
+    )
+
+
+@bot.hybrid_command(name="gilda_timers", description="[UO Outlands] Mostra gli alert Boss/Society/Eventi di gilda attivi")
+async def gilda_timers_cmd(ctx: commands.Context):
+    from uo_guild_utils import guild_alerts
+    if not ctx.guild:
+        return
+    items = guild_alerts.list_alerts(ctx.guild.id)
+    if not items:
+        await ctx.send("ℹ️ Nessun alert di gilda attivo. Usa `/gilda_timer` o `/gilda_society_reset`!")
+        return
+    lines = []
+    for a in items[:15]:
+        ts_int = int(a["trigger_ts"])
+        rep = " 🔁" if float(a.get("repeat_seconds", 0)) > 0 else ""
+        lines.append(f"`#{a['id']}` **{a['label']}**{rep} — <t:{ts_int}:R>")
+    embed = discord.Embed(
+        title="⚔️ Alert di Gilda UO Outlands Attivi",
+        description="\n".join(lines),
+        color=0xE67E22,
+    )
+    await ctx.send(embed=embed)
+
+
+@bot.hybrid_command(name="gilda_timer_cancella", description="[UO Outlands] Cancella un alert di gilda tramite il suo ID")
+async def gilda_timer_cancella_cmd(ctx: commands.Context, alert_id: int):
+    from uo_guild_utils import guild_alerts
+    if not ctx.guild:
+        return
+    if guild_alerts.remove_alert(ctx.guild.id, alert_id):
+        await ctx.send(f"🗑️ Alert di gilda `#{alert_id}` rimosso!")
+    else:
+        await ctx.send(f"⚠️ Nessun alert trovato con ID `#{alert_id}`.")
 
 
 @bot.hybrid_command(name="favola_live", description="Chiede al Cervello Gemma 2 2B di generare una favola inedita in tempo reale")
