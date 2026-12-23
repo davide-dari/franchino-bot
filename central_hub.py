@@ -768,6 +768,79 @@ class CentralKnowledgeHub:
             "last_play_at": str(rows_data[-1]["played_at"]) if rows_data else None,
         }
 
+    async def get_user_song_history(
+        self,
+        guild_id: str,
+        user_id: Optional[str] = None,
+        limit: int = 200,
+    ) -> List[Dict[str, Any]]:
+        """Recupera lo storico recente dei brani ascoltati da un utente (o dall'intero server)."""
+        if not self._initialized:
+            await self.initialize()
+        lim = max(1, min(1000, int(limit)))
+        uid_str = str(user_id) if user_id is not None else None
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    if uid_str is not None:
+                        rows = await conn.fetch(
+                            "SELECT title, webpage_url, source_type, COALESCE(duration_sec, 0) AS dur, played_at "
+                            "FROM song_history WHERE guild_id = $1 AND user_id = $2 "
+                            "ORDER BY played_at DESC LIMIT $3;",
+                            str(guild_id), uid_str, lim,
+                        )
+                    else:
+                        rows = await conn.fetch(
+                            "SELECT title, webpage_url, source_type, COALESCE(duration_sec, 0) AS dur, played_at "
+                            "FROM song_history WHERE guild_id = $1 "
+                            "ORDER BY played_at DESC LIMIT $2;",
+                            str(guild_id), lim,
+                        )
+                    return [
+                        {
+                            "title": r["title"],
+                            "webpage_url": r["webpage_url"] or "",
+                            "source_type": r["source_type"] or "youtube",
+                            "duration_sec": int(r["dur"] or 0),
+                            "played_at": str(r["played_at"]),
+                        }
+                        for r in rows
+                    ]
+            else:
+                def _q():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    if uid_str is not None:
+                        cur.execute(
+                            "SELECT title, webpage_url, source_type, COALESCE(duration_sec, 0), played_at "
+                            "FROM song_history WHERE guild_id = ? AND user_id = ? "
+                            "ORDER BY played_at DESC LIMIT ?;",
+                            (str(guild_id), uid_str, lim),
+                        )
+                    else:
+                        cur.execute(
+                            "SELECT title, webpage_url, source_type, COALESCE(duration_sec, 0), played_at "
+                            "FROM song_history WHERE guild_id = ? "
+                            "ORDER BY played_at DESC LIMIT ?;",
+                            (str(guild_id), lim),
+                        )
+                    out = [
+                        {
+                            "title": row[0],
+                            "webpage_url": row[1] or "",
+                            "source_type": row[2] or "youtube",
+                            "duration_sec": int(row[3] or 0),
+                            "played_at": str(row[4]),
+                        }
+                        for row in cur.fetchall()
+                    ]
+                    conn.close()
+                    return out
+                return await asyncio.to_thread(_q)
+        except Exception as e:
+            logger.debug(f"Errore get_user_song_history: {e}")
+            return []
+
     async def get_top_songs(self, guild_id: str, limit: int = 10) -> List[Dict[str, Any]]:
         """Restituisce i brani più riprodotti nel server."""
         if not self._initialized:

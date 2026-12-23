@@ -273,11 +273,28 @@ class FranchinoRouter:
         guild_id: int = 0,
         notify_channel=None,
         guild_members=None,
+        bot=None,
     ) -> RouteResult:
         """Instrada una domanda naturale verso il motore più adatto (deterministico prima, poi LLM)."""
         cleaned = (text or "").strip()
         if not cleaned:
             return RouteResult(handled=False, intent="empty")
+
+        # -1. "Che cosa sai fare?" (registro dinamico auto-aggiornato, 0 ms)
+        try:
+            from capabilities import build_capabilities_embed_and_voice, is_capabilities_question
+
+            if is_capabilities_question(cleaned):
+                embed, voice = build_capabilities_embed_and_voice(bot=bot)
+                return RouteResult(
+                    handled=True,
+                    intent="capabilities",
+                    chat_reply="",
+                    voice_reply=voice,
+                    embed=embed,
+                )
+        except Exception as e:
+            logger.debug(f"Errore capabilities nel router: {e}")
 
         # 0. Presenza utenti ("dov'è andato Marco?" / "da quanto è mutato Luca?")
         try:

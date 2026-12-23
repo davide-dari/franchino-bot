@@ -913,6 +913,26 @@ async def on_message(message: discord.Message):
         except Exception as xmas_err:
             logger.debug(f"Errore auguri di Natale in chat: {xmas_err}")
 
+        # DJ PERSONALE IN CHAT: "franchino metti una canzone che mi piace / genere / playlist"
+        try:
+            from personal_dj import detect_personal_dj_mode, play_personalized_music
+            dj_mode = detect_personal_dj_mode(clean_lower)
+            if dj_mode and message.guild:
+                guild_player = player_manager.get_player(message.guild)
+                async with message.channel.typing():
+                    await play_personalized_music(
+                        player=guild_player,
+                        guild_id=message.guild.id,
+                        user_id=message.author.id,
+                        user_name=message.author.display_name,
+                        mode=dj_mode,
+                        requester=message.author,
+                        notify_coro=message.reply,
+                    )
+                return
+        except Exception as dj_err:
+            logger.debug(f"Errore DJ personale in chat: {dj_err}")
+
         # ROUTER UNIFICATO CHAT+VOCE: risponde a domande naturali rivolte a Franchino in chat
         if stripped and not stripped.startswith("!"):
             try:
@@ -931,6 +951,7 @@ async def on_message(message: discord.Message):
                         guild_id=message.guild.id if message.guild else 0,
                         notify_channel=message.channel,
                         guild_members=getattr(message.guild, "members", None) if message.guild else None,
+                        bot=bot,
                     )
                 if result.handled:
                     reply_kwargs: Dict[str, Any] = {}
@@ -2906,6 +2927,40 @@ async def wrapped_server_cmd(ctx: commands.Context, anno: Optional[int] = None):
     player = player_manager.get_player(ctx.guild)
     if player.voice_client and player.voice_client.is_connected():
         asyncio.create_task(player.speak_tts(voice, wait=False, interrupt_music=True))
+
+
+@bot.hybrid_command(name="perme", aliases=["per_me", "consigliami", "gusti"], description="Mette una canzone, un genere o una playlist basati sui tuoi ascolti passati")
+async def perme_cmd(
+    ctx: commands.Context,
+    modalita: Literal["canzone", "genere", "playlist"] = "canzone",
+):
+    from personal_dj import play_personalized_music
+    if not ctx.guild:
+        await ctx.send("Questo comando funziona solo in un server.")
+        return
+    await ctx.defer()
+    mode_map = {"canzone": "song", "genere": "genre", "playlist": "playlist"}
+    player = player_manager.get_player(ctx.guild)
+    await play_personalized_music(
+        player=player,
+        guild_id=ctx.guild.id,
+        user_id=ctx.author.id,
+        user_name=ctx.author.display_name,
+        mode=mode_map.get(modalita, "song"),
+        requester=ctx.author,
+        notify_coro=ctx.send,
+    )
+
+
+@bot.hybrid_command(name="cosasaifare", aliases=["funzionalita", "cosa_sai_fare", "chesaifare"], description="Elenca dinamicamente tutte le funzionalità e comandi attivi di Franchino")
+async def cosasaifare_cmd(ctx: commands.Context):
+    from capabilities import build_capabilities_embed_and_voice
+    embed, voice = build_capabilities_embed_and_voice(bot=bot)
+    await ctx.send(embed=embed)
+    if ctx.guild:
+        player = player_manager.get_player(ctx.guild)
+        if player.voice_client and player.voice_client.is_connected():
+            asyncio.create_task(player.speak_tts(voice, wait=False, interrupt_music=True))
 
 
 @bot.hybrid_command(name="favola_live", description="Chiede al Cervello Gemma 2 2B di generare una favola inedita in tempo reale")

@@ -935,7 +935,8 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                         silence_dur = now - last_t
                         phrase_dur = len(buf) / self.BYTES_PER_SECOND
 
-                        if silence_dur >= self.SILENCE_THRESHOLD_SEC or phrase_dur >= self.MAX_PHRASE_SEC:
+                        silence_needed = 0.38 if phrase_dur > 1.5 else self.SILENCE_THRESHOLD_SEC
+                        if silence_dur >= silence_needed or phrase_dur >= self.MAX_PHRASE_SEC:
                             raw_pcm = bytes(buf)
                             self._buffers.pop(key, None)
                             self._last_packet_time.pop(key, None)

@@ -43,6 +43,33 @@ async def try_handle_new_voice_command(
             asyncio.create_task(player.speak_tts(text, wait=False, interrupt_music=True))
 
     # ------------------------------------------------------------------
+    # -1. CHE COSA SAI FARE? (elenco dinamico auto-aggiornato)
+    # ------------------------------------------------------------------
+    from capabilities import build_capabilities_embed_and_voice, is_capabilities_question
+    if is_capabilities_question(cmd_lower):
+        embed, voice = build_capabilities_embed_and_voice(bot=getattr(player, "bot", None))
+        await sink._notify_channel(embed=embed)
+        _speak(voice)
+        return True
+
+    # ------------------------------------------------------------------
+    # -0.5 DJ PERSONALE ("metti una canzone che mi piace", "genere che ascolto", "playlist per me")
+    # ------------------------------------------------------------------
+    from personal_dj import detect_personal_dj_mode, play_personalized_music
+    dj_mode = detect_personal_dj_mode(cmd_lower)
+    if dj_mode:
+        await play_personalized_music(
+            player=player,
+            guild_id=gid,
+            user_id=getattr(user, "id", 0),
+            user_name=uname,
+            mode=dj_mode,
+            requester=user,
+            notify_coro=sink._notify_channel,
+        )
+        return True
+
+    # ------------------------------------------------------------------
     # 0. AUGURI DI NATALE ("Franchino buon natale", "buone feste", "merry christmas")
     # ------------------------------------------------------------------
     from christmas_utils import is_christmas_wish, play_christmas_response
