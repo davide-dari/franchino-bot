@@ -272,11 +272,35 @@ class FranchinoRouter:
         channel_name: Optional[str] = None,
         guild_id: int = 0,
         notify_channel=None,
+        guild_members=None,
     ) -> RouteResult:
         """Instrada una domanda naturale verso il motore più adatto (deterministico prima, poi LLM)."""
         cleaned = (text or "").strip()
         if not cleaned:
             return RouteResult(handled=False, intent="empty")
+
+        # 0. Presenza utenti ("dov'è andato Marco?" / "da quanto è mutato Luca?")
+        try:
+            from user_tracker import extract_where_query_target, user_tracker
+
+            where_target = extract_where_query_target(cleaned)
+            if where_target and guild_id:
+                res_where = user_tracker.answer_where_is(guild_id, where_target, guild_members=guild_members)
+                embed = discord.Embed(
+                    title=f"🕵️ Dove è finito {res_where.get('name', where_target)}?",
+                    description=res_where["chat_reply"],
+                    color=0x3498DB if res_where.get("found") else 0x95A5A6,
+                )
+                return RouteResult(
+                    handled=True,
+                    intent="where_is_user",
+                    chat_reply=res_where["chat_reply"],
+                    voice_reply=res_where["voice_reply"],
+                    embed=embed,
+                    extra={"where_result": res_where},
+                )
+        except Exception as e:
+            logger.debug(f"Errore user_tracker nel router: {e}")
 
         # 1. Smart Assistant (ora, meteo, matematica, dadi, barzellette, timer)
         try:

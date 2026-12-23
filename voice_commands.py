@@ -1252,6 +1252,23 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
         uid = getattr(user, "id", 0)
         now = time.monotonic()
 
+        # Tracciamento passivo di ogni frase detta in vocale (anche senza wake word)
+        # così Franchino sa rispondere a "dov'è andato <utente>?"
+        try:
+            from user_tracker import user_tracker
+            guild_id = getattr(getattr(self.player, "guild", None), "id", 0)
+            if guild_id and uid and text.strip():
+                user_tracker.record_utterance(
+                    guild_id=guild_id,
+                    user_id=uid,
+                    display_name=getattr(user, "display_name", "") or getattr(user, "name", ""),
+                    text=text,
+                    source="voice",
+                    username=getattr(user, "name", ""),
+                )
+        except Exception as ut_err:
+            logger.debug(f"Errore record_utterance vocale: {ut_err}")
+
         # ======================================================================
         # FASE INTERATTIVA DM: L'utente sta rispondendo a "Cosa scrivo nel messaggio?"
         # ======================================================================
@@ -1382,6 +1399,28 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
         # Il congedo singolo resta gentile (livello 0); dalla seconda volta il tono sale.
         if await self._check_offense_and_reply(user, cmd_lower):
             return
+
+        # 3-ter. PRESENZA UTENTI: "Franchino dov'è andato Marco?" / "Da quanto è mutato Luca?"
+        try:
+            from user_tracker import extract_where_query_target, user_tracker
+            where_target = extract_where_query_target(command_part)
+            if where_target:
+                guild = getattr(self.player, "guild", None)
+                guild_id = getattr(guild, "id", 0)
+                members = getattr(guild, "members", None) if guild else None
+                res_where = user_tracker.answer_where_is(guild_id, where_target, guild_members=members)
+                embed = discord.Embed(
+                    title=f"🕵️ Dove è finito {res_where.get('name', where_target)}?",
+                    description=res_where["chat_reply"],
+                    color=0x3498DB if res_where.get("found") else 0x95A5A6,
+                )
+                await self._notify_channel(embed=embed)
+                asyncio.create_task(
+                    self.player.speak_tts(res_where["voice_reply"], wait=False, interrupt_music=True)
+                )
+                return
+        except Exception as wt_err:
+            logger.debug(f"Errore controllo presenza utente: {wt_err}")
 
 
         # 4. Feedback audio / microfono / qualità connessione

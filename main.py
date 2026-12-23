@@ -615,6 +615,13 @@ async def on_voice_state_update(member: discord.Member, before: discord.VoiceSta
     if member.bot:
         return
 
+    # Traccia mute/unmute, deafen/undeafen e ingressi/uscite per "dov'è andato <utente>?"
+    try:
+        from user_tracker import user_tracker
+        user_tracker.update_voice_state(member, before, after)
+    except Exception as ut_err:
+        logger.debug(f"Errore tracking stato vocale: {ut_err}")
+
     # Se lo stato vocale non riguarda un cambio di canale (es. mute/deafen/webcam), ignoriamo
     if before.channel == after.channel:
         return
@@ -711,6 +718,21 @@ async def on_message(message: discord.Message):
     content_lower = message.content.lower().strip()
     clean_lower = message.clean_content.lower().strip() if hasattr(message, "clean_content") else content_lower
 
+    # Traccia passivamente l'ultima frase scritta in chat (per "dov'è andato <utente>?")
+    if message.guild and message.clean_content and not content_lower.startswith(COMMAND_PREFIX):
+        try:
+            from user_tracker import user_tracker
+            user_tracker.record_utterance(
+                guild_id=message.guild.id,
+                user_id=message.author.id,
+                display_name=message.author.display_name,
+                text=message.clean_content,
+                source="chat",
+                username=message.author.name,
+            )
+        except Exception as ut_err:
+            logger.debug(f"Errore record_utterance chat: {ut_err}")
+
     is_bot_mentioned = (bot.user and bot.user in message.mentions) or any(
         w in content_lower or w in clean_lower
         for w in (
@@ -778,6 +800,7 @@ async def on_message(message: discord.Message):
                         channel_name=getattr(message.channel, "name", "chat"),
                         guild_id=message.guild.id if message.guild else 0,
                         notify_channel=message.channel,
+                        guild_members=getattr(message.guild, "members", None) if message.guild else None,
                     )
                 if result.handled:
                     reply_kwargs: Dict[str, Any] = {}
@@ -2484,6 +2507,24 @@ async def quiz_classifica_cmd(ctx: commands.Context):
         color=0xF1C40F,
     )
     await ctx.send(embed=embed)
+
+
+@bot.hybrid_command(name="dove", aliases=["dovè", "dovee", "afk"], description="Dice dov'è andato un utente (ultima frase detta o da quanto è mutato)")
+async def dove_cmd(ctx: commands.Context, *, utente: str):
+    from user_tracker import user_tracker
+    if not ctx.guild:
+        await ctx.send("Questo comando funziona solo in un server.")
+        return
+    res_where = user_tracker.answer_where_is(ctx.guild.id, utente, guild_members=getattr(ctx.guild, "members", None))
+    embed = discord.Embed(
+        title=f"🕵️ Dove è finito {res_where.get('name', utente)}?",
+        description=res_where["chat_reply"],
+        color=0x3498DB if res_where.get("found") else 0x95A5A6,
+    )
+    await ctx.send(embed=embed)
+    player = player_manager.get_player(ctx.guild)
+    if player.voice_client and player.voice_client.is_connected():
+        asyncio.create_task(player.speak_tts(res_where["voice_reply"], wait=False, interrupt_music=True))
 
 
 @bot.hybrid_command(name="favola_live", description="Chiede al Cervello Gemma 2 2B di generare una favola inedita in tempo reale")
