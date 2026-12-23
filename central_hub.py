@@ -144,9 +144,12 @@ class CentralKnowledgeHub:
             user_name VARCHAR(128) NOT NULL,
             title TEXT NOT NULL,
             webpage_url TEXT,
-            source_type VARCHAR(32) DEFAULT 'youtube'
+            source_type VARCHAR(32) DEFAULT 'youtube',
+            duration_sec INT DEFAULT 0
         );
+        ALTER TABLE song_history ADD COLUMN IF NOT EXISTS duration_sec INT DEFAULT 0;
         CREATE INDEX IF NOT EXISTS idx_song_history_guild ON song_history(guild_id);
+        CREATE INDEX IF NOT EXISTS idx_song_history_played_at ON song_history(played_at);
 
         CREATE TABLE IF NOT EXISTS user_intros (
             guild_id VARCHAR(64) NOT NULL,
@@ -227,10 +230,16 @@ class CentralKnowledgeHub:
             user_name TEXT NOT NULL,
             title TEXT NOT NULL,
             webpage_url TEXT,
-            source_type TEXT DEFAULT 'youtube'
+            source_type TEXT DEFAULT 'youtube',
+            duration_sec INTEGER DEFAULT 0
         );
         """)
+        cur.execute("PRAGMA table_info(song_history);")
+        sh_cols = {row[1] for row in cur.fetchall()}
+        if "duration_sec" not in sh_cols:
+            cur.execute("ALTER TABLE song_history ADD COLUMN duration_sec INTEGER DEFAULT 0;")
         cur.execute("CREATE INDEX IF NOT EXISTS idx_song_history_guild ON song_history(guild_id);")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_song_history_played_at ON song_history(played_at);")
         cur.execute("""
         CREATE TABLE IF NOT EXISTS user_intros (
             guild_id TEXT NOT NULL,
@@ -540,32 +549,224 @@ class CentralKnowledgeHub:
         title: str,
         webpage_url: str = "",
         source_type: str = "youtube",
+        duration_sec: int = 0,
     ) -> None:
-        """Registra una riproduzione musicale per le classifiche del server."""
+        """Registra una riproduzione musicale per le classifiche del server e Wrapped annuale."""
         if not title:
             return
         if not self._initialized:
             await self.initialize()
+        dur = max(0, int(duration_sec or 0))
         try:
             if self._use_postgres and self._pg_pool:
                 async with self._pg_pool.acquire() as conn:
                     await conn.execute(
-                        "INSERT INTO song_history (guild_id, user_id, user_name, title, webpage_url, source_type) VALUES ($1, $2, $3, $4, $5, $6);",
-                        str(guild_id), str(user_id), user_name, title, webpage_url or "", source_type or "youtube",
+                        "INSERT INTO song_history (guild_id, user_id, user_name, title, webpage_url, source_type, duration_sec) "
+                        "VALUES ($1, $2, $3, $4, $5, $6, $7);",
+                        str(guild_id), str(user_id), user_name, title, webpage_url or "", source_type or "youtube", dur,
                     )
             else:
                 def _ins():
                     conn = sqlite3.connect(SQLITE_PATH)
                     cur = conn.cursor()
                     cur.execute(
-                        "INSERT INTO song_history (guild_id, user_id, user_name, title, webpage_url, source_type) VALUES (?, ?, ?, ?, ?, ?);",
-                        (str(guild_id), str(user_id), user_name, title, webpage_url or "", source_type or "youtube"),
+                        "INSERT INTO song_history (guild_id, user_id, user_name, title, webpage_url, source_type, duration_sec) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?);",
+                        (str(guild_id), str(user_id), user_name, title, webpage_url or "", source_type or "youtube", dur),
                     )
                     conn.commit()
                     conn.close()
                 await asyncio.to_thread(_ins)
         except Exception as e:
             logger.debug(f"Errore record_song_play: {e}")
+
+    async def get_wrapped_stats(
+        self,
+        guild_id: str,
+        year: int,
+        user_id: Optional[str] = None,
+        top_songs_limit: Optional[int] = None,
+        top_djs_limit: int = 5,
+    ) -> Dict[str, Any]:
+        """
+        Calcola le statistiche in stile Spotify Wrapped per l'anno `year`
+        (dal 1° gennaio `year-01-01` al 31 dicembre `year-12-31`),
+        per l'intero server (`user_id=None`) o per un singolo utente.
+        """
+        if not self._initialized:
+            await self.initialize()
+
+        y = int(year)
+        start_iso = f"{y}-01-01 00:00:00"
+        end_iso = f"{y + 1}-01-01 00:00:00"
+        songs_lim = top_songs_limit if top_songs_limit is not None else (5 if user_id else 10)
+        uid_str = str(user_id) if user_id is not None else None
+
+        rows_data: List[Dict[str, Any]] = []
+        try:
+            if self._use_postgres and self._pg_pool:
+                async with self._pg_pool.acquire() as conn:
+                    if uid_str is not None:
+                        rows = await conn.fetch(
+                            "SELECT played_at, user_id, user_name, title, webpage_url, source_type, COALESCE(duration_sec, 0) AS dur "
+                            "FROM song_history "
+                            "WHERE guild_id = $1 AND user_id = $2 "
+                            "AND played_at >= $3::timestamp AT TIME ZONE 'Europe/Rome' "
+                            "AND played_at < $4::timestamp AT TIME ZONE 'Europe/Rome' "
+                            "ORDER BY played_at ASC;",
+                            str(guild_id), uid_str, start_iso, end_iso,
+                        )
+                    else:
+                        rows = await conn.fetch(
+                            "SELECT played_at, user_id, user_name, title, webpage_url, source_type, COALESCE(duration_sec, 0) AS dur "
+                            "FROM song_history "
+                            "WHERE guild_id = $1 "
+                            "AND played_at >= $2::timestamp AT TIME ZONE 'Europe/Rome' "
+                            "AND played_at < $3::timestamp AT TIME ZONE 'Europe/Rome' "
+                            "ORDER BY played_at ASC;",
+                            str(guild_id), start_iso, end_iso,
+                        )
+                    for r in rows:
+                        rows_data.append({
+                            "played_at": r["played_at"],
+                            "user_id": r["user_id"],
+                            "user_name": r["user_name"],
+                            "title": r["title"],
+                            "webpage_url": r["webpage_url"] or "",
+                            "source_type": r["source_type"] or "youtube",
+                            "duration_sec": int(r["dur"] or 0),
+                        })
+            else:
+                def _q():
+                    conn = sqlite3.connect(SQLITE_PATH)
+                    cur = conn.cursor()
+                    if uid_str is not None:
+                        cur.execute(
+                            "SELECT played_at, user_id, user_name, title, webpage_url, source_type, COALESCE(duration_sec, 0) "
+                            "FROM song_history "
+                            "WHERE guild_id = ? AND user_id = ? AND played_at >= ? AND played_at < ? "
+                            "ORDER BY played_at ASC;",
+                            (str(guild_id), uid_str, start_iso, end_iso),
+                        )
+                    else:
+                        cur.execute(
+                            "SELECT played_at, user_id, user_name, title, webpage_url, source_type, COALESCE(duration_sec, 0) "
+                            "FROM song_history "
+                            "WHERE guild_id = ? AND played_at >= ? AND played_at < ? "
+                            "ORDER BY played_at ASC;",
+                            (str(guild_id), start_iso, end_iso),
+                        )
+                    out = [
+                        {
+                            "played_at": row[0],
+                            "user_id": row[1],
+                            "user_name": row[2],
+                            "title": row[3],
+                            "webpage_url": row[4] or "",
+                            "source_type": row[5] or "youtube",
+                            "duration_sec": int(row[6] or 0),
+                        }
+                        for row in cur.fetchall()
+                    ]
+                    conn.close()
+                    return out
+                rows_data = await asyncio.to_thread(_q)
+        except Exception as e:
+            logger.debug(f"Errore get_wrapped_stats: {e}")
+
+        from collections import Counter
+
+        song_counts: Counter = Counter()
+        song_seconds: Dict[str, int] = {}
+        song_urls: Dict[str, str] = {}
+        dj_counts: Counter = Counter()
+        dj_names: Dict[str, str] = {}
+        dj_seconds: Dict[str, int] = {}
+        month_counts: Counter = Counter()
+        source_counts: Counter = Counter()
+        hour_counts: Counter = Counter()
+        total_seconds = 0
+
+        for item in rows_data:
+            title = (item["title"] or "").strip()
+            if not title:
+                continue
+            dur = max(0, int(item["duration_sec"] or 0))
+            total_seconds += dur
+            song_counts[title] += 1
+            song_seconds[title] = song_seconds.get(title, 0) + dur
+            if item["webpage_url"] and title not in song_urls:
+                song_urls[title] = item["webpage_url"]
+
+            u_id = str(item["user_id"])
+            dj_counts[u_id] += 1
+            dj_names[u_id] = item["user_name"] or dj_names.get(u_id, "Utente")
+            dj_seconds[u_id] = dj_seconds.get(u_id, 0) + dur
+
+            source_counts[item["source_type"] or "youtube"] += 1
+
+            ts_val = item["played_at"]
+            dt_obj = None
+            if hasattr(ts_val, "month") and hasattr(ts_val, "hour"):
+                dt_obj = ts_val
+            elif isinstance(ts_val, str) and ts_val:
+                try:
+                    dt_obj = datetime.fromisoformat(ts_val.replace("Z", "+00:00"))
+                except ValueError:
+                    dt_obj = None
+            if dt_obj is not None:
+                month_counts[dt_obj.month] += 1
+                hour_counts[dt_obj.hour] += 1
+
+        top_songs = [
+            {
+                "title": t,
+                "plays": c,
+                "seconds": song_seconds.get(t, 0),
+                "webpage_url": song_urls.get(t, ""),
+            }
+            for t, c in song_counts.most_common(songs_lim)
+        ]
+        top_djs = [
+            {
+                "user_id": u,
+                "user_name": dj_names.get(u, "Utente"),
+                "plays": c,
+                "seconds": dj_seconds.get(u, 0),
+            }
+            for u, c in dj_counts.most_common(top_djs_limit)
+        ]
+        top_month = (
+            {"month": month_counts.most_common(1)[0][0], "plays": month_counts.most_common(1)[0][1]}
+            if month_counts
+            else None
+        )
+        top_source = (
+            {"source_type": source_counts.most_common(1)[0][0], "plays": source_counts.most_common(1)[0][1]}
+            if source_counts
+            else None
+        )
+        top_hour = (
+            {"hour": hour_counts.most_common(1)[0][0], "plays": hour_counts.most_common(1)[0][1]}
+            if hour_counts
+            else None
+        )
+
+        return {
+            "year": y,
+            "user_id": uid_str,
+            "total_plays": len(rows_data),
+            "total_seconds": total_seconds,
+            "unique_tracks": len(song_counts),
+            "unique_users": len(dj_counts),
+            "top_songs": top_songs,
+            "top_djs": top_djs,
+            "top_month": top_month,
+            "top_source": top_source,
+            "top_hour": top_hour,
+            "first_play_at": str(rows_data[0]["played_at"]) if rows_data else None,
+            "last_play_at": str(rows_data[-1]["played_at"]) if rows_data else None,
+        }
 
     async def get_top_songs(self, guild_id: str, limit: int = 10) -> List[Dict[str, Any]]:
         """Restituisce i brani più riprodotti nel server."""

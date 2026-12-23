@@ -1908,6 +1908,7 @@ class GuildPlayer:
                             title=next_song.title,
                             webpage_url=next_song.webpage_url or "",
                             source_type=getattr(next_song, "source_type", "youtube"),
+                            duration_sec=int(getattr(next_song, "duration", 0) or 0),
                         )
                     )
                 except Exception:

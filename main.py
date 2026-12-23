@@ -2869,6 +2869,45 @@ async def natale_cmd(ctx: commands.Context):
     )
 
 
+@bot.hybrid_command(name="wrapped", aliases=["wrapper", "miowrapped"], description="Mostra il Franchino Wrapped annuale (dal 1° gennaio) di un utente")
+async def wrapped_cmd(
+    ctx: commands.Context,
+    utente: Optional[discord.Member] = None,
+    anno: Optional[int] = None,
+):
+    from central_hub import hub
+    from wrapped_utils import build_wrapped_embed_and_voice, resolve_wrapped_year
+
+    if not ctx.guild:
+        await ctx.send("Questo comando funziona solo in un server.")
+        return
+    target = utente or ctx.author
+    year = resolve_wrapped_year(anno)
+    stats = await hub.get_wrapped_stats(str(ctx.guild.id), year=year, user_id=str(target.id))
+    embed, voice = build_wrapped_embed_and_voice(stats, scope_name=target.display_name, is_server=False)
+    await ctx.send(embed=embed)
+    player = player_manager.get_player(ctx.guild)
+    if player.voice_client and player.voice_client.is_connected():
+        asyncio.create_task(player.speak_tts(voice, wait=False, interrupt_music=True))
+
+
+@bot.hybrid_command(name="wrapped_server", aliases=["wrappedserver", "serverwrapped"], description="Mostra il Franchino Wrapped annuale (dal 1° gennaio) di tutto il server")
+async def wrapped_server_cmd(ctx: commands.Context, anno: Optional[int] = None):
+    from central_hub import hub
+    from wrapped_utils import build_wrapped_embed_and_voice, resolve_wrapped_year
+
+    if not ctx.guild:
+        await ctx.send("Questo comando funziona solo in un server.")
+        return
+    year = resolve_wrapped_year(anno)
+    stats = await hub.get_wrapped_stats(str(ctx.guild.id), year=year, user_id=None)
+    embed, voice = build_wrapped_embed_and_voice(stats, scope_name=ctx.guild.name, is_server=True)
+    await ctx.send(embed=embed)
+    player = player_manager.get_player(ctx.guild)
+    if player.voice_client and player.voice_client.is_connected():
+        asyncio.create_task(player.speak_tts(voice, wait=False, interrupt_music=True))
+
+
 @bot.hybrid_command(name="favola_live", description="Chiede al Cervello Gemma 2 2B di generare una favola inedita in tempo reale")
 async def favola_live_cmd(ctx: commands.Context, *, tema: Optional[str] = None):
     await ctx.defer()

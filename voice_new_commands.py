@@ -51,6 +51,27 @@ async def try_handle_new_voice_command(
         return True
 
     # ------------------------------------------------------------------
+    # 0.5 FRANCHINO WRAPPED ANNUALE ("wrapped", "wrapped del server", "riassunto musicale")
+    # ------------------------------------------------------------------
+    if re.search(r"\b(?:wrapped|wrapper|riassunto\s+(?:musicale|dell['’]anno)|anno\s+musicale)\b", cmd_lower):
+        from central_hub import hub
+        from wrapped_utils import build_wrapped_embed_and_voice, resolve_wrapped_year
+
+        m_yr = re.search(r"\b(20\d{2})\b", cmd_lower)
+        year = resolve_wrapped_year(int(m_yr.group(1)) if m_yr else None)
+        is_server = any(k in cmd_lower for k in ("server", "tutti", "nostro", "console", "gruppo"))
+        if is_server:
+            stats = await hub.get_wrapped_stats(gid_str, year=year, user_id=None)
+            scope = getattr(guild, "name", "Server")
+        else:
+            stats = await hub.get_wrapped_stats(gid_str, year=year, user_id=str(getattr(user, "id", 0)))
+            scope = uname
+        embed, voice = build_wrapped_embed_and_voice(stats, scope_name=scope, is_server=is_server)
+        await sink._notify_channel(embed=embed)
+        _speak(voice)
+        return True
+
+    # ------------------------------------------------------------------
     # 1. TOP CONSOLE / CLASSIFICA BRANI & TOP DJ
     # ------------------------------------------------------------------
     if re.search(
