@@ -899,6 +899,20 @@ async def on_message(message: discord.Message):
         except Exception as mem_err:
             logger.debug(f"Memoria in chat non applicata: {mem_err}")
 
+        # AUGURI DI NATALE: risponde con l'augurio e uno spezzone di classico natalizio
+        try:
+            from christmas_utils import is_christmas_wish, play_christmas_response
+            if is_christmas_wish(clean_lower):
+                guild_player = player_manager.get_player(message.guild) if message.guild else None
+                await play_christmas_response(
+                    guild_player,
+                    user_name=message.author.display_name,
+                    notify_coro=message.reply,
+                )
+                return
+        except Exception as xmas_err:
+            logger.debug(f"Errore auguri di Natale in chat: {xmas_err}")
+
         # ROUTER UNIFICATO CHAT+VOCE: risponde a domande naturali rivolte a Franchino in chat
         if stripped and not stripped.startswith("!"):
             try:
@@ -2842,6 +2856,17 @@ async def gilda_timer_cancella_cmd(ctx: commands.Context, alert_id: int):
 @bot.hybrid_command(name="novita", aliases=["changelog", "aggiornamenti"], description="Mostra tutte le ultime novità e comandi aggiunti a Franchino")
 async def novita_cmd(ctx: commands.Context):
     await ctx.send(embed=build_changelog_embed())
+
+
+@bot.hybrid_command(name="natale", aliases=["buonnatale", "buonefeste", "xmas"], description="Augura Buon Natale a Franchino: risponde con l'augurio e un classico natalizio!")
+async def natale_cmd(ctx: commands.Context):
+    from christmas_utils import play_christmas_response
+    player = player_manager.get_player(ctx.guild) if ctx.guild else None
+    await play_christmas_response(
+        player,
+        user_name=ctx.author.display_name,
+        notify_coro=ctx.send,
+    )
 
 
 @bot.hybrid_command(name="favola_live", description="Chiede al Cervello Gemma 2 2B di generare una favola inedita in tempo reale")

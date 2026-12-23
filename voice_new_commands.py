@@ -43,6 +43,14 @@ async def try_handle_new_voice_command(
             asyncio.create_task(player.speak_tts(text, wait=False, interrupt_music=True))
 
     # ------------------------------------------------------------------
+    # 0. AUGURI DI NATALE ("Franchino buon natale", "buone feste", "merry christmas")
+    # ------------------------------------------------------------------
+    from christmas_utils import is_christmas_wish, play_christmas_response
+    if is_christmas_wish(cmd_lower):
+        await play_christmas_response(player, user_name=uname, notify_coro=sink._notify_channel)
+        return True
+
+    # ------------------------------------------------------------------
     # 1. TOP CONSOLE / CLASSIFICA BRANI & TOP DJ
     # ------------------------------------------------------------------
     if re.search(
