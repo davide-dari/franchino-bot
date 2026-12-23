@@ -869,6 +869,11 @@ class SourceManager:
         else:
             logger.warning("Fallback SoundCloud disabilitato (MUSIC_ALLOW_SOUNDCLOUD=0).")
 
+        if ultimo_errore and is_youtube_bot_or_cookie_error(ultimo_errore):
+            raise RuntimeError(
+                f"YouTube ha bloccato il video ('{target}') con la verifica anti-bot e non ho trovato un'alternativa su SoundCloud. "
+                "Assicurati che il servizio `bgutil-provider` sia attivo sulla VM (`docker compose ps`)."
+            )
         dettaglio = f" Ultimo errore: {ultimo_errore}" if ultimo_errore else ""
         raise RuntimeError(f"Impossibile estrarre un flusso audio per '{target}'.{dettaglio}")
 

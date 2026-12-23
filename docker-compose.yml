@@ -84,11 +84,13 @@ services:
       - OLLAMA_HOST=http://ollama:11434
       - OLLAMA_MODEL=gemma2:2b
       # PO token provider per YouTube: vuoto = disattivato (vedi .env.example)
-      - POT_PROVIDER_URL=${POT_PROVIDER_URL:-}
+      - POT_PROVIDER_URL=${POT_PROVIDER_URL:-http://bgutil-provider:4416}
     depends_on:
       central-hub-db:
         condition: service_healthy
       ollama:
+        condition: service_started
+      bgutil-provider:
         condition: service_started
     volumes:
       - ./data:/app/data
@@ -126,7 +128,6 @@ services:
     image: brainicism/bgutil-ytdlp-pot-provider:latest
     container_name: bgutil-provider
     restart: unless-stopped
-    profiles: ["pot"]
     ports:
       - "127.0.0.1:4416:4416"
     deploy:
