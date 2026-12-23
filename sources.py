@@ -38,6 +38,57 @@ ALLOW_SOUNDCLOUD_FALLBACK = (
 ).strip().lower() not in ("0", "false", "no", "off")
 # Dopo un bot-check, per quanto tempo non ritentare YouTube (secondi)
 YOUTUBE_BLOCK_COOLDOWN = float(os.getenv("YOUTUBE_BLOCK_COOLDOWN", "300") or 300)
+DISABLE_YOUTUBE_COOKIES = (
+    os.getenv("MUSIC_DISABLE_COOKIES", "0") or "0"
+).strip().lower() in ("1", "true", "yes", "on")
+
+_REQUIRED_YT_AUTH_COOKIES = {
+    "LOGIN_INFO",
+    "SAPISID",
+    "__Secure-3PSID",
+    "__Secure-1PSID",
+    "SID",
+}
+
+
+def validate_youtube_cookies_file(path: str) -> Tuple[bool, str]:
+    """Verifica che cookies.txt esista, non sia vuoto e contenga cookie di auth YouTube non scaduti."""
+    if not path or not os.path.exists(path) or os.path.getsize(path) == 0:
+        return False, "file mancante o vuoto"
+    import time as _t
+    now = int(_t.time())
+    found_auth = []
+    expired_auth = []
+    has_login_info = False
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.strip().split("\t")
+                if len(parts) < 7:
+                    continue
+                domain, name, exp_raw = parts[0].lower(), parts[5], parts[4]
+                if "youtube" not in domain and "google" not in domain:
+                    continue
+                if name == "LOGIN_INFO":
+                    has_login_info = True
+                if name in _REQUIRED_YT_AUTH_COOKIES:
+                    exp = int(exp_raw) if exp_raw.isdigit() else 0
+                    if exp == 0 or exp > now:
+                        found_auth.append(name)
+                    else:
+                        expired_auth.append(name)
+    except Exception as e:
+        return False, f"errore lettura: {e}"
+
+    if not found_auth:
+        if expired_auth:
+            return False, f"cookie auth scaduti ({', '.join(expired_auth)})"
+        return False, "nessun cookie di autenticazione YouTube trovato (solo consenso SOCS/PREF)"
+    if not has_login_info:
+        return False, "cookie parziali (manca LOGIN_INFO): possibile rigetto YouTube da IP datacenter"
+    return True, "ok"
 
 
 def is_youtube_bot_or_cookie_error(err: Union[Exception, str]) -> bool:
@@ -288,12 +339,24 @@ class SourceManager:
             self._resolution_cache[song.webpage_url.strip().lower()] = (song, _t.time())
 
     def _configure_cookies(self):
-        """Rileva cookies.txt e ne crea una copia scrivibile in /tmp per evitare errori di permessi."""
+        """Rileva cookies.txt valido e ne crea una copia scrivibile in /tmp per evitare errori di permessi."""
+        if DISABLE_YOUTUBE_COOKIES:
+            logger.info("ℹ️ Cookie YouTube disabilitati via MUSIC_DISABLE_COOKIES=1: uso client alternativi.")
+            self._cookies_explicitly_disabled = True
+            return
         if getattr(self, "_cookies_explicitly_disabled", False):
             return
         import shutil
         for cookie_path in ["cookies.txt", "../cookies.txt", "/app/cookies.txt"]:
             if os.path.exists(cookie_path) and os.path.getsize(cookie_path) > 0:
+                valid, reason = validate_youtube_cookies_file(cookie_path)
+                if not valid:
+                    logger.warning(
+                        f"⚠️ cookies.txt ignorato ({reason}). "
+                        "Uso client mobili alternativi + fallback SoundCloud; per sbloccare YouTube su server cloud configura POT_PROVIDER_URL."
+                    )
+                    self._cookies_explicitly_disabled = True
+                    return
                 writable_cookie = "/tmp/franchino_cookies.txt"
                 try:
                     shutil.copyfile(cookie_path, writable_cookie)
@@ -304,7 +367,7 @@ class SourceManager:
                     self.ydl_opts_flat["cookiefile"] = cookie_path
                 self._cookies_enabled = True
                 self._cookies_path = cookie_path
-                logger.info(f"File cookies rilevato e configurato da: {cookie_path}")
+                logger.info(f"File cookies valido rilevato e configurato da: {cookie_path}")
                 return
 
     def disable_cookies(self, reason: str = ""):

@@ -2414,26 +2414,79 @@ async def top_cmd(ctx: commands.Context):
     await ctx.send(embed=embed)
 
 
-@bot.hybrid_command(name="intro", description="Imposta (o rimuove con 'off') la tua intro vocale personalizzata all'ingresso")
-async def intro_cmd(ctx: commands.Context, *, frase: Optional[str] = None):
+@bot.hybrid_command(name="intro", description="Imposta un'intro testuale o vocale (file audio) all'ingresso in stanza, o 'off' per rimuoverla")
+async def intro_cmd(
+    ctx: commands.Context,
+    *,
+    frase: Optional[str] = None,
+    audio: Optional[discord.Attachment] = None,
+):
     from central_hub import hub
+    from player import ALLOWED_INTRO_AUDIO_EXTS, USER_INTROS_DIR, remove_audio_intro_files
+
     if not ctx.guild:
         await ctx.send("Questo comando funziona solo in un server.")
         return
     gid = str(ctx.guild.id)
     uid = str(ctx.author.id)
+
+    # Supporto anche per allegato su comando testuale !intro
+    if audio is None and ctx.message and getattr(ctx.message, "attachments", None):
+        audio = ctx.message.attachments[0]
+
+    # 1. Rimozione intro
+    if frase and frase.strip().lower() in ("off", "reset", "nessuna", "rimuovi", "cancella"):
+        await hub.clear_user_intro(gid, uid)
+        remove_audio_intro_files(gid, uid)
+        await ctx.send("🗑️ Intro personalizzata (testuale/vocale) rimossa!")
+        return
+
+    # 2. Intro vocale tramite file audio allegato (.mp3, .wav, .ogg, .m4a, .webm)
+    if audio is not None:
+        ext = os.path.splitext(audio.filename or "")[1].lower()
+        if ext not in ALLOWED_INTRO_AUDIO_EXTS:
+            await ctx.send(f"⚠️ Formato non supportato! Usa uno tra: `{', '.join(ALLOWED_INTRO_AUDIO_EXTS)}`")
+            return
+        if getattr(audio, "size", 0) > 8 * 1024 * 1024:
+            await ctx.send("⚠️ File troppo grande (massimo **8 MB** per le intro vocali).")
+            return
+        try:
+            os.makedirs(USER_INTROS_DIR, exist_ok=True)
+            remove_audio_intro_files(gid, uid)
+            dest_path = os.path.join(USER_INTROS_DIR, f"{gid}_{uid}{ext}")
+            await audio.save(dest_path)
+            await hub.set_user_intro(gid, uid, ctx.author.display_name, f"audio:{dest_path}")
+            await ctx.send(f"🎙️✅ Intro **vocale/audio** salvata per **{ctx.author.display_name}** (`{audio.filename}`)! Verrà riprodotta quando entri in stanza.")
+        except Exception as e:
+            await ctx.send(f"❌ Errore nel salvataggio del file audio intro: `{e}`")
+        return
+
+    # 3. Mostra intro attuale
     if not frase:
         current_intro = await hub.get_user_intro(gid, uid)
         if current_intro:
-            await ctx.send(f"🎙️ La tua intro attuale è: *\"{current_intro}\"*\nUsa `/intro off` per rimuoverla.")
+            if current_intro.startswith("audio:"):
+                await ctx.send(
+                    "🎙️ La tua intro attuale è un **file audio personalizzato**.\n"
+                    "Usa `/intro off` per rimuoverla oppure allega un nuovo file audio con `/intro audio:<file>`."
+                )
+            else:
+                await ctx.send(
+                    f"🎙️ La tua intro attuale è: *\"{current_intro}\"*\n"
+                    "Usa `/intro off` per rimuoverla o `/intro audio:<file>` per mettere un audio vocale!"
+                )
         else:
-            await ctx.send("ℹ️ Non hai nessuna intro impostata. Esempio: `/intro Magia! È arrivato {user} in console!`")
+            await ctx.send(
+                "ℹ️ Non hai nessuna intro impostata.\n"
+                "• Testuale: `/intro Magia! È arrivato {user} in console!`\n"
+                "• Vocale/Audio: `/intro` allegando un file `.mp3`, `.wav`, `.ogg` o `.m4a` (max 8 MB)\n"
+                "• A voce: *\"Franchino imposta la mia intro <frase>\"*"
+            )
         return
-    if frase.strip().lower() in ("off", "reset", "nessuna", "rimuovi", "cancella"):
-        await hub.clear_user_intro(gid, uid)
-        await ctx.send("🗑️ Intro vocale personalizzata rimossa!")
-        return
+
+    # 4. Intro testuale (TTS)
     cleaned = frase.strip()[:160]
+    remove_audio_intro_files(gid, uid)
     await hub.set_user_intro(gid, uid, ctx.author.display_name, cleaned)
     await ctx.send(f"✅ Intro vocale salvata per **{ctx.author.display_name}**: *\"{cleaned}\"*")
 

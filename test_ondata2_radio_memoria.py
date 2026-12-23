@@ -464,6 +464,9 @@ class TestYoutubeFastFail:
         import sources
 
         sm = self._manager()
+        sm._cookies_enabled = True
+        sm._cookies_explicitly_disabled = False
+        sm.ydl_opts_stream["cookiefile"] = "/tmp/fake_cookies.txt"
         tentativi = []
 
         def fake_extract(target, requester, opts, download=False):

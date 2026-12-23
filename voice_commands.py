@@ -1423,6 +1423,73 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
             logger.debug(f"Errore controllo presenza utente: {wt_err}")
 
 
+        # 3-quater. INTRO PERSONALIZZATA A VOCE:
+        # "Franchino imposta la mia intro <frase>", "togli la mia intro", "qual è la mia intro?"
+        intro_set_match = re.match(
+            r"^(?:imposta|metti|cambia|salva)\s+(?:la\s+mia\s+|come\s+)?intro(?:\s+vocale)?\s+(?:a\s+|con\s+|come\s+)?(.+)$"
+            r"|^(?:la\s+mia\s+intro\s+(?:è|e|sarà|sara)\s+)(.+)$",
+            cmd_lower,
+            flags=re.IGNORECASE,
+        )
+        intro_clear_match = re.match(
+            r"^(?:togli|rimuovi|cancella|resetta|disattiva|elimina)\s+(?:la\s+mia\s+)?intro(?:\s+vocale)?$",
+            cmd_lower,
+            flags=re.IGNORECASE,
+        )
+        intro_get_match = re.match(
+            r"^(?:qual\s*['’]?\s*[èe]\s+la\s+mia\s+intro|leggi(?:mi)?\s+la\s+mia\s+intro|dimmi\s+la\s+mia\s+intro|fammi\s+sentire\s+la\s+mia\s+intro)$",
+            cmd_lower,
+            flags=re.IGNORECASE,
+        )
+        if intro_set_match or intro_clear_match or intro_get_match:
+            from central_hub import hub
+            from player import play_custom_audio_file, remove_audio_intro_files
+
+            guild = getattr(self.player, "guild", None)
+            gid = str(getattr(guild, "id", 0))
+            uid_str = str(getattr(user, "id", 0))
+            uname = getattr(user, "display_name", "Utente")
+
+            if intro_clear_match:
+                await hub.clear_user_intro(gid, uid_str)
+                remove_audio_intro_files(gid, uid_str)
+                msg = f"🗑️ Intro personalizzata rimossa per **{uname}**!"
+                await self._notify_channel(msg)
+                asyncio.create_task(self.player.speak_tts("Ho rimosso la tua intro personalizzata!", wait=False, interrupt_music=True))
+                return
+
+            if intro_get_match:
+                cur_intro = await hub.get_user_intro(gid, uid_str)
+                if not cur_intro:
+                    await self._notify_channel(f"ℹ️ **{uname}**, non hai ancora nessuna intro impostata! Dì *\"Franchino imposta la mia intro <frase>\"* o usa `/intro` con un file audio.")
+                    asyncio.create_task(self.player.speak_tts("Non hai ancora impostato nessuna intro!", wait=False, interrupt_music=True))
+                elif cur_intro.startswith("audio:"):
+                    apath = cur_intro[len("audio:"):].strip()
+                    await self._notify_channel(f"🎙️ **{uname}**, la tua intro attuale è un **file audio personalizzato**!")
+                    if os.path.isfile(apath):
+                        asyncio.create_task(play_custom_audio_file(self.player, apath, interrupt_music=True))
+                else:
+                    await self._notify_channel(f"🎙️ Intro di **{uname}**: *\"{cur_intro}\"*")
+                    asyncio.create_task(self.player.speak_tts(cur_intro.replace("{user}", uname), wait=False, interrupt_music=True))
+                return
+
+            if intro_set_match:
+                # Ricava il testo preservando le maiuscole dalla stringa originale
+                raw_match = re.search(
+                    r"(?:intro(?:\s+vocale)?\s+(?:a\s+|con\s+|come\s+)?|la\s+mia\s+intro\s+(?:è|e|sarà|sara)\s+)(.+)$",
+                    command_part,
+                    flags=re.IGNORECASE,
+                )
+                phrase = (raw_match.group(1) if raw_match else (intro_set_match.group(1) or intro_set_match.group(2) or "")).strip()[:160]
+                if phrase:
+                    remove_audio_intro_files(gid, uid_str)
+                    await hub.set_user_intro(gid, uid_str, uname, phrase)
+                    await self._notify_channel(f"✅ Intro vocale salvata per **{uname}**: *\"{phrase}\"*")
+                    asyncio.create_task(
+                        self.player.speak_tts(f"Perfetto {uname}! Intro salvata: {phrase}", wait=False, interrupt_music=True)
+                    )
+                    return
+
         # 4. Feedback audio / microfono / qualità connessione
         audio_feedback_pat = re.compile(
             r'\b(?:non\s+(?:ti|si)\s+sente|si\s+sente\s+(?:male|basso|piano)|lagghi|'

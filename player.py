@@ -77,6 +77,64 @@ WARM_TTS_PHRASES: Tuple[str, ...] = (
 )
 
 
+USER_INTROS_DIR = os.path.join(
+    os.getenv("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")),
+    "user_intros",
+)
+ALLOWED_INTRO_AUDIO_EXTS = (".mp3", ".wav", ".ogg", ".m4a", ".webm")
+
+
+def get_audio_intro_path(guild_id: int | str, user_id: int | str) -> Optional[str]:
+    """Restituisce il percorso del file audio intro personalizzato dell'utente, se esiste."""
+    prefix = f"{guild_id}_{user_id}"
+    for ext in ALLOWED_INTRO_AUDIO_EXTS:
+        candidate = os.path.join(USER_INTROS_DIR, f"{prefix}{ext}")
+        if os.path.isfile(candidate) and os.path.getsize(candidate) > 100:
+            return candidate
+    return None
+
+
+def remove_audio_intro_files(guild_id: int | str, user_id: int | str) -> int:
+    """Rimuove eventuali file audio intro personalizzati dell'utente."""
+    removed = 0
+    prefix = f"{guild_id}_{user_id}"
+    for ext in ALLOWED_INTRO_AUDIO_EXTS:
+        candidate = os.path.join(USER_INTROS_DIR, f"{prefix}{ext}")
+        try:
+            if os.path.isfile(candidate):
+                os.remove(candidate)
+                removed += 1
+        except OSError:
+            pass
+    return removed
+
+
+async def play_custom_audio_file(player, file_path: str, interrupt_music: bool = False) -> bool:
+    """Riproduce un file audio locale (es. intro vocale personalizzata) nel canale vocale."""
+    vc = getattr(player, "voice_client", None)
+    if not vc or not vc.is_connected():
+        return False
+    if (player.is_playing() or player.is_paused()) and not interrupt_music:
+        return False
+    try:
+        if vc.is_playing() or vc.is_paused():
+            try:
+                if hasattr(vc, "stop_playing"):
+                    vc.stop_playing()
+                else:
+                    vc.stop()
+            except Exception:
+                pass
+            await asyncio.sleep(0.1)
+        source = discord.FFmpegPCMAudio(file_path, options="-vn")
+        transformed = discord.PCMVolumeTransformer(source, volume=min(1.0, getattr(player, "volume", 0.5) + 0.35))
+        vc.play(transformed)
+        return True
+    except Exception as e:
+        logger.debug(f"Errore riproduzione file intro audio '{file_path}': {e}")
+        return False
+
+
 def _tts_cache_key(text: str, dramatic_fable: bool = False) -> str:
     """Chiave md5 stabile per una frase (stesso schema storico, cache già esistente valida)."""
     import hashlib
@@ -940,11 +998,20 @@ class GuildPlayer:
             return
         try:
             from central_hub import hub
-            intro_text = await hub.get_user_intro(str(self.guild.id), str(member.id))
-            if not intro_text:
+            intro_val = await hub.get_user_intro(str(self.guild.id), str(member.id))
+            if not intro_val:
+                audio_fallback = get_audio_intro_path(self.guild.id, member.id)
+                if audio_fallback:
+                    intro_val = f"audio:{audio_fallback}"
+            if not intro_val:
                 return
             cooldowns[member.id] = now
-            phrase = intro_text.replace("{user}", member.display_name)
+            if intro_val.startswith("audio:"):
+                audio_path = intro_val[len("audio:"):].strip()
+                if os.path.isfile(audio_path):
+                    await play_custom_audio_file(self, audio_path, interrupt_music=not self.is_playing())
+                return
+            phrase = intro_val.replace("{user}", member.display_name)
             await self.speak_tts(phrase, wait=False, interrupt_music=not self.is_playing())
         except Exception as e:
             logger.debug(f"Intro personalizzata non riprodotta: {e}")
