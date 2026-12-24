@@ -581,7 +581,6 @@
       <div class="search-box">
         <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
         <button class="btn" onclick="followTeam()">Segui</button>
-        <a class="btn sec" id="allStreamLink" href="https://web01.madplay77.ru/it/football.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center">📺 Portale Live</a>
       </div>
       <div class="sport-grid">
         <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
@@ -1013,7 +1012,6 @@ async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='')
     ).join('');
   };
   const fallback = [{ label: '📡 Player 1 (Diretto)', url }];
-  if (matchUrl && matchUrl !== url) fallback.push({ label: '🌐 Pagina Partita (Multi-fonte)', url: matchUrl });
   renderSources(fallback);
   document.getElementById('streamModal').classList.add('open');
 
@@ -1028,9 +1026,6 @@ async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='')
 
 async function loadSports() {
   const r = await api('/api/sports');
-  if (r.stream_page) {
-    document.getElementById('allStreamLink').href = r.stream_page;
-  }
   document.getElementById('followedList').innerHTML = (r.followed||[]).length
     ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
     : 'Nessuna squadra seguita.';

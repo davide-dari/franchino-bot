@@ -1783,15 +1783,6 @@ class SportsScraper:
             except Exception as e:
                 logger.debug(f"Errore get_match_sources per {clean_id}: {e}")
 
-        # Aggiungi sempre la pagina della singola partita su MadPlay77 come fonte di riserva
-        if match_url and match_url.startswith("http"):
-            sources.append({
-                "id": "match_page",
-                "label": "🌐 Pagina Partita (Multi-fonte)",
-                "kind": "page",
-                "url": match_url,
-            })
-
         return sources
 
     async def resolve_match_for_streaming(self, query: str) -> Optional[Dict[str, Any]]:
