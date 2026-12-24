@@ -1966,11 +1966,72 @@ class GuildPlayer:
                 if not self._manual_stop:
                     asyncio.create_task(self.play_next())
 
+    def _build_now_playing_embed(
+        self,
+        song: SongInfo,
+        quote: str,
+        elapsed_sec: float = 0.0,
+        paused: bool = False,
+    ) -> discord.Embed:
+        embed = song.create_embed(
+            title_prefix=f"🎧 Franchino in console: {quote}",
+            elapsed_sec=elapsed_sec,
+            paused=paused,
+        )
+
+        queue_info = f"{len(self.queue)} brani in attesa" if self.queue else ("AutoPlay Radio 📻" if self.autoplay else "Nessun altro brano")
+        loop_status = "Traccia 🔂" if self.loop_mode == "song" else ("Coda 🔁" if self.loop_mode == "queue" else "Disattivo ➡️")
+        effect_meta = DJ_EFFECTS.get(self.audio_effect, DJ_EFFECTS["off"])
+
+        embed.add_field(name="📜 Coda", value=f"`{queue_info}`", inline=True)
+        embed.add_field(name="🔁 Loop", value=f"`{loop_status}`", inline=True)
+        embed.add_field(name="🔊 Volume", value=f"`{int(self.volume * 100)}%`", inline=True)
+        embed.add_field(name="🎛️ Effetto DJ", value=f"`{effect_meta['emoji']} {effect_meta['label']}`", inline=True)
+        embed.add_field(name="📻 Radio AutoPlay", value=f"`{'Attiva ✅' if self.autoplay else 'Spenta ❌'}`", inline=True)
+        embed.add_field(name="❤️ Preferiti Server", value=f"`{len(self.get_favorites())} salvati`", inline=True)
+        return embed
+
+    def _cancel_progress_updater(self):
+        task = getattr(self, "_progress_updater_task", None)
+        if task and not task.done():
+            task.cancel()
+        self._progress_updater_task = None
+
+    async def _progress_updater_loop(self, song: SongInfo, msg: discord.Message, quote: str):
+        """Aggiorna ogni 6s la barra del minutaggio nella UI del lettore musicale."""
+        last_paused = False
+        try:
+            while self.current is song and self.now_playing_message is msg:
+                await asyncio.sleep(6.0)
+                if self.current is not song or self.now_playing_message is not msg:
+                    break
+                if not self.voice_client or not self.voice_client.is_connected():
+                    break
+                paused = self.is_paused()
+                if not self.is_playing() and not paused:
+                    break
+                if paused and last_paused:
+                    continue
+                last_paused = paused
+                elapsed = max(0.0, time.monotonic() - getattr(self, "_track_start_monotonic", time.monotonic()))
+                if song.duration and elapsed > song.duration:
+                    elapsed = float(song.duration)
+                try:
+                    embed = self._build_now_playing_embed(song, quote, elapsed_sec=elapsed, paused=paused)
+                    await msg.edit(embed=embed)
+                except (discord.NotFound, discord.Forbidden):
+                    break
+                except Exception as edit_err:
+                    logger.debug(f"Aggiornamento barra minutaggio saltato: {edit_err}")
+        except asyncio.CancelledError:
+            pass
+
     async def _send_now_playing_message(self, song: SongInfo):
-        """Invia un messaggio ricco con i controlli chat interattivi nel canale #musica (o nella chat di avvio)."""
+        """Invia un messaggio ricco con copertina grande, barra minutaggio live e controlli chat."""
         if getattr(song, "source_type", "") == "sports_stream":
             return  # Lo streaming sportivo ha il proprio MatchStreamingView dedicato
 
+        self._cancel_progress_updater()
         self.text_channel = resolve_preferred_text_channel(
             self.guild,
             self.text_channel or (self.voice_client.channel if self.voice_client else None)
@@ -1985,22 +2046,14 @@ class GuildPlayer:
                 pass
 
         quote = random.choice(FRANCHINO_QUOTES)
-        embed = song.create_embed(title_prefix=f"🎧 Franchino in console: {quote}")
-
-        queue_info = f"{len(self.queue)} brani in attesa" if self.queue else ("AutoPlay Radio 📻" if self.autoplay else "Nessun altro brano")
-        loop_status = "Traccia 🔂" if self.loop_mode == "song" else ("Coda 🔁" if self.loop_mode == "queue" else "Disattivo ➡️")
-        effect_meta = DJ_EFFECTS.get(self.audio_effect, DJ_EFFECTS["off"])
-
-        embed.add_field(name="📜 Coda", value=f"`{queue_info}`", inline=True)
-        embed.add_field(name="🔁 Loop", value=f"`{loop_status}`", inline=True)
-        embed.add_field(name="🔊 Volume", value=f"`{int(self.volume * 100)}%`", inline=True)
-        embed.add_field(name="🎛️ Effetto DJ", value=f"`{effect_meta['emoji']} {effect_meta['label']}`", inline=True)
-        embed.add_field(name="📻 Radio AutoPlay", value=f"`{'Attiva ✅' if self.autoplay else 'Spenta ❌'}`", inline=True)
-        embed.add_field(name="❤️ Preferiti Server", value=f"`{len(self.get_favorites())} salvati`", inline=True)
+        embed = self._build_now_playing_embed(song, quote, elapsed_sec=0.0, paused=False)
 
         view = FranchinoControlsView(self)
         try:
             self.now_playing_message = await self.text_channel.send(embed=embed, view=view)
+            self._progress_updater_task = self.bot.loop.create_task(
+                self._progress_updater_loop(song, self.now_playing_message, quote)
+            )
         except Exception as e:
             logger.warning(f"Impossibile inviare messaggio Now Playing: {e}")
 

@@ -899,19 +899,21 @@ async def on_message(message: discord.Message):
         except Exception as mem_err:
             logger.debug(f"Memoria in chat non applicata: {mem_err}")
 
-        # AUGURI DI NATALE: risponde con l'augurio e uno spezzone di classico natalizio
+        # AUGURI FESTIVI (Vigilia di Natale, Natale, Capodanno con spumante & medley storico)
         try:
-            from christmas_utils import is_christmas_wish, play_christmas_response
-            if is_christmas_wish(clean_lower):
+            from christmas_utils import detect_holiday_wish, play_holiday_response
+            holiday_kind = detect_holiday_wish(clean_lower)
+            if holiday_kind:
                 guild_player = player_manager.get_player(message.guild) if message.guild else None
-                await play_christmas_response(
+                await play_holiday_response(
                     guild_player,
                     user_name=message.author.display_name,
+                    kind=holiday_kind,
                     notify_coro=message.reply,
                 )
                 return
         except Exception as xmas_err:
-            logger.debug(f"Errore auguri di Natale in chat: {xmas_err}")
+            logger.debug(f"Errore auguri festivi in chat: {xmas_err}")
 
         # DJ PERSONALE IN CHAT: "franchino metti una canzone che mi piace / genere / playlist"
         try:
@@ -2881,11 +2883,36 @@ async def novita_cmd(ctx: commands.Context):
 
 @bot.hybrid_command(name="natale", aliases=["buonnatale", "buonefeste", "xmas"], description="Augura Buon Natale a Franchino: risponde con l'augurio e un classico natalizio!")
 async def natale_cmd(ctx: commands.Context):
-    from christmas_utils import play_christmas_response
+    from christmas_utils import play_holiday_response
     player = player_manager.get_player(ctx.guild) if ctx.guild else None
-    await play_christmas_response(
+    await play_holiday_response(
         player,
         user_name=ctx.author.display_name,
+        kind="christmas",
+        notify_coro=ctx.send,
+    )
+
+
+@bot.hybrid_command(name="vigilia", aliases=["buonavigilia", "vigiliadinatale"], description="Auguri di Buona Vigilia di Natale con classico italiano!")
+async def vigilia_cmd(ctx: commands.Context):
+    from christmas_utils import play_holiday_response
+    player = player_manager.get_player(ctx.guild) if ctx.guild else None
+    await play_holiday_response(
+        player,
+        user_name=ctx.author.display_name,
+        kind="vigilia",
+        notify_coro=ctx.send,
+    )
+
+
+@bot.hybrid_command(name="capodanno", aliases=["buonanno", "annonuovo", "newyear"], description="Auguri di Buon Anno con tappo di spumante e medley storico di Capodanno!")
+async def capodanno_cmd(ctx: commands.Context):
+    from christmas_utils import play_holiday_response
+    player = player_manager.get_player(ctx.guild) if ctx.guild else None
+    await play_holiday_response(
+        player,
+        user_name=ctx.author.display_name,
+        kind="newyear",
         notify_coro=ctx.send,
     )
 

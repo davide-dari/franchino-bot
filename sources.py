@@ -143,6 +143,21 @@ def format_duration(seconds: Optional[int]) -> str:
     return f"{m:02d}:{s:02d}"
 
 
+def build_progress_bar(elapsed_sec: float, duration_sec: int, width: int = 16, paused: bool = False) -> str:
+    """Costruisce una barra grafica del minutaggio in diretta per la UI del lettore."""
+    elapsed = max(0, int(elapsed_sec or 0))
+    prefix = "⏸️" if paused else "▶️"
+    if not duration_sec or duration_sec <= 0:
+        return f"{'⏸️ IN PAUSA' if paused else '🔴 LIVE'} • `{format_duration(elapsed)}` in onda"
+    total = int(duration_sec)
+    clamped = min(elapsed, total)
+    ratio = clamped / max(1, total)
+    pos = min(width - 1, max(0, int(round(ratio * (width - 1)))))
+    bar = "━" * pos + "🔘" + "─" * (width - 1 - pos)
+    pct = int(round(ratio * 100))
+    return f"{prefix} `{format_duration(clamped)}` {bar} `{format_duration(total)}` (`{pct}%`)"
+
+
 @dataclass
 class SongInfo:
     """Rappresenta una traccia audio nella coda di Franchino."""
@@ -169,8 +184,25 @@ class SongInfo:
             return self.requester.mention
         return str(self.requester or "Anonimo")
 
-    def create_embed(self, title_prefix: str = "In riproduzione 🎧", color: Optional[int] = None) -> discord.Embed:
-        """Crea un embed Discord ricco e formattato per questa traccia."""
+    @property
+    def cover_url(self) -> Optional[str]:
+        """Restituisce l'URL della copertina HD (con fallback automatico per YouTube)."""
+        if self.thumbnail:
+            return self.thumbnail
+        url = self.webpage_url or ""
+        m = re.search(r"(?:v=|youtu\.be/|shorts/)([a-zA-Z0-9_-]{11})", url)
+        if m:
+            return f"https://i.ytimg.com/vi/{m.group(1)}/hqdefault.jpg"
+        return None
+
+    def create_embed(
+        self,
+        title_prefix: str = "In riproduzione 🎧",
+        color: Optional[int] = None,
+        elapsed_sec: Optional[float] = None,
+        paused: bool = False,
+    ) -> discord.Embed:
+        """Crea un embed Discord ricco con copertina grande e barra di avanzamento opzionale."""
         if color is None:
             if self.source_type == "spotify":
                 color = COLOR_SPOTIFY
@@ -191,6 +223,13 @@ class SongInfo:
             color=color
         )
 
+        if elapsed_sec is not None:
+            embed.add_field(
+                name="🎚️ Minutaggio",
+                value=build_progress_bar(elapsed_sec, self.duration, paused=paused),
+                inline=False,
+            )
+
         embed.add_field(name="⏱️ Durata", value=f"`{self.duration_str}`", inline=True)
         if self.uploader:
             embed.add_field(name="🎤 Canale / Artista", value=f"`{self.uploader}`", inline=True)
@@ -208,8 +247,9 @@ class SongInfo:
             badge = "🔴 YouTube"
         embed.set_footer(text=f"Franchino DJ • {badge}", icon_url="https://cdn-icons-png.flaticon.com/512/3845/3845868.png")
 
-        if self.thumbnail:
-            embed.set_thumbnail(url=self.thumbnail)
+        cover = self.cover_url
+        if cover:
+            embed.set_image(url=cover)
 
         return embed
 

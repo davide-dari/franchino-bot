@@ -70,11 +70,12 @@ async def try_handle_new_voice_command(
         return True
 
     # ------------------------------------------------------------------
-    # 0. AUGURI DI NATALE ("Franchino buon natale", "buone feste", "merry christmas")
+    # 0. AUGURI FESTIVI (Vigilia di Natale, Natale, Capodanno con spumante)
     # ------------------------------------------------------------------
-    from christmas_utils import is_christmas_wish, play_christmas_response
-    if is_christmas_wish(cmd_lower):
-        await play_christmas_response(player, user_name=uname, notify_coro=sink._notify_channel)
+    from christmas_utils import detect_holiday_wish, play_holiday_response
+    holiday_kind = detect_holiday_wish(cmd_lower)
+    if holiday_kind:
+        await play_holiday_response(player, user_name=uname, kind=holiday_kind, notify_coro=sink._notify_channel)
         return True
 
     # ------------------------------------------------------------------
