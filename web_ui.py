@@ -55,6 +55,76 @@ def _save_custom_sfx(items: List[Dict[str, Any]]) -> None:
     os.makedirs(CUSTOM_SFX_DIR, exist_ok=True)
     with open(CUSTOM_SFX_META, "w", encoding="utf-8") as f:
         json.dump(items, f, ensure_ascii=False, indent=2)
+
+
+async def find_and_play_sfx(player, query: str) -> Optional[str]:
+    """
+    Cerca un suono nella Soundboard (prima i suoni custom registrati/caricati,
+    poi 'spumante', poi gli effetti built-in) con match esatto o fuzzy e lo riproduce.
+    Ritorna l'etichetta del suono avviato oppure None se non trovato.
+    """
+    from difflib import SequenceMatcher
+    from player import play_custom_audio_file
+    from sound_effects import soundboard_effects
+
+    q_norm = re.sub(r"[^a-z0-9àèéìòùáéíóú\s]", " ", (query or "").lower())
+    q_norm = re.sub(r"\s+", " ", q_norm).strip()
+    if not q_norm:
+        return None
+
+    # 1. Suoni personalizzati registrati/caricati dalla Web App
+    customs = _load_custom_sfx()
+    best_custom = None
+    best_score = 0.0
+    for c in customs:
+        lbl = re.sub(r"[^a-z0-9àèéìòùáéíóú\s]", " ", (c.get("label") or "").lower())
+        lbl = re.sub(r"\s+", " ", lbl).strip()
+        if not lbl:
+            continue
+        if lbl == q_norm:
+            score = 1.0
+        elif q_norm in lbl or lbl in q_norm:
+            score = 0.9
+        else:
+            score = SequenceMatcher(None, q_norm, lbl).ratio()
+        if score > best_score:
+            best_score = score
+            best_custom = c
+
+    if best_custom and best_score >= 0.58:
+        path = os.path.join(CUSTOM_SFX_DIR, best_custom.get("filename", ""))
+        if os.path.isfile(path):
+            await play_custom_audio_file(player, path, interrupt_music=False)
+            return best_custom.get("label") or "Suono custom"
+
+    # 2. Stappo spumante realistico
+    if any(w in q_norm for w in ("spumante", "stappo", "tappo", "champagne", "bollicine")):
+        from christmas_utils import generate_champagne_pop_wav
+        wav_path = await asyncio.to_thread(generate_champagne_pop_wav)
+        await play_custom_audio_file(player, wav_path, interrupt_music=False)
+        return "Stappo Spumante"
+
+    # 3. Effetti built-in
+    all_fx = soundboard_effects()
+    best_key = None
+    best_fx_score = 0.0
+    for k, v in all_fx.items():
+        lbl = re.sub(r"[^a-z0-9àèéìòùáéíóú\s]", " ", (v.get("label") or k).lower())
+        lbl = re.sub(r"\s+", " ", lbl).strip()
+        for cand in (k.replace("_", " "), lbl):
+            if cand == q_norm:
+                sc = 1.0
+            elif q_norm in cand or cand in q_norm:
+                sc = 0.88
+            else:
+                sc = SequenceMatcher(None, q_norm, cand).ratio()
+            if sc > best_fx_score:
+                best_fx_score = sc
+                best_key = k
+
+    if best_key and best_fx_score >= 0.62:
+        return await player.play_sound_effect(best_key, resume=True)
+    return None
 TUNNEL_METRICS_URL = os.getenv(
     "TUNNEL_METRICS_URL",
     "http://franchino-tunnel:20241/quicktunnel",

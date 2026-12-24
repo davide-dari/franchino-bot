@@ -76,6 +76,32 @@ async def try_handle_new_voice_command(
         return True
 
     # ------------------------------------------------------------------
+    # -1.2 AVVIA AUDIO / SUONO SOUNDBOARD ("avvia audio <nome>", "metti suono <nome>")
+    # ------------------------------------------------------------------
+    m_sfx = re.match(
+        r"^(?:avvia|metti|riproduci|fai\s+partire|lancia|suona|manda|play)\s+"
+        r"(?:(?:l['’]|il|lo|la|un|una)\s+)?(?:audio|suono|effetto|sound|soundboard|soundbar)(?:\s+(?:della|dello|del|di|in|su|sulla))?\s+(.+)$",
+        cmd_no_wake,
+        flags=re.IGNORECASE,
+    )
+    if m_sfx:
+        sfx_query = (m_sfx.group(1) or "").strip(" .,!?\"'")
+        if sfx_query:
+            from web_ui import find_and_play_sfx
+            vc = getattr(player, "voice_client", None)
+            if not vc or not vc.is_connected():
+                await sink._notify_channel("⚠️ Non sono connesso in vocale!")
+                return True
+            played_label = await find_and_play_sfx(player, sfx_query)
+            if played_label:
+                logger.info("🔊 Audio Soundboard avviato a voce da %s: '%s' -> '%s'", uname, sfx_query, played_label)
+                await sink._notify_channel(f"🔊 **{uname}** ha avviato **{played_label}** dalla Soundboard!")
+            else:
+                await sink._notify_channel(f"⚠️ Non ho trovato nessun suono chiamato **\"{sfx_query}\"** nella Soundboard.")
+                _speak(f"Non ho trovato il suono {sfx_query} nella soundboard!")
+            return True
+
+    # ------------------------------------------------------------------
     # -1. CHE COSA SAI FARE? (elenco dinamico auto-aggiornato)
     # ------------------------------------------------------------------
     from capabilities import build_capabilities_embed_and_voice, is_capabilities_question

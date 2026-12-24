@@ -170,3 +170,19 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             self.assertIn("view", kwargs)
             self.assertEqual(kwargs["view"].children[0].custom_id, "franchino:open_web_app")
             self.assertNotIn("http", kwargs["embed"].description or "")
+
+    async def test_voice_command_plays_soundboard_audio(self):
+        vc = SimpleNamespace(is_connected=lambda: True)
+        player = SimpleNamespace(
+            guild=SimpleNamespace(id=1, name="Solo Noi"),
+            voice_client=vc,
+            text_channel=SimpleNamespace(id=2),
+            speak_tts=AsyncMock(),
+            play_sound_effect=AsyncMock(return_value="Applausi"),
+        )
+        sink = SimpleNamespace(player=player, _notify_channel=AsyncMock())
+        user = SimpleNamespace(id=3, display_name="Davide")
+        with patch("web_ui.find_and_play_sfx", new=AsyncMock(return_value="Risata Marco")) as mock_sfx:
+            ok = await try_handle_new_voice_command(sink, user, "avvia audio risata marco", "avvia audio risata marco")
+            self.assertTrue(ok)
+            mock_sfx.assert_awaited_once_with(player, "risata marco")

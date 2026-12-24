@@ -3015,6 +3015,24 @@ async def web_cmd(ctx: commands.Context):
     await _send_web_dashboard(ctx)
 
 
+@bot.hybrid_command(name="suono", aliases=["audio", "sound"], description="Avvia un suono o un audio registrato dalla Soundboard di Franchino")
+@app_commands.describe(nome="Nome del suono o dell'audio registrato nella Soundboard")
+async def suono_cmd(ctx: commands.Context, *, nome: str):
+    if not ctx.guild:
+        await ctx.send("⚠️ Usa questo comando in un server Discord.")
+        return
+    player = player_manager.get_player(ctx.guild)
+    if not player.voice_client or not player.voice_client.is_connected():
+        await ctx.send("⚠️ Franchino non è in un canale vocale al momento.")
+        return
+    from web_ui import find_and_play_sfx
+    played = await find_and_play_sfx(player, nome)
+    if played:
+        await ctx.send(f"🔊 **{ctx.author.display_name}** ha avviato **{played}** dalla Soundboard!")
+    else:
+        await ctx.send(f"⚠️ Non ho trovato nessun suono chiamato **\"{nome}\"** nella Soundboard.")
+
+
 async def _send_web_dashboard(ctx: commands.Context):
     from web_ui import build_web_ui_url_for_user, make_web_app_launcher_view
     author = getattr(ctx, "author", None)
