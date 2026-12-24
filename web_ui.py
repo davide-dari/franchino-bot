@@ -341,7 +341,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     async def index(_request: web.Request):
         idx = os.path.join(WEB_DIR, "index.html")
         if os.path.isfile(idx):
-            return web.FileResponse(idx)
+            return web.FileResponse(idx, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
         return web.Response(text="Franchino Web UI file missing", status=404)
 
     async def api_state(request: web.Request):
