@@ -519,7 +519,8 @@ def _build_madplay_iframe_url(match_id: Any, sport_type: int = 1) -> str:
         st_int = int(sport_type)
     except (ValueError, TypeError):
         st_int = 1
-    mdata_str = f"{match_id}_{st_int}"
+    clean_id = re.sub(r"^mp_", "", str(match_id or "").strip())
+    mdata_str = f"{clean_id}_{st_int}"
     mdata_b64 = base64.b64encode(mdata_str.encode("utf-8")).decode("utf-8")
     mdata_enc = urllib.parse.quote(mdata_b64)
     # Dominio primario del player iframe estratto da common:web:client
