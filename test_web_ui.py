@@ -107,6 +107,11 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
 
         for phrase in (
             "apri l'app",
+            "apri l’app",
+            "apri lap",
+            "apri lapp",
+            "apri l'ap",
+            "apri web app",
             "apri franchino app",
             "apri franchino web niente niente",
             "metti app",

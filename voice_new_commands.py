@@ -43,21 +43,29 @@ async def try_handle_new_voice_command(
             asyncio.create_task(player.speak_tts(text, wait=False, interrupt_music=True))
 
     # ------------------------------------------------------------------
-    # -1.5 APRI FRANCHINO APP / SITO WEB ("web", "dashboard", "app", "apri franchino app", "metti app")
+    # -1.5 APRI FRANCHINO APP / SITO WEB ("web", "dashboard", "app", "apri l'app", "apri franchino app", "metti app")
     # ------------------------------------------------------------------
-    cmd_no_wake = re.sub(r"\b(?:franchin[oaie]|frankin[oaie]|francin[oaie]|hey|ehi|e)\b", " ", cmd_lower)
+    cmd_no_wake = re.sub(r"\b(?:franchin[oaie]|frankin[oaie]|francin[oaie]|franhin[oaie]|hey|ehi|e)\b", " ", cmd_lower)
     cmd_no_wake = re.sub(r"\s+", " ", cmd_no_wake).strip(" .,!?")
     if (
-        cmd_no_wake in ("web", "app", "webapp", "dashboard", "sito", "ui", "pannello", "console web", "lettore web")
+        cmd_no_wake in (
+            "web", "app", "l'app", "l’app", "lap", "lapp", "l'ap", "l’ap",
+            "webapp", "web app", "dashboard", "sito", "ui", "pannello",
+            "console web", "lettore web",
+        )
         or re.search(
             r"\b(?:apri|metti|dammi|mostra(?:mi)?|manda(?:mi)?|invia(?:mi)?|passa(?:mi)?|aprimi|mettimi|link)\s+"
-            r"(?:(?:il|la|lo|l['’])\s*)?(?:(?:link\s+(?:del(?:la)?\s+)?))?(?:app|webapp|web|sito|dashboard|interfaccia|pannello|console\s+web|lettore\s+web)\b",
+            r"(?:(?:il|la|lo|l['’]|dell['’])\s*)?(?:(?:link\s+(?:del(?:la)?\s+)?))?(?:app|lap|lapp|l['’]?ap|webapp|web\s*app|web|sito|dashboard|interfaccia|pannello|console\s+web|lettore\s+web)\b",
             cmd_no_wake,
         )
-        or re.search(r"\b(?:lettore\s+web|interfaccia\s+web|pagina\s+web|pannello\s+web|dashboard\s+web|apri\s+app)\b", cmd_no_wake)
+        or re.search(
+            r"\b(?:lettore\s+web|interfaccia\s+web|pagina\s+web|pannello\s+web|dashboard\s+web|apri\s+(?:l['’]?\s*)?(?:app|lap|lapp|l['’]?ap|web|dashboard|sito))\b",
+            cmd_no_wake,
+        )
     ):
         from web_ui import get_web_ui_url
         url = get_web_ui_url()
+        logger.info("📱 Comando vocale Web App attivato da %s (cmd='%s', norm='%s')", uname, cmd_lower, cmd_no_wake)
         embed = discord.Embed(
             title="📱 Franchino App • Lettore Web Spotify Style",
             description="Premi il pulsante qui sotto per aprire l'interfaccia web completa!",
