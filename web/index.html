@@ -525,7 +525,6 @@
     <div class="side-brand"><img class="brand-logo" src="/assets/franchino.jpg" alt="Franchino"><span>Franchino</span></div>
     <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni">🏠</span>Home</button>
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni">🎵</span>Musica</button>
-    <button class="side-nav" data-app="radio" onclick="openApp('radio')"><span class="ni">📻</span>Radio Live</button>
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
     <button class="side-nav" data-app="top" onclick="openApp('top')"><span class="ni">🏆</span>Top &amp; Wrapped</button>
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
@@ -595,7 +594,6 @@
 
       <div class="app-grid">
         <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
-        <button class="app-tile" onclick="openApp('radio')"><div class="app-icon g-radio">📻</div><span class="app-label">Radio Live</span></button>
         <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
         <button class="app-tile" onclick="openApp('top')"><div class="app-icon g-top">🏆</div><span class="app-label">Top & Wrapped</span></button>
         <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
@@ -735,12 +733,6 @@
           <div id="queueList" class="muted">La coda è vuota.</div>
         </div>
       </div>
-    </div>
-
-    <!-- APP: RADIO LIVE -->
-    <div class="screen" id="screen-radio">
-      <div class="sec-title">📻 Radio Italiane Live</div>
-      <div class="list-grid" id="radioGrid"></div>
     </div>
 
     <!-- APP: SOUNDBOARD -->
@@ -1037,7 +1029,6 @@ function openApp(id) {
   const isDesktop = window.innerWidth >= 900;
   document.getElementById('miniDock').style.display = (!isDesktop && id === 'music') ? 'none' : 'flex';
   if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); }
-  if (id === 'radio') loadRadios();
   if (id === 'sfx') loadSfx();
   if (id === 'top') loadTop();
   if (id === 'sport') loadSports();
