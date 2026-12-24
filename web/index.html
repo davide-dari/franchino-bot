@@ -398,18 +398,15 @@
     </div>
   </div>
 
-  <!-- MODALE STREAMING LIVE CON TUTTO SCHERMO E CAMBIO FONTE -->
-  <div class="stream-modal" id="streamModal">
-    <div class="stream-modal-bar">
-      <div class="stream-modal-title" id="streamModalTitle">🔴 Streaming Live</div>
-      <button class="btn sec" onclick="reloadStreamIframe()" title="Ricarica stream">↻</button>
-      <button class="btn" id="streamFsBtn" onclick="toggleStreamFullscreen()">⛶ Tutto schermo</button>
-      <a class="btn sec" id="streamExtLink" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none">↗ Scheda</a>
-      <button class="btn red" onclick="closeStreamModal()">✕</button>
-    </div>
-    <div class="chips" id="streamSourcesBar" style="flex-shrink:0;padding-bottom:2px"></div>
-    <div class="stream-frame-wrap" id="streamFrameWrap">
-      <iframe id="streamIframe" src="" referrerpolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen></iframe>
+  <!-- MODALE SCELTA FONTE STREAMING (apre il player originale con tutto schermo nativo) -->
+  <div class="modal-bg" id="streamModal" onclick="if(event.target===this)closeStreamModal()">
+    <div class="modal-card" style="max-width:420px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+        <h3 style="margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="streamModalTitle">🔴 Scegli fonte streaming</h3>
+        <button class="btn sec" style="padding:5px 10px" onclick="closeStreamModal()">✕</button>
+      </div>
+      <div class="muted" style="margin-bottom:12px">Premi una fonte per aprire direttamente il player originale (con tutto schermo nativo e senza blocchi):</div>
+      <div id="streamSourcesBar" style="display:flex;flex-direction:column;gap:8px"></div>
     </div>
   </div>
 
@@ -1004,59 +1001,28 @@ async function loadTop() {
     : 'Nessun dato DJ.';
 }
 
-let _currentStreamUrl = '';
-function selectStreamSource(url, btnEl) {
-  _currentStreamUrl = url;
-  document.getElementById('streamExtLink').href = url;
-  document.getElementById('streamIframe').src = url;
-  document.querySelectorAll('#streamSourcesBar .chip').forEach(c => c.classList.remove('active'));
-  if (btnEl) btnEl.classList.add('active');
-}
-function reloadStreamIframe() {
-  if (!_currentStreamUrl) return;
-  const ifr = document.getElementById('streamIframe');
-  ifr.src = '';
-  setTimeout(() => { ifr.src = _currentStreamUrl; }, 80);
+function closeStreamModal() {
+  document.getElementById('streamModal').classList.remove('open');
 }
 async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='') {
   document.getElementById('streamModalTitle').textContent = '🔴 ' + (title || 'Streaming Live');
   const bar = document.getElementById('streamSourcesBar');
-  bar.innerHTML = `<button class="chip active" onclick="selectStreamSource('${escAttr(url)}', this)">📡 Player 1 (Diretto)</button>`;
-  selectStreamSource(url, bar.children[0]);
+  const renderSources = (list) => {
+    bar.innerHTML = list.map((s, idx) =>
+      `<a class="btn ${idx===0?'':'sec'}" href="${s.url}" target="_blank" rel="noreferrer noopener" onclick="setTimeout(closeStreamModal,150)" style="text-decoration:none;text-align:left;display:flex;align-items:center;justify-content:space-between;padding:12px 14px"><span>${s.label}</span><span>↗</span></a>`
+    ).join('');
+  };
+  const fallback = [{ label: '📡 Player 1 (Diretto)', url }];
+  if (matchUrl && matchUrl !== url) fallback.push({ label: '🌐 Pagina Partita (Multi-fonte)', url: matchUrl });
+  renderSources(fallback);
   document.getElementById('streamModal').classList.add('open');
 
   if (matchId) {
     try {
       const qs = `match_id=${encodeURIComponent(matchId)}&sport_type=${encodeURIComponent(sportType)}&match_url=${encodeURIComponent(matchUrl || '')}`;
       const r = await api('/api/sports/sources?' + qs);
-      const list = r.sources || [];
-      if (list.length > 0) {
-        bar.innerHTML = list.map((s, idx) =>
-          `<button class="chip ${idx===0?'active':''}" onclick="selectStreamSource('${escAttr(s.url)}', this)">${s.label}</button>`
-        ).join('');
-      }
+      if ((r.sources || []).length > 0) renderSources(r.sources);
     } catch (e) {}
-  }
-}
-function closeStreamModal() {
-  if (document.fullscreenElement) {
-    document.exitFullscreen().catch(() => {});
-  }
-  document.getElementById('streamIframe').src = '';
-  document.getElementById('streamModal').classList.remove('open');
-}
-function toggleStreamFullscreen() {
-  const wrap = document.getElementById('streamFrameWrap');
-  if (document.fullscreenElement) {
-    document.exitFullscreen().catch(() => {});
-    return;
-  }
-  if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
-  else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
-  else {
-    const ifr = document.getElementById('streamIframe');
-    if (ifr.requestFullscreen) ifr.requestFullscreen().catch(() => {});
-    else if (ifr.webkitRequestFullscreen) ifr.webkitRequestFullscreen();
   }
 }
 
