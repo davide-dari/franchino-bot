@@ -324,6 +324,15 @@
   }
   .pl-card:hover { background: #30303b; }
   .pl-em { font-size: 22px; flex-shrink: 0; }
+  .radio-logo-box {
+    width: 64px; height: 64px; margin: 0 auto 8px;
+    background: #fff; border-radius: 14px; padding: 6px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,.35);
+  }
+  .radio-logo-box img {
+    max-width: 100%; max-height: 100%; object-fit: contain;
+  }
   .pl-t { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
   .pl-d { font-size: 10.5px; color: var(--muted); }
   .modal-bg {
@@ -912,9 +921,12 @@ async function perMe(mode) {
 
 async function loadRadios() {
   const r = await api('/api/radios');
-  document.getElementById('radioGrid').innerHTML = (r.radios||[]).map(st =>
-    `<button class="pad" onclick="playRadio('${st.key}')"><span class="em">${st.emoji}</span><span class="tx">${st.name}</span><div class="muted">${st.genre}</div></button>`
-  ).join('');
+  document.getElementById('radioGrid').innerHTML = (r.radios||[]).map(st => {
+    const iconHtml = st.logo
+      ? `<div class="radio-logo-box"><img src="${st.logo}" alt="${escAttr(st.name)}" loading="lazy" onerror="this.parentElement.innerHTML='${st.emoji}'"></div>`
+      : `<span class="em">${st.emoji}</span>`;
+    return `<button class="pad" onclick="playRadio('${st.key}')">${iconHtml}<span class="tx">${st.name}</span><div class="muted">${st.genre}</div></button>`;
+  }).join('');
 }
 async function playRadio(key) {
   const u = getCurrentUser();
@@ -924,8 +936,13 @@ async function playRadio(key) {
     headers:{'Content-Type':'application/json'},
     body:JSON.stringify({key, user_id: u.user_id, user_name: u.user_name || 'Web App'})
   });
-  toast(r.ok ? '📻 ' + r.name + ' in onda!' : (r.error||'Errore'), !r.ok);
-  if (r.ok) refreshState();
+  if (r.ok) {
+    toast('📻 ' + r.name + ' in onda!');
+    openApp('music');
+    refreshState();
+  } else {
+    toast(r.error || 'Errore', true);
+  }
 }
 
 async function loadSfx() {

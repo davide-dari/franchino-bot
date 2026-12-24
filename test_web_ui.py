@@ -97,7 +97,9 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
 
             r_rad = await client.get("/api/radios")
             self.assertEqual(r_rad.status, 200)
-            self.assertGreater(len((await r_rad.json())["radios"]), 0)
+            radios = (await r_rad.json())["radios"]
+            self.assertGreater(len(radios), 0)
+            self.assertTrue(any("upload.wikimedia.org" in (x.get("logo") or "") for x in radios))
 
             r_sfx = await client.get("/api/sfx")
             self.assertEqual(r_sfx.status, 200)

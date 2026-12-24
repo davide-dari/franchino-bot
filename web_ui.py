@@ -82,6 +82,28 @@ def get_web_ui_url() -> str:
     return f"http://10.8.0.1:{WEB_UI_PORT}"
 
 
+# Loghi ufficiali delle radio italiane da Wikimedia Commons (Category:Radio_station_logos_of_Italy)
+RADIO_LOGOS: Dict[str, str] = {
+    "m2o": "https://upload.wikimedia.org/wikipedia/commons/3/34/Radio_m2o_-_Logo_2019.svg",
+    "deejay": "https://upload.wikimedia.org/wikipedia/commons/9/93/Logo_Deejay.svg",
+    "rtl1025": "https://upload.wikimedia.org/wikipedia/commons/0/0e/RTL_102.5_logo.svg",
+    "radioitalia": "https://upload.wikimedia.org/wikipedia/commons/0/06/Radio_Italia_logo_%282020%29.svg",
+    "radio105": "https://upload.wikimedia.org/wikipedia/commons/5/50/Radio_105_logo.svg",
+    "virgin": "https://upload.wikimedia.org/wikipedia/commons/c/ce/Virgin_Radio_Italy_logo.svg",
+    "capital": "https://upload.wikimedia.org/wikipedia/commons/5/55/Radio_Capital_logo.svg",
+    "kisskiss": "https://upload.wikimedia.org/wikipedia/commons/e/e7/Logo_Radio_Kiss_Kiss.png",
+    "rds": "https://upload.wikimedia.org/wikipedia/commons/7/73/RDS-Logo.png",
+    "rmc": "https://upload.wikimedia.org/wikipedia/it/4/4e/RMC1_Logo.png",
+    "r101": "https://upload.wikimedia.org/wikipedia/commons/e/e9/R101_-_Logo_2015.svg",
+    "zeta": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Radio_Zeta_-_Logo_2020.svg",
+    "discoradio": "https://upload.wikimedia.org/wikipedia/it/3/39/Discoradio_Logo_Slogan.png",
+    "norba": "https://upload.wikimedia.org/wikipedia/commons/c/c4/Radionorba_logo_2021.png",
+    "subasio": "https://upload.wikimedia.org/wikipedia/it/1/10/Logo-RSubasio.png",
+    "rairadio1": "https://upload.wikimedia.org/wikipedia/commons/0/0b/Rai_Radio_1_-_Logo_2017.svg",
+    "radiomaria": "https://upload.wikimedia.org/wikipedia/it/2/2a/Radiomaria.jpg",
+}
+
+
 def build_web_ui_url_for_user(user_id: Any = None, user_name: Optional[str] = None) -> str:
     """Costruisce l'URL della Web App includendo l'identità utente Discord per tracciarne i gusti."""
     base = get_web_ui_url()
@@ -498,7 +520,13 @@ def create_web_app(bot, player_manager) -> web.Application:
     async def api_radios(_request: web.Request):
         from radio import RADIO_CATALOG
         items = [
-            {"key": r.key, "name": r.name, "genre": r.genre, "emoji": r.emoji}
+            {
+                "key": r.key,
+                "name": r.name,
+                "genre": r.genre,
+                "emoji": r.emoji,
+                "logo": RADIO_LOGOS.get(r.key, ""),
+            }
             for r in RADIO_CATALOG
         ]
         return web.json_response({"radios": items})
@@ -516,16 +544,18 @@ def create_web_app(bot, player_manager) -> web.Application:
         if not stream:
             return web.json_response({"ok": False, "error": "Radio non trovata o offline"}, status=404)
         req_user = _make_requester(data)
+        st_key = station.key if station else key
+        logo = RADIO_LOGOS.get(st_key) or stream.favicon or None
         song = SongInfo(
             title=f"📻 {stream.station} — Live",
             webpage_url=stream.homepage or "",
             stream_url=stream.url,
             duration=0,
-            thumbnail=stream.favicon or None,
+            thumbnail=logo,
             uploader=f"Radio Live • {stream.quality}",
             requester=req_user,
             source_type="radio",
-            search_query=station.key if station else key,
+            search_query=st_key,
             is_direct_stream=True,
         )
         player._manual_stop = False
@@ -534,7 +564,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             await player.play_now([song], text_channel=text_ch)
         else:
             await player.add_songs([song], text_channel=text_ch)
-        return web.json_response({"ok": True, "name": stream.station})
+        return web.json_response({"ok": True, "name": stream.station, "logo": logo or ""})
 
     async def api_sfx_list(_request: web.Request):
         from sound_effects import soundboard_effects
