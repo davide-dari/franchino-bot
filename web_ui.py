@@ -1498,6 +1498,24 @@ def create_web_app(bot, player_manager) -> web.Application:
             logger.warning("Errore /api/films/archive/stream: %s", exc)
             return web.json_response({"ok": False, "error": str(exc)}, status=502)
 
+    async def api_films_config(request: web.Request):
+        import films_service
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        action = (body.get("action") or "set").lower()
+        try:
+            if action == "clear":
+                return web.json_response({"ok": True, **films_service.clear_api_key()})
+            data = await films_service.set_api_key(str(body.get("tmdb_api_key") or ""))
+            return web.json_response({"ok": True, **data})
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        except Exception as exc:
+            logger.warning("Errore /api/films/config: %s", exc)
+            return web.json_response({"ok": False, "error": str(exc)}, status=502)
+
     app.router.add_get("/", index)
     app.router.add_get("/assets/franchino.jpg", logo_asset)
     app.router.add_get("/api/state", api_state)
@@ -1542,6 +1560,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/films/detail", api_films_detail)
     app.router.add_get("/api/films/archive", api_films_archive)
     app.router.add_get("/api/films/archive/stream", api_films_archive_stream)
+    app.router.add_post("/api/films/config", api_films_config)
     return app
 
 

@@ -944,13 +944,18 @@
       <div class="sec-title">🎬 Film &amp; Serie TV</div>
 
       <div class="card" id="filmsTmdbHint" style="display:none;margin-bottom:12px">
-        <h3>🔑 Manca la chiave TMDB</h3>
-        <div class="muted">
-          Per ricerca, trame, cast, trailer e «dove vederlo legalmente» serve una API key gratuita di
-          <b>themoviedb.org</b>: crea un account → Impostazioni → API → copia la chiave (v3 auth) →
-          incollala in <code>TMDB_API_KEY=...</code> nel file <code>.env</code> e riavvia Franchino.
-          Intanto qui sotto c'è il catalogo di <b>pubblico dominio</b> di Internet Archive, già riproducibile.
+        <h3>🔑 Chiave TMDB (gratis, 2 minuti)</h3>
+        <div class="muted" style="margin-bottom:10px">
+          Per ricerca, trame, cast, trailer e «dove vederlo legalmente» serve la tua API key gratuita di
+          <b>themoviedb.org</b>: crea un account → <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noreferrer noopener">Impostazioni → API</a>
+          → chiedi una chiave (uso personale/educativo) → copia la <b>API Key (v3 auth)</b> e incollala qui sotto.
+          La salvo in <code>data/films_settings.json</code> e vale subito, senza riavviare Franchino.
         </div>
+        <div class="search-box" style="margin-bottom:0">
+          <input type="password" id="filmsKeyInput" placeholder="Incolla qui la chiave TMDB (v3 auth)" autocomplete="off" onkeydown="if(event.key==='Enter')saveTmdbKey()">
+          <button class="btn" onclick="saveTmdbKey()">💾 Salva</button>
+        </div>
+        <div class="muted" style="margin-top:8px">Intanto qui sotto c'è il catalogo di <b>pubblico dominio</b> di Internet Archive, già riproducibile.</div>
       </div>
 
       <div class="search-box">
@@ -1218,6 +1223,28 @@ function filmEsc(s) {
 // testo sicuro dentro un attributo onclick="fn('...')"
 function filmJs(s) {
   return filmEsc(String(s == null ? '' : s).replace(/['"\\\n\r]/g, ' '));
+}
+
+async function saveTmdbKey() {
+  const input = document.getElementById('filmsKeyInput');
+  const key = (input.value || '').trim();
+  if (!key) { toast('Incolla prima la chiave TMDB', true); return; }
+  toast('⏳ Verifico la chiave…');
+  try {
+    const r = await api('/api/films/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tmdb_api_key: key }),
+    });
+    if (!r.ok) { toast(r.error || 'Chiave non valida', true); return; }
+    input.value = '';
+    document.getElementById('filmsTmdbHint').style.display = 'none';
+    toast('✅ Chiave TMDB salvata!');
+    _filmQuery = '';
+    setFilmTab(_filmTab === 'archive' ? 'all' : _filmTab);
+  } catch (e) {
+    toast('Errore di rete', true);
+  }
 }
 
 async function loadFilmsHome() {

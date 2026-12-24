@@ -211,6 +211,7 @@ class TestFilmsSection(unittest.IsolatedAsyncioTestCase):
                 "screen-films", "filmChips", "filmsGrid", "filmsArchive",
                 "filmDetailModal", "filmPlayerModal", 'data-app="films"',
                 "openApp('films')", "loadFilmsHome()", "watchArchive(",
+                "filmsKeyInput", "saveTmdbKey()",
             ):
                 self.assertIn(marker, html)
 
@@ -218,22 +219,81 @@ class TestFilmsSection(unittest.IsolatedAsyncioTestCase):
         app = self._make_app()
         async with TestClient(TestServer(app)) as client:
             with patch.dict("os.environ", {"TMDB_API_KEY": ""}, clear=False):
-                r = await client.get("/api/films/status")
-                self.assertEqual(r.status, 200)
-                data = await r.json()
-                self.assertFalse(data["configured"])
-                self.assertIn("TMDB_API_KEY", data["message"])
+                with patch.object(self._films, "SETTINGS_PATH", "/nonexistent/films_settings.json"):
+                    r = await client.get("/api/films/status")
+                    self.assertEqual(r.status, 200)
+                    data = await r.json()
+                    self.assertFalse(data["configured"])
+                    self.assertEqual(data["source"], "none")
+                    self.assertIn("TMDB_API_KEY", data["message"])
 
     async def test_films_trending_without_key_is_graceful(self):
         app = self._make_app()
         async with TestClient(TestServer(app)) as client:
             with patch.dict("os.environ", {"TMDB_API_KEY": ""}, clear=False):
-                r = await client.get("/api/films/trending?kind=movie")
-                self.assertEqual(r.status, 200)
+                with patch.object(self._films, "SETTINGS_PATH", "/nonexistent/films_settings.json"):
+                    r = await client.get("/api/films/trending?kind=movie")
+                    self.assertEqual(r.status, 200)
+                    data = await r.json()
+                    self.assertFalse(data["ok"])
+                    self.assertFalse(data["configured"])
+                    self.assertEqual(data["items"], [])
+
+    async def test_films_config_saves_key_from_dashboard(self):
+        import os as _os
+        import tempfile
+
+        app = self._make_app()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = _os.path.join(tmp, "films_settings.json")
+            async with TestClient(TestServer(app)) as client:
+                with patch.dict("os.environ", {"TMDB_API_KEY": ""}, clear=False):
+                    with patch.object(self._films, "SETTINGS_PATH", path):
+                        with patch.object(self._films, "_get_json", new=AsyncMock(return_value={})):
+                            r = await client.post("/api/films/config", json={"tmdb_api_key": "abc123"})
+                            self.assertEqual(r.status, 200)
+                            data = await r.json()
+                            self.assertTrue(data["ok"])
+                            self.assertTrue(data["configured"])
+                            self.assertEqual(data["source"], "settings")
+                            self.assertEqual(self._films.tmdb_api_key(), "abc123")
+                            self.assertTrue(_os.path.exists(path))
+                            # secondo giro: la chiave salvata viene usata da status()
+                            r2 = await client.get("/api/films/status")
+                            data2 = await r2.json()
+                            self.assertTrue(data2["configured"])
+                            self.assertEqual(data2["source"], "settings")
+
+    async def test_films_config_rejects_invalid_key(self):
+        import os as _os
+        import tempfile
+
+        app = self._make_app()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = _os.path.join(tmp, "films_settings.json")
+            async with TestClient(TestServer(app)) as client:
+                with patch.dict("os.environ", {"TMDB_API_KEY": ""}, clear=False):
+                    with patch.object(self._films, "SETTINGS_PATH", path):
+                        with patch.object(
+                            self._films, "_get_json",
+                            new=AsyncMock(side_effect=RuntimeError("HTTP 401")),
+                        ):
+                            r = await client.post("/api/films/config", json={"tmdb_api_key": "sbagliata"})
+                            self.assertEqual(r.status, 400)
+                            data = await r.json()
+                            self.assertFalse(data["ok"])
+                            self.assertIn("non valida", data["error"])
+                            self.assertEqual(self._films.tmdb_api_key(), "")
+                            self.assertFalse(_os.path.exists(path))
+
+    async def test_films_config_empty_key_is_rejected(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": ""}, clear=False):
+                r = await client.post("/api/films/config", json={"tmdb_api_key": "   "})
+                self.assertEqual(r.status, 400)
                 data = await r.json()
                 self.assertFalse(data["ok"])
-                self.assertFalse(data["configured"])
-                self.assertEqual(data["items"], [])
 
     async def test_films_search_normalizes_tmdb(self):
         app = self._make_app()

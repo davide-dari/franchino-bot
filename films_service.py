@@ -15,6 +15,7 @@ sono un'API ufficiale e un archivio pubblico.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import time
@@ -28,6 +29,12 @@ logger = logging.getLogger("Franchino.Films")
 TMDB_BASE = "https://api.themoviedb.org/3"
 TMDB_IMG = "https://image.tmdb.org/t/p"
 IA_BASE = "https://archive.org"
+
+# Impostazioni della sezione (la chiave incollata dalla dashboard finisce qui,
+# con permessi 0600; il .env ha la precedenza)
+SETTINGS_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "data", "films_settings.json"
+)
 
 TMDB_LANG = os.getenv("TMDB_LANGUAGE", "it-IT") or "it-IT"
 TMDB_REGION = os.getenv("TMDB_REGION", "IT") or "IT"
@@ -53,7 +60,83 @@ class TmdbNotConfigured(RuntimeError):
 # ---------------------------------------------------------------------------
 
 def tmdb_api_key() -> str:
-    return (os.getenv("TMDB_API_KEY") or "").strip()
+    """Chiave TMDB: prima dall'ambiente (.env), poi da data/films_settings.json
+    (quella incollata dalla dashboard)."""
+    env_key = (os.getenv("TMDB_API_KEY") or "").strip()
+    if env_key:
+        return env_key
+    try:
+        return str(_load_settings().get("tmdb_api_key") or "").strip()
+    except Exception:
+        return ""
+
+
+def key_source() -> str:
+    if (os.getenv("TMDB_API_KEY") or "").strip():
+        return "env"
+    try:
+        if str(_load_settings().get("tmdb_api_key") or "").strip():
+            return "settings"
+    except Exception:
+        pass
+    return "none"
+
+
+def _load_settings() -> Dict[str, Any]:
+    try:
+        with open(SETTINGS_PATH, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+            return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:
+        logger.debug("Impostazioni film non leggibili: %s", exc)
+        return {}
+
+
+def _save_settings(data: Dict[str, Any]) -> None:
+    os.makedirs(os.path.dirname(SETTINGS_PATH), exist_ok=True)
+    tmp_path = SETTINGS_PATH + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, ensure_ascii=False, indent=2)
+    os.chmod(tmp_path, 0o600)
+    os.replace(tmp_path, SETTINGS_PATH)
+
+
+async def _validate_key(candidate: str) -> None:
+    """Verifica la chiave su TMDB (/configuration): solleva se non valida."""
+    await _get_json(f"{TMDB_BASE}/configuration", {"api_key": candidate})
+
+
+async def set_api_key(candidate: str) -> Dict[str, Any]:
+    """Valida e salva la chiave incollata dalla dashboard (nessun riavvio)."""
+    key = (candidate or "").strip()
+    if not key:
+        raise ValueError("Chiave vuota")
+    try:
+        await _validate_key(key)
+    except Exception as exc:
+        raise ValueError(
+            "Chiave TMDB non valida o non raggiungibile: controlla di aver copiato "
+            "la 'API Key (v3 auth)' da themoviedb.org e riprova."
+        ) from exc
+
+    settings = _load_settings()
+    settings["tmdb_api_key"] = key
+    _save_settings(settings)
+    _cache.clear()
+    return status()
+
+
+def clear_api_key() -> Dict[str, Any]:
+    settings = _load_settings()
+    settings.pop("tmdb_api_key", None)
+    try:
+        _save_settings(settings)
+    except Exception:
+        pass
+    _cache.clear()
+    return status()
 
 
 def is_configured() -> bool:
@@ -64,6 +147,7 @@ def status() -> Dict[str, Any]:
     configured = is_configured()
     return {
         "configured": configured,
+        "source": key_source(),
         "message": None if configured else NO_KEY_MESSAGE,
         "language": TMDB_LANG,
         "region": TMDB_REGION,
