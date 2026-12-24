@@ -526,10 +526,8 @@
     <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni">🏠</span>Home</button>
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni">🎵</span>Musica</button>
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
-    <button class="side-nav" data-app="top" onclick="openApp('top')"><span class="ni">🏆</span>Top &amp; Wrapped</button>
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni">⚔️</span>UO Outlands</button>
-    <button class="side-nav" data-app="feste" onclick="openApp('feste')"><span class="ni">🎄</span>Feste</button>
     <button class="side-nav" data-app="dove" onclick="openApp('dove')"><span class="ni">🕵️</span>Dove Sei?</button>
     <button class="side-nav" data-app="ai" onclick="openApp('ai')"><span class="ni">🧠</span>Franchino AI</button>
   </aside>
@@ -595,10 +593,8 @@
       <div class="app-grid">
         <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
         <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
-        <button class="app-tile" onclick="openApp('top')"><div class="app-icon g-top">🏆</div><span class="app-label">Top & Wrapped</span></button>
         <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
         <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo">⚔️</div><span class="app-label">UO Outlands</span></button>
-        <button class="app-tile" onclick="openApp('feste')"><div class="app-icon g-xmas">🎄</div><span class="app-label">Feste</span></button>
         <button class="app-tile" onclick="openApp('dove')"><div class="app-icon g-dove">🕵️</div><span class="app-label">Dove Sei?</span></button>
         <button class="app-tile" onclick="openApp('ai')"><div class="app-icon g-ai">🧠</div><span class="app-label">Franchino AI</span></button>
       </div>
@@ -629,6 +625,7 @@
         <button class="chip active" onclick="openMusicTab('explore', this)">🏠 Esplora</button>
         <button class="chip" onclick="openMusicTab('radio', this)">📻 Radio Live</button>
         <button class="chip" onclick="openMusicTab('playlists', this)">💿 Playlist &amp; Per Me</button>
+        <button class="chip" onclick="openMusicTab('stats', this)">🏆 Classifiche &amp; Anno</button>
         <button class="chip" onclick="openMusicTab('queue', this)">📜 Coda &amp; Effetti DJ</button>
       </div>
 
@@ -719,7 +716,16 @@
         <div class="playlist-grid" id="playlistsGrid"></div>
       </div>
 
-      <!-- TAB 4: CODA & EFFETTI DJ -->
+      <!-- TAB 4: CLASSIFICHE & RIASSUNTO DELL'ANNO (ex Top & Wrapped) -->
+      <div class="sp-pane" id="sp-stats">
+        <div class="card" id="wrappedCard" style="background:#181818"><h3>📊 Riassunto dell'Anno</h3><div class="muted">Caricamento...</div></div>
+        <div class="top-grid">
+          <div class="card" style="background:#181818"><h3>🎵 Top 10 Brani del Server</h3><div id="topSongs" class="muted">Caricamento...</div></div>
+          <div class="card" style="background:#181818"><h3>🎧 Top 5 DJ del Server</h3><div id="topDjs" class="muted">Caricamento...</div></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: CODA & EFFETTI DJ -->
       <div class="sp-pane" id="sp-queue">
         <div class="card" style="background:#181818">
           <h3>🎛️ Effetti DJ Console</h3>
@@ -735,20 +741,26 @@
       </div>
     </div>
 
-    <!-- APP: SOUNDBOARD -->
+    <!-- APP: SOUNDBOARD (Suoni realistici + Registrazione Mic + Upload Audio) -->
     <div class="screen" id="screen-sfx">
-      <div class="sec-title">🔊 Soundboard & Voci Vere</div>
-      <div class="list-grid" id="sfxGrid"></div>
-    </div>
-
-    <!-- APP: TOP & WRAPPED -->
-    <div class="screen" id="screen-top">
-      <div class="sec-title">🏆 Top Console &amp; Wrapped</div>
-      <div class="card" id="wrappedCard"><h3>🎁 Franchino Wrapped</h3><div class="muted">Caricamento...</div></div>
-      <div class="top-grid">
-        <div class="card"><h3>🎵 Top 10 Brani</h3><div id="topSongs" class="muted">Caricamento...</div></div>
-        <div class="card"><h3>🎧 Top 5 DJ</h3><div id="topDjs" class="muted">Caricamento...</div></div>
+      <div class="sec-title">🔊 Soundboard &amp; Suoni Custom</div>
+      <div class="card" style="margin-bottom:14px">
+        <h3>➕ Crea un nuovo suono</h3>
+        <div class="search-box">
+          <input type="text" id="sfxNewLabel" placeholder="Nome del suono (es. Risata Marco)">
+          <button class="btn red" id="sfxRecBtn" onclick="toggleSfxRecord()">🎙️ Registra</button>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="file" id="sfxFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="flex:1;font-size:12px;color:var(--muted)" onchange="uploadSfxFile()">
+          <span class="muted" style="font-size:11px">Max 3 MB • MP3/WAV/OGG/M4A</span>
+        </div>
+        <div id="sfxPreviewBox" style="display:none;margin-top:10px;align-items:center;gap:8px;flex-wrap:wrap">
+          <audio id="sfxPreviewAudio" controls style="height:32px;flex:1"></audio>
+          <button class="btn" onclick="saveRecordedSfx()">💾 Salva suono</button>
+          <button class="btn sec" onclick="discardRecordedSfx()">✕</button>
+        </div>
       </div>
+      <div class="list-grid" id="sfxGrid"></div>
     </div>
 
     <!-- APP: SPORT LIVE -->
@@ -862,16 +874,6 @@
       </div>
     </div>
 
-    <!-- APP: FESTE -->
-    <div class="screen" id="screen-feste">
-      <div class="sec-title">🎄 Auguri & Momenti di Festa</div>
-      <div class="list-grid">
-        <button class="pad" onclick="holiday('vigilia')"><span class="em">🌟</span><span class="tx">Buona Vigilia<br><small class="muted">Tu Scendi Dalle Stelle</small></span></button>
-        <button class="pad" onclick="holiday('christmas')"><span class="em">🎅</span><span class="tx">Buon Natale<br><small class="muted">Classici Natalizi</small></span></button>
-        <button class="pad" style="grid-column:span 2" onclick="holiday('newyear')"><span class="em">🍾🥂</span><span class="tx">Buon Anno / Capodanno<br><small class="muted">Tappo di Spumante + Medley Storico</small></span></button>
-      </div>
-    </div>
-
     <!-- APP: DOVE SEI -->
     <div class="screen" id="screen-dove">
       <div class="sec-title">🕵️ Dov'è andato / Muto?</div>
@@ -919,7 +921,9 @@
               <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
               <button class="chip" onclick="sendAiPrompt('Che partite ci sono stasera?')">⚽ Partite stasera</button>
               <button class="chip" onclick="sendAiPrompt('Consigliami una build taming su Outlands')">⚔️ Build Taming</button>
-              <button class="chip" onclick="sendAiPrompt('Raccontami una barzelletta')">😂 Barzelletta</button>
+              <button class="chip" onclick="holiday('vigilia')">🌟 Buona Vigilia</button>
+              <button class="chip" onclick="holiday('christmas')">🎅 Buon Natale</button>
+              <button class="chip" onclick="holiday('newyear')">🍾 Buon Anno!</button>
             </div>
           </div>
         </div>
@@ -1030,7 +1034,6 @@ function openApp(id) {
   document.getElementById('miniDock').style.display = (!isDesktop && id === 'music') ? 'none' : 'flex';
   if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); }
   if (id === 'sfx') loadSfx();
-  if (id === 'top') loadTop();
   if (id === 'sport') loadSports();
   if (id === 'uo') loadAlerts();
   if (id === 'ai') loadCaps();
@@ -1212,6 +1215,7 @@ function openMusicTab(tab, btnEl) {
   document.querySelectorAll('#spTabs .chip').forEach(c => c.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
   if (tab === 'radio') loadRadiosIntoMusic();
+  if (tab === 'stats') loadTop();
 }
 
 function _radioCardHtml(st) {
@@ -1281,23 +1285,105 @@ async function playRadio(key) {
 
 async function loadSfx() {
   const r = await api('/api/sfx');
-  document.getElementById('sfxGrid').innerHTML = (r.effects||[]).map(e =>
-    `<button class="pad" onclick="playSfx('${e.key}')"><span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`
-  ).join('');
+  document.getElementById('sfxGrid').innerHTML = (r.effects||[]).map(e => {
+    const delBtn = e.custom
+      ? `<button class="btn sec" style="position:absolute;top:6px;right:6px;padding:2px 6px;font-size:10px" onclick="event.stopPropagation();deleteCustomSfx('${escAttr(e.key)}')">✕</button>`
+      : '';
+    return `<button class="pad" style="position:relative" onclick="playSfx('${escAttr(e.key)}')">${delBtn}<span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`;
+  }).join('');
 }
 async function playSfx(key) {
   const r = await api('/api/sfx', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });
   toast(r.ok ? '🔊 ' + r.label : (r.error||'Errore'), !r.ok);
+}
+async function deleteCustomSfx(key) {
+  const r = await api('/api/sfx/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });
+  if (r.ok) { toast('🗑️ Suono eliminato'); loadSfx(); }
+}
+async function uploadSfxFile() {
+  const inp = document.getElementById('sfxFileInput');
+  const file = inp.files && inp.files[0];
+  if (!file) return;
+  const label = document.getElementById('sfxNewLabel').value.trim();
+  const fd = new FormData();
+  fd.append('file', file, file.name);
+  fd.append('label', label);
+  fd.append('emoji', '🎵');
+  toast('⏳ Caricamento suono...');
+  const res = await fetch('/api/sfx/upload', { method:'POST', body: fd });
+  const r = await res.json();
+  if (r.ok) {
+    toast('✅ Aggiunto: ' + r.effect.label);
+    inp.value = '';
+    document.getElementById('sfxNewLabel').value = '';
+    loadSfx();
+  } else {
+    toast(r.error || 'Errore upload', true);
+  }
+}
+let _sfxMediaRec = null;
+let _sfxChunks = [];
+let _sfxBlob = null;
+async function toggleSfxRecord() {
+  const btn = document.getElementById('sfxRecBtn');
+  if (_sfxMediaRec && _sfxMediaRec.state === 'recording') {
+    _sfxMediaRec.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    _sfxChunks = [];
+    _sfxMediaRec = new MediaRecorder(stream);
+    _sfxMediaRec.ondataavailable = (ev) => { if (ev.data.size > 0) _sfxChunks.push(ev.data); };
+    _sfxMediaRec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      _sfxBlob = new Blob(_sfxChunks, { type: _sfxMediaRec.mimeType || 'audio/webm' });
+      const audio = document.getElementById('sfxPreviewAudio');
+      audio.src = URL.createObjectURL(_sfxBlob);
+      document.getElementById('sfxPreviewBox').style.display = 'flex';
+      btn.textContent = '🎙️ Registra';
+      toast('✅ Registrazione pronta: premi Salva!');
+    };
+    _sfxMediaRec.start();
+    btn.textContent = '⏹ Stop';
+    toast('🎙️ Registrazione in corso (max 15s)...');
+    setTimeout(() => { if (_sfxMediaRec && _sfxMediaRec.state === 'recording') _sfxMediaRec.stop(); }, 15000);
+  } catch (e) {
+    toast('Permesso microfono negato', true);
+  }
+}
+async function saveRecordedSfx() {
+  if (!_sfxBlob) return;
+  const label = document.getElementById('sfxNewLabel').value.trim() || 'Audio Registrato';
+  const fd = new FormData();
+  fd.append('file', _sfxBlob, 'registrazione.webm');
+  fd.append('label', label);
+  fd.append('emoji', '🎙️');
+  const res = await fetch('/api/sfx/upload', { method:'POST', body: fd });
+  const r = await res.json();
+  if (r.ok) {
+    toast('✅ Salvato: ' + r.effect.label);
+    document.getElementById('sfxNewLabel').value = '';
+    discardRecordedSfx();
+    loadSfx();
+  } else {
+    toast(r.error || 'Errore salvataggio', true);
+  }
+}
+function discardRecordedSfx() {
+  _sfxBlob = null;
+  document.getElementById('sfxPreviewAudio').src = '';
+  document.getElementById('sfxPreviewBox').style.display = 'none';
 }
 
 async function loadTop() {
   const r = await api('/api/top');
   const w = r.wrapped;
   document.getElementById('wrappedCard').innerHTML = w && w.total_plays > 0
-    ? `<h3>🎁 Wrapped ${w.year} • ${r.guild_name}</h3><div class="muted"><b>${w.total_plays}</b> ascolti • <b>${Math.floor((w.total_seconds||0)/60)} min</b> di musica</div>`
-    : `<h3>🎁 Wrapped ${w ? w.year : new Date().getFullYear()}</h3><div class="muted">Il conteggio parte dal 1° gennaio!</div>`;
+    ? `<h3>📊 Riassunto dell'Anno ${w.year} • ${r.guild_name}</h3><div class="muted"><b>${w.total_plays}</b> ascolti • <b>${Math.floor((w.total_seconds||0)/60)} min</b> di musica dal 1° gennaio</div>`
+    : `<h3>📊 Riassunto dell'Anno ${w ? w.year : new Date().getFullYear()}</h3><div class="muted">Il conteggio parte dal 1° gennaio!</div>`;
   document.getElementById('topSongs').innerHTML = (r.songs||[]).length
-    ? r.songs.map((s,i) => `<div class="row-item"><span>${i+1}. ${s.title}</span><b>${s.plays}x</b></div>`).join('')
+    ? r.songs.map((s,i) => `<div class="sp-track-row" onclick="playSong('${escAttr(s.webpage_url || s.title)}')"><span class="sp-track-idx">${i+1}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${s.title}</b></span><b>${s.plays}x</b></div>`).join('')
     : 'Nessun brano registrato ancora.';
   document.getElementById('topDjs').innerHTML = (r.djs||[]).length
     ? r.djs.map((d,i) => `<div class="row-item"><span>${i+1}. ${d.user_name}</span><b>${d.plays}</b></div>`).join('')

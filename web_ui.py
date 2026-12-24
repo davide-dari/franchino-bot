@@ -11,9 +11,11 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
+import uuid
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
@@ -30,6 +32,29 @@ WEB_UI_URL_FILE = os.path.join(
     os.getenv("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")),
     "web_ui_url.txt",
 )
+CUSTOM_SFX_DIR = os.path.join(
+    os.getenv("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")),
+    "custom_sfx",
+)
+CUSTOM_SFX_META = os.path.join(CUSTOM_SFX_DIR, "index.json")
+
+
+def _load_custom_sfx() -> List[Dict[str, Any]]:
+    try:
+        if os.path.isfile(CUSTOM_SFX_META):
+            with open(CUSTOM_SFX_META, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, list):
+                return data
+    except Exception:
+        pass
+    return []
+
+
+def _save_custom_sfx(items: List[Dict[str, Any]]) -> None:
+    os.makedirs(CUSTOM_SFX_DIR, exist_ok=True)
+    with open(CUSTOM_SFX_META, "w", encoding="utf-8") as f:
+        json.dump(items, f, ensure_ascii=False, indent=2)
 TUNNEL_METRICS_URL = os.getenv(
     "TUNNEL_METRICS_URL",
     "http://franchino-tunnel:20241/quicktunnel",
@@ -574,11 +599,30 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def api_sfx_list(_request: web.Request):
         from sound_effects import soundboard_effects
-        items = [
-            {"key": k, "label": v.get("label", k), "emoji": v.get("emoji", "🔊"), "description": v.get("description", "")}
-            for k, v in soundboard_effects().items()
+        custom_items = _load_custom_sfx()
+        all_fx = soundboard_effects()
+        # Prima le voci reali di Franchino + i suoni realistici curati (niente effetti sci-fi datati)
+        realistic_keys = [
+            "franchino_magia", "franchino_favola", "franchino_grazie",
+            "applause", "laugh", "drumroll", "whistle", "airhorn",
+            "fail", "victory", "booo", "siren", "censor", "drop", "alarm",
         ]
-        return web.json_response({"effects": items})
+        items = [
+            {"key": c["key"], "label": c["label"], "emoji": c.get("emoji", "🎙️"), "custom": True, "description": "Suono personalizzato"}
+            for c in custom_items
+        ]
+        items.append({"key": "spumante_pop", "label": "Stappo Spumante", "emoji": "🍾", "custom": False, "description": "Tappo e bollicine realistiche"})
+        for k in realistic_keys:
+            if k in all_fx:
+                v = all_fx[k]
+                items.append({
+                    "key": k,
+                    "label": v.get("label", k),
+                    "emoji": v.get("emoji", "🔊"),
+                    "custom": False,
+                    "description": v.get("description", ""),
+                })
+        return web.json_response({"effects": items, "custom_count": len(custom_items)})
 
     async def api_sfx_play(request: web.Request):
         data = await request.json()
@@ -586,9 +630,104 @@ def create_web_app(bot, player_manager) -> web.Application:
         guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         if not player or not player.voice_client or not player.voice_client.is_connected():
             return web.json_response({"ok": False, "error": "Franchino non è in vocale"}, status=400)
+        if key.startswith("custom:"):
+            from player import play_custom_audio_file
+            cid = key.split("custom:", 1)[1]
+            meta = next((c for c in _load_custom_sfx() if c.get("id") == cid), None)
+            if not meta:
+                return web.json_response({"ok": False, "error": "Suono personalizzato non trovato"}, status=404)
+            path = os.path.join(CUSTOM_SFX_DIR, meta["filename"])
+            if not os.path.isfile(path):
+                return web.json_response({"ok": False, "error": "File audio mancante"}, status=404)
+            await play_custom_audio_file(player, path, interrupt_music=False)
+            label = meta["label"]
+            await _notify_discord(player, f"🎙️ Suono custom **{label}** lanciato dalla **Web App**!")
+            return web.json_response({"ok": True, "label": label})
+        if key == "spumante_pop":
+            from christmas_utils import generate_champagne_pop_wav
+            from player import play_custom_audio_file
+            wav_path = await asyncio.to_thread(generate_champagne_pop_wav)
+            await play_custom_audio_file(player, wav_path, interrupt_music=False)
+            await _notify_discord(player, "🍾 **Stappo Spumante** lanciato dalla **Web App**!")
+            return web.json_response({"ok": True, "label": "Stappo Spumante"})
         label = await player.play_sound_effect(key, resume=True)
         await _notify_discord(player, f"🔊 Effetto **{label}** lanciato dalla **Web App**!")
         return web.json_response({"ok": True, "label": label})
+
+    async def api_sfx_upload(request: web.Request):
+        reader = await request.multipart()
+        label = ""
+        emoji = "🎙️"
+        file_bytes = b""
+        orig_name = "suono.webm"
+        max_bytes = 3 * 1024 * 1024
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name == "label":
+                label = (await part.text()).strip()[:40]
+            elif part.name == "emoji":
+                val = (await part.text()).strip()[:4]
+                if val:
+                    emoji = val
+            elif part.name == "file":
+                orig_name = part.filename or orig_name
+                chunks = []
+                total = 0
+                while True:
+                    chunk = await part.read_chunk(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > max_bytes:
+                        return web.json_response({"ok": False, "error": "File troppo grande (max 3 MB)"}, status=400)
+                    chunks.append(chunk)
+                file_bytes = b"".join(chunks)
+        if not file_bytes:
+            return web.json_response({"ok": False, "error": "Nessun file audio ricevuto"}, status=400)
+        ext = os.path.splitext(orig_name)[1].lower()
+        if ext not in (".mp3", ".wav", ".ogg", ".m4a", ".webm", ".opus"):
+            ext = ".webm"
+        if not label:
+            base = os.path.splitext(orig_name)[0]
+            label = re.sub(r"[_-]+", " ", base).strip()[:40] or "Suono Custom"
+        os.makedirs(CUSTOM_SFX_DIR, exist_ok=True)
+        cid = uuid.uuid4().hex[:10]
+        fname = f"sfx_{cid}{ext}"
+        fpath = os.path.join(CUSTOM_SFX_DIR, fname)
+        with open(fpath, "wb") as f:
+            f.write(file_bytes)
+        items = _load_custom_sfx()
+        entry = {"id": cid, "key": f"custom:{cid}", "label": label, "emoji": emoji, "filename": fname, "size": len(file_bytes)}
+        items.insert(0, entry)
+        _save_custom_sfx(items)
+        return web.json_response({"ok": True, "effect": entry})
+
+    async def api_sfx_delete(request: web.Request):
+        data = await request.json()
+        key = (data.get("key") or "").strip()
+        if not key.startswith("custom:"):
+            return web.json_response({"ok": False, "error": "Solo i suoni personalizzati possono essere eliminati"}, status=400)
+        cid = key.split("custom:", 1)[1]
+        items = _load_custom_sfx()
+        kept = []
+        removed = None
+        for it in items:
+            if it.get("id") == cid:
+                removed = it
+            else:
+                kept.append(it)
+        if not removed:
+            return web.json_response({"ok": False, "error": "Non trovato"}, status=404)
+        fpath = os.path.join(CUSTOM_SFX_DIR, removed.get("filename", ""))
+        try:
+            if os.path.isfile(fpath):
+                os.remove(fpath)
+        except OSError:
+            pass
+        _save_custom_sfx(kept)
+        return web.json_response({"ok": True})
 
     async def api_top(request: web.Request):
         from central_hub import hub
@@ -932,6 +1071,8 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_post("/api/radio", api_radio_play)
     app.router.add_get("/api/sfx", api_sfx_list)
     app.router.add_post("/api/sfx", api_sfx_play)
+    app.router.add_post("/api/sfx/upload", api_sfx_upload)
+    app.router.add_post("/api/sfx/delete", api_sfx_delete)
     app.router.add_get("/api/top", api_top)
     app.router.add_get("/api/sports", api_sports)
     app.router.add_get("/api/sports/sources", api_sports_sources)
