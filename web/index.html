@@ -558,6 +558,27 @@
     </div>
   </div>
 
+  <!-- MODALE MODIFICA SUONO CUSTOM -->
+  <div class="modal-bg" id="sfxEditModal" onclick="if(event.target===this)closeSfxEditModal()">
+    <div class="modal-card">
+      <h3 style="margin:0 0 10px">✏️ Modifica suono</h3>
+      <div class="search-box">
+        <input type="text" id="sfxEditEmoji" value="🎙️" style="max-width:56px;text-align:center" placeholder="😀">
+        <input type="text" id="sfxEditLabel" placeholder="Nuovo nome del suono">
+      </div>
+      <div class="muted" style="margin-bottom:6px">Facoltativo: sostituisci l'audio registrando di nuovo o scegliendo un file</div>
+      <div class="search-box">
+        <button class="btn red" id="sfxEditRecBtn" onclick="toggleSfxEditRecord()">🎙️ Ri-registra</button>
+        <input type="file" id="sfxEditFile" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="flex:1;font-size:11px;color:var(--muted)">
+      </div>
+      <audio id="sfxEditPreview" controls style="display:none;width:100%;height:32px;margin-bottom:10px"></audio>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn sec" onclick="closeSfxEditModal()">Annulla</button>
+        <button class="btn" onclick="submitSfxEdit()">💾 Salva</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODALE PROFILO UTENTE -->
   <div class="modal-bg" id="userModal" onclick="if(event.target===this)closeUserModal()">
     <div class="modal-card">
@@ -1286,11 +1307,82 @@ async function playRadio(key) {
 async function loadSfx() {
   const r = await api('/api/sfx');
   document.getElementById('sfxGrid').innerHTML = (r.effects||[]).map(e => {
-    const delBtn = e.custom
-      ? `<button class="btn sec" style="position:absolute;top:6px;right:6px;padding:2px 6px;font-size:10px" onclick="event.stopPropagation();deleteCustomSfx('${escAttr(e.key)}')">✕</button>`
+    const actions = e.custom
+      ? `<div style="position:absolute;top:6px;right:6px;display:flex;gap:4px">
+           <button class="btn sec" style="padding:2px 6px;font-size:10px" title="Modifica / Rinomina" onclick="event.stopPropagation();openSfxEditModal('${escAttr(e.key)}','${escAttr(e.label)}','${escAttr(e.emoji)}')">✏️</button>
+           <button class="btn sec" style="padding:2px 6px;font-size:10px" title="Elimina" onclick="event.stopPropagation();deleteCustomSfx('${escAttr(e.key)}')">✕</button>
+         </div>`
       : '';
-    return `<button class="pad" style="position:relative" onclick="playSfx('${escAttr(e.key)}')">${delBtn}<span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`;
+    return `<button class="pad" style="position:relative" onclick="playSfx('${escAttr(e.key)}')">${actions}<span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`;
   }).join('');
+}
+let _sfxEditKey = '';
+let _sfxEditBlob = null;
+let _sfxEditRec = null;
+let _sfxEditChunks = [];
+function openSfxEditModal(key, label, emoji) {
+  _sfxEditKey = key;
+  _sfxEditBlob = null;
+  document.getElementById('sfxEditLabel').value = label || '';
+  document.getElementById('sfxEditEmoji').value = emoji || '🎙️';
+  document.getElementById('sfxEditFile').value = '';
+  const prev = document.getElementById('sfxEditPreview');
+  prev.style.display = 'none';
+  prev.src = '';
+  document.getElementById('sfxEditRecBtn').textContent = '🎙️ Ri-registra';
+  document.getElementById('sfxEditModal').classList.add('open');
+}
+function closeSfxEditModal() {
+  if (_sfxEditRec && _sfxEditRec.state === 'recording') _sfxEditRec.stop();
+  document.getElementById('sfxEditModal').classList.remove('open');
+}
+async function toggleSfxEditRecord() {
+  const btn = document.getElementById('sfxEditRecBtn');
+  if (_sfxEditRec && _sfxEditRec.state === 'recording') {
+    _sfxEditRec.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    _sfxEditChunks = [];
+    _sfxEditRec = new MediaRecorder(stream);
+    _sfxEditRec.ondataavailable = (ev) => { if (ev.data.size > 0) _sfxEditChunks.push(ev.data); };
+    _sfxEditRec.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      _sfxEditBlob = new Blob(_sfxEditChunks, { type: _sfxEditRec.mimeType || 'audio/webm' });
+      const prev = document.getElementById('sfxEditPreview');
+      prev.src = URL.createObjectURL(_sfxEditBlob);
+      prev.style.display = 'block';
+      btn.textContent = '🎙️ Ri-registra';
+      toast('✅ Nuova registrazione pronta!');
+    };
+    _sfxEditRec.start();
+    btn.textContent = '⏹ Stop';
+    setTimeout(() => { if (_sfxEditRec && _sfxEditRec.state === 'recording') _sfxEditRec.stop(); }, 15000);
+  } catch (e) {
+    toast('Permesso microfono negato', true);
+  }
+}
+async function submitSfxEdit() {
+  const label = document.getElementById('sfxEditLabel').value.trim();
+  const emoji = document.getElementById('sfxEditEmoji').value.trim() || '🎙️';
+  const fileInp = document.getElementById('sfxEditFile');
+  const file = fileInp.files && fileInp.files[0];
+  const fd = new FormData();
+  fd.append('key', _sfxEditKey);
+  fd.append('label', label);
+  fd.append('emoji', emoji);
+  if (_sfxEditBlob) fd.append('file', _sfxEditBlob, 'registrazione.webm');
+  else if (file) fd.append('file', file, file.name);
+  const res = await fetch('/api/sfx/edit', { method:'POST', body: fd });
+  const r = await res.json();
+  if (r.ok) {
+    toast('✅ Suono aggiornato!');
+    closeSfxEditModal();
+    loadSfx();
+  } else {
+    toast(r.error || 'Errore modifica', true);
+  }
 }
 async function playSfx(key) {
   const r = await api('/api/sfx', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });

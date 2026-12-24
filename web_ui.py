@@ -704,6 +704,81 @@ def create_web_app(bot, player_manager) -> web.Application:
         _save_custom_sfx(items)
         return web.json_response({"ok": True, "effect": entry})
 
+    async def api_sfx_edit(request: web.Request):
+        ctype = (request.content_type or "").lower()
+        key = ""
+        new_label = None
+        new_emoji = None
+        new_bytes = b""
+        orig_name = ""
+        max_bytes = 3 * 1024 * 1024
+
+        if "multipart" in ctype:
+            reader = await request.multipart()
+            while True:
+                part = await reader.next()
+                if part is None:
+                    break
+                if part.name == "key":
+                    key = (await part.text()).strip()
+                elif part.name == "label":
+                    new_label = (await part.text()).strip()[:40]
+                elif part.name == "emoji":
+                    new_emoji = (await part.text()).strip()[:4]
+                elif part.name == "file":
+                    orig_name = part.filename or "suono.webm"
+                    chunks = []
+                    total = 0
+                    while True:
+                        chunk = await part.read_chunk(65536)
+                        if not chunk:
+                            break
+                        total += len(chunk)
+                        if total > max_bytes:
+                            return web.json_response({"ok": False, "error": "File troppo grande (max 3 MB)"}, status=400)
+                        chunks.append(chunk)
+                    new_bytes = b"".join(chunks)
+        else:
+            data = await request.json()
+            key = (data.get("key") or "").strip()
+            if "label" in data:
+                new_label = (str(data.get("label") or "")).strip()[:40]
+            if "emoji" in data:
+                new_emoji = (str(data.get("emoji") or "")).strip()[:4]
+
+        if not key.startswith("custom:"):
+            return web.json_response({"ok": False, "error": "Solo i suoni personalizzati possono essere modificati"}, status=400)
+        cid = key.split("custom:", 1)[1]
+        items = _load_custom_sfx()
+        target = next((it for it in items if it.get("id") == cid), None)
+        if not target:
+            return web.json_response({"ok": False, "error": "Suono non trovato"}, status=404)
+
+        if new_label:
+            target["label"] = new_label
+        if new_emoji:
+            target["emoji"] = new_emoji
+        if new_bytes:
+            ext = os.path.splitext(orig_name)[1].lower()
+            if ext not in (".mp3", ".wav", ".ogg", ".m4a", ".webm", ".opus"):
+                ext = ".webm"
+            os.makedirs(CUSTOM_SFX_DIR, exist_ok=True)
+            old_path = os.path.join(CUSTOM_SFX_DIR, target.get("filename", ""))
+            new_fname = f"sfx_{cid}_{int(time.time())}{ext}"
+            new_path = os.path.join(CUSTOM_SFX_DIR, new_fname)
+            with open(new_path, "wb") as f:
+                f.write(new_bytes)
+            if old_path != new_path and os.path.isfile(old_path):
+                try:
+                    os.remove(old_path)
+                except OSError:
+                    pass
+            target["filename"] = new_fname
+            target["size"] = len(new_bytes)
+
+        _save_custom_sfx(items)
+        return web.json_response({"ok": True, "effect": target})
+
     async def api_sfx_delete(request: web.Request):
         data = await request.json()
         key = (data.get("key") or "").strip()
@@ -1072,6 +1147,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/sfx", api_sfx_list)
     app.router.add_post("/api/sfx", api_sfx_play)
     app.router.add_post("/api/sfx/upload", api_sfx_upload)
+    app.router.add_post("/api/sfx/edit", api_sfx_edit)
     app.router.add_post("/api/sfx/delete", api_sfx_delete)
     app.router.add_get("/api/top", api_top)
     app.router.add_get("/api/sports", api_sports)
