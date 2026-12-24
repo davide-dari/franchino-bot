@@ -476,7 +476,7 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
     WAKE_WORDS = (
         "franchino", "frankino", "francino", "franchì", "franchí",
         "franchini", "franchin", "franghino", "franceschino",
-        "franckino", "franchina", "franchinn",
+        "franckino", "franchina", "franchinn", "franhino",
     )
 
     @classmethod
@@ -957,6 +957,53 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
         except Exception as e:
             logger.error(f"Errore nel loop di monitoraggio vocale: {e}", exc_info=True)
 
+    @staticmethod
+    def _condition_speech_pcm_16k(pcm_16k: bytes) -> bytes:
+        """
+        Condizionamento vocale leggero (zero dipendenze esterne, ~2-4ms in worker thread):
+        1. Filtro passa-alto del 1° ordine (~100 Hz @ 16kHz) per eliminare ronzii, colpi sul tavolo e soffi.
+        2. AGC basato su RMS (non solo picco) così un click di tastiera non abbassa la voce dell'utente.
+        3. Limiter morbido per evitare clipping su Google STT.
+        """
+        import array
+        samples = array.array("h")
+        samples.frombytes(pcm_16k)
+        n = len(samples)
+        if n < 16:
+            return pcm_16k
+
+        # High-pass 1° ordine: y[n] = 0.96 * (y[n-1] + x[n] - x[n-1])
+        prev_x = 0.0
+        prev_y = 0.0
+        filtered = [0.0] * n
+        sum_sq = 0.0
+        peak = 0.0
+        for i in range(n):
+            x = float(samples[i])
+            y = 0.96 * (prev_y + x - prev_x)
+            prev_x = x
+            prev_y = y
+            filtered[i] = y
+            sum_sq += y * y
+            ay = y if y >= 0.0 else -y
+            if ay > peak:
+                peak = ay
+
+        rms = (sum_sq / n) ** 0.5
+        gain = 1.0
+        if rms > 25.0:
+            # Target RMS ottimale per Google Speech-to-Text (~3200)
+            gain = min(6.5, max(0.7, 3200.0 / rms))
+            # Evita clipping sul picco massimo
+            if peak * gain > 30000.0:
+                gain = 30000.0 / peak
+
+        out = array.array("h", (
+            32767 if v > 32767 else (-32768 if v < -32768 else int(v))
+            for v in (s * gain for s in filtered)
+        ))
+        return out.tobytes()
+
     async def _process_utterance(self, key: int, speaker_obj: object, stereo_pcm_48k: bytes):
         """
         Elabora l'audio catturato con la massima efficienza hardware e precisione:
@@ -991,21 +1038,13 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
             if abs(dc_bias) > 25:
                 mono_16k = audioop.bias(mono_16k, self.SAMPLE_WIDTH, -dc_bias)
 
-            # 5. Soft AGC / Normalizzazione del volume della voce
-            max_amp = audioop.max(mono_16k, self.SAMPLE_WIDTH)
-            if max_amp > 200:
-                target_peak = 26500
-                if max_amp < target_peak:
-                    gain = min(5.5, target_peak / max_amp)
-                    if gain > 1.05:
-                        mono_16k = audioop.mul(mono_16k, self.SAMPLE_WIDTH, gain)
-                elif max_amp > 32000:
-                    gain = 30000.0 / max_amp
-                    mono_16k = audioop.mul(mono_16k, self.SAMPLE_WIDTH, gain)
+            # 5. Condizionamento vocale avanzato (passa-alto anti-ronzio + AGC RMS + limiter)
+            conditioned_16k = await asyncio.to_thread(self._condition_speech_pcm_16k, mono_16k)
 
-            # 6. Padding di silenzio (60ms a 16kHz = 960 campioni = 1920 byte)
-            pad = b"\x00" * (target_rate * self.SAMPLE_WIDTH // 16)
-            padded_mono_16k = pad + mono_16k + pad
+            # 6. Padding di silenzio esteso (180ms @ 16kHz) per non troncare consonanti iniziali/finali
+            pad_samples = int(target_rate * 0.18)
+            pad = b"\x00" * (pad_samples * self.SAMPLE_WIDTH)
+            padded_mono_16k = pad + conditioned_16k + pad
             audio_data = sr.AudioData(padded_mono_16k, target_rate, self.SAMPLE_WIDTH)
 
             # 7. Riconoscimento vocale regolato dal semaforo anti-sovraccarico CPU
@@ -1019,6 +1058,23 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                     ),
                     timeout=10.0,
                 )
+                # Fallback automatico: se il filtro non ha dato risultati ma l'audio era forte,
+                # ritenta una volta col segnale solo normalizzato (utile per microfoni Bluetooth particolari).
+                if not res and avg_rms >= 120:
+                    max_raw = audioop.max(mono_16k, self.SAMPLE_WIDTH)
+                    raw_norm = mono_16k
+                    if 200 < max_raw < 26500:
+                        raw_norm = audioop.mul(mono_16k, self.SAMPLE_WIDTH, min(5.5, 26500.0 / max_raw))
+                    raw_audio = sr.AudioData(pad + raw_norm + pad, target_rate, self.SAMPLE_WIDTH)
+                    res = await asyncio.wait_for(
+                        asyncio.to_thread(
+                            self.recognizer.recognize_google,
+                            raw_audio,
+                            language="it-IT",
+                            show_all=True,
+                        ),
+                        timeout=8.0,
+                    )
         except sr.UnknownValueError:
             latency.abandon("stt_unknown")
             return
@@ -1115,7 +1171,9 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
             re.IGNORECASE
         )
         music_bot_terms = re.compile(
-            r'\b(?:metti|riproduci|suona|play|skip|stop|pausa|volume|loop|shuffle|coda)\b',
+            r'\b(?:metti|riproduci|suona|play|skip|salta|stop|stoppa|pausa|volume|loop|shuffle|coda|'
+            r'apri|app|lap|lapp|web|webapp|dashboard|sito|radio|wrapped|top|quiz|timer|alert|'
+            r'natale|vigilia|capodanno|auguri|intro|dove|muto|playlist|genere|mi\s+piace|per\s+me)\b',
             re.IGNORECASE
         )
         question_terms = re.compile(
