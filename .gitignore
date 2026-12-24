@@ -17,6 +17,7 @@ cookies.txt
 cookie.txt
 data/last_announced_version.txt
 data/warp/
+data/web_ui_url.txt
 *.txt_cookies
 *.key
 *.pem

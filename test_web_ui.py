@@ -122,3 +122,4 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             kwargs = sink._notify_channel.call_args.kwargs
             self.assertIn("view", kwargs)
             self.assertEqual(kwargs["view"].children[0].url, get_web_ui_url())
+            self.assertNotIn("http", kwargs["embed"].description or "")

@@ -8,9 +8,11 @@ Server `aiohttp.web` integrato nel loop asyncio del bot (zero container extra):
 """
 
 import asyncio
+import json
 import logging
 import os
 import time
+import urllib.request
 from typing import Any, Dict, List, Optional
 
 from aiohttp import web
@@ -22,11 +24,59 @@ WEB_UI_PORT = int(os.getenv("WEB_UI_PORT", "8090") or 8090)
 WEB_UI_HOST = os.getenv("WEB_UI_HOST", "0.0.0.0")
 
 
+WEB_UI_URL_FILE = os.path.join(
+    os.getenv("DATA_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")),
+    "web_ui_url.txt",
+)
+TUNNEL_METRICS_URL = os.getenv(
+    "TUNNEL_METRICS_URL",
+    "http://franchino-tunnel:20241/quicktunnel",
+)
+_cached_tunnel_url: Optional[str] = None
+_cached_tunnel_ts: float = 0.0
+_TUNNEL_CACHE_TTL = 15.0
+
+
+def _fetch_cloudflared_quicktunnel_url() -> Optional[str]:
+    """Interroga l'endpoint locale `/quicktunnel` di cloudflared per l'URL HTTPS attivo."""
+    global _cached_tunnel_url, _cached_tunnel_ts
+    now = time.monotonic()
+    if _cached_tunnel_url and (now - _cached_tunnel_ts) < _TUNNEL_CACHE_TTL:
+        return _cached_tunnel_url
+    endpoint = (os.getenv("TUNNEL_METRICS_URL", TUNNEL_METRICS_URL) or "").strip()
+    if not endpoint:
+        return None
+    try:
+        req = urllib.request.Request(endpoint, method="GET")
+        with urllib.request.urlopen(req, timeout=1.0) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+        hostname = (data.get("hostname") or "").strip().strip("/")
+        if hostname:
+            url = hostname if hostname.startswith("http") else f"https://{hostname}"
+            _cached_tunnel_url = url.rstrip("/")
+            _cached_tunnel_ts = now
+            return _cached_tunnel_url
+    except Exception:
+        pass
+    return _cached_tunnel_url
+
+
 def get_web_ui_url() -> str:
-    """Restituisce l'URL pubblico/VPN della Web UI configurato via WEB_UI_URL."""
+    """Restituisce l'URL pubblico HTTPS della Web UI (env WEB_UI_URL o tunnel cloudflared)."""
     explicit = (os.getenv("WEB_UI_URL", "") or "").strip()
     if explicit:
         return explicit.rstrip("/")
+    tunnel_url = _fetch_cloudflared_quicktunnel_url()
+    if tunnel_url:
+        return tunnel_url
+    try:
+        if os.path.isfile(WEB_UI_URL_FILE):
+            with open(WEB_UI_URL_FILE, "r", encoding="utf-8") as f:
+                val = f.read().strip()
+            if val.startswith("http"):
+                return val.rstrip("/")
+    except OSError:
+        pass
     return f"http://10.8.0.1:{WEB_UI_PORT}"
 
 

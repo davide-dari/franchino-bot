@@ -3019,8 +3019,7 @@ async def _send_web_dashboard(ctx: commands.Context):
             "Controlla **tutte le funzioni di Franchino** da smartphone o PC:\n"
             "• 🎧 **Lettore Spotify Style** (con audio YouTube, copertine HD, barra minutaggio, effetti DJ e coda)\n"
             "• 📻 **Radio Live** • 🔊 **Soundboard** • 🏆 **Top & Wrapped**\n"
-            "• ⚽ **Sport Live** • ⚔️ **UO Outlands** • 🎄 **Feste** • 🕵️ **Dove Sei?** • 🧠 **AI**\n\n"
-            f"🔗 Link diretto: {url}"
+            "• ⚽ **Sport Live** • ⚔️ **UO Outlands** • 🎄 **Feste** • 🕵️ **Dove Sei?** • 🧠 **AI**"
         ),
         color=0x1DB954,
     )

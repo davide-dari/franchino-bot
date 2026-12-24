@@ -60,7 +60,7 @@ async def try_handle_new_voice_command(
         url = get_web_ui_url()
         embed = discord.Embed(
             title="📱 Franchino App • Lettore Web Spotify Style",
-            description=f"Premi il pulsante qui sotto per aprire l'interfaccia web completa!\n🔗 {url}",
+            description="Premi il pulsante qui sotto per aprire l'interfaccia web completa!",
             color=0x1DB954,
         )
         view = discord.ui.View()
