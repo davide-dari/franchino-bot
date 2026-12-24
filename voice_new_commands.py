@@ -43,17 +43,18 @@ async def try_handle_new_voice_command(
             asyncio.create_task(player.speak_tts(text, wait=False, interrupt_music=True))
 
     # ------------------------------------------------------------------
-    # -1.5 APRI FRANCHINO APP / SITO WEB ("web", "dashboard", "app", "sito", "apri l'app")
+    # -1.5 APRI FRANCHINO APP / SITO WEB ("web", "dashboard", "app", "apri franchino app", "metti app")
     # ------------------------------------------------------------------
+    cmd_no_wake = re.sub(r"\b(?:franchin[oaie]|frankin[oaie]|francin[oaie]|hey|ehi|e)\b", " ", cmd_lower)
+    cmd_no_wake = re.sub(r"\s+", " ", cmd_no_wake).strip(" .,!?")
     if (
-        cmd_lower in ("web", "app", "dashboard", "sito", "ui", "pannello", "console web")
+        cmd_no_wake in ("web", "app", "webapp", "dashboard", "sito", "ui", "pannello", "console web", "lettore web")
         or re.search(
-            r"\b(?:apri\s+(?:l['’]?\s*)?(?:app|web|sito|dashboard|interfaccia|pannello)|"
-            r"dammi\s+(?:il\s+link\s+(?:del(?:la)?\s+)?|la\s+|il\s+)?(?:sito|app|dashboard|web|interfaccia|pannello)|"
-            r"link\s+(?:del(?:la)?\s+)?(?:app|sito|dashboard|web|pannello)|"
-            r"lettore\s+web|interfaccia\s+web|pagina\s+web|pannello\s+web|dashboard\s+web)\b",
-            cmd_lower,
+            r"\b(?:apri|metti|dammi|mostra(?:mi)?|manda(?:mi)?|invia(?:mi)?|passa(?:mi)?|aprimi|mettimi|link)\s+"
+            r"(?:(?:il|la|lo|l['’])\s*)?(?:(?:link\s+(?:del(?:la)?\s+)?))?(?:app|webapp|web|sito|dashboard|interfaccia|pannello|console\s+web|lettore\s+web)\b",
+            cmd_no_wake,
         )
+        or re.search(r"\b(?:lettore\s+web|interfaccia\s+web|pagina\s+web|pannello\s+web|dashboard\s+web|apri\s+app)\b", cmd_no_wake)
     ):
         from web_ui import get_web_ui_url
         url = get_web_ui_url()
