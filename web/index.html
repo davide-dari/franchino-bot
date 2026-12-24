@@ -580,6 +580,226 @@
   .sp-track-row:hover { background: rgba(255,255,255,.08); }
   .sp-track-idx { width: 20px; text-align: center; color: #b3b3b3; font-size: 13px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .sp-track-row .btn { opacity: .9; }
+
+  /* === APPLE-STYLE HOME & SOUNDBOARD POLISH === */
+  .home-hero-greet {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 12px; padding: 4px 2px 14px; flex-wrap: wrap;
+  }
+  .home-hero-greet h1 {
+    margin: 0; font-size: clamp(24px, 3vw, 32px); font-weight: 800;
+    letter-spacing: -.035em; line-height: 1.08;
+    background: linear-gradient(180deg, #ffffff 0%, rgba(255,255,255,.72) 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .home-hero-greet .home-sub {
+    margin: 4px 0 0; font-size: 13px; color: rgba(235,235,245,.58); font-weight: 500;
+    letter-spacing: -.01em;
+  }
+  .home-live-badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border-radius: 99px; font-size: 12px; font-weight: 600;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.11);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    color: rgba(255,255,255,.82);
+  }
+  .home-live-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.28);
+  }
+  .home-live-badge.on {
+    background: rgba(48,209,88,.14); border-color: rgba(48,209,88,.32); color: #9df3b3;
+  }
+  .home-live-badge.on .home-live-dot {
+    background: #30d158; box-shadow: 0 0 10px rgba(48,209,88,.85);
+  }
+
+  .home-bento-card {
+    background: rgba(28,28,32,.66);
+    border: 1px solid rgba(255,255,255,.09);
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+    border-radius: 24px; padding: 16px;
+    box-shadow: 0 18px 44px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.08);
+    margin-bottom: 14px;
+  }
+  .home-section-kicker {
+    font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    color: rgba(235,235,245,.46); margin: 0 0 12px 2px;
+  }
+  #screen-home .app-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px; padding: 2px 0;
+  }
+  @media (min-width: 900px) {
+    #screen-home .app-grid {
+      grid-template-columns: repeat(7, 1fr); gap: 16px 12px;
+    }
+  }
+  #screen-home .app-tile {
+    gap: 8px; transition: transform .18s cubic-bezier(.2,.8,.2,1);
+  }
+  #screen-home .app-tile:hover { transform: translateY(-2px); }
+  #screen-home .app-icon {
+    width: 64px; height: 64px; border-radius: 19px; font-size: 28px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.18);
+    border: 1px solid rgba(255,255,255,.10);
+    transition: transform .16s cubic-bezier(.2,.8,.2,1), box-shadow .18s ease;
+  }
+  #screen-home .app-tile:hover .app-icon {
+    box-shadow: 0 14px 32px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  #screen-home .app-label {
+    font-size: 11.5px; font-weight: 600; color: rgba(255,255,255,.88); letter-spacing: -.01em;
+  }
+
+  #screen-home .vc-bar {
+    background: rgba(28,28,32,.62);
+    border: 1px solid rgba(255,255,255,.09);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border-radius: 18px; padding: 11px 14px; margin-bottom: 14px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  #screen-home .vc-pill {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.08);
+    padding: 5px 11px; font-size: 12px; font-weight: 600;
+  }
+
+  #screen-home .ai-shell {
+    background:
+      radial-gradient(600px 220px at 50% -40px, rgba(48,209,88,.11), transparent 70%),
+      radial-gradient(500px 240px at 100% 0%, rgba(10,132,255,.10), transparent 70%),
+      rgba(22,22,26,.78);
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 26px;
+    backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+    box-shadow: 0 22px 52px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.09);
+    overflow: hidden;
+  }
+  #screen-home .ai-head {
+    background: rgba(255,255,255,.025);
+    border-bottom: 1px solid rgba(255,255,255,.07);
+    padding: 13px 16px;
+  }
+  #screen-home .ai-welcome img {
+    width: 72px; height: 72px;
+    border: 2px solid rgba(255,255,255,.18);
+    box-shadow: 0 10px 34px rgba(48,209,88,.24), 0 0 0 6px rgba(255,255,255,.03);
+  }
+  #screen-home .ai-composer {
+    background: rgba(16,16,20,.72);
+    border-top: 1px solid rgba(255,255,255,.07);
+    padding: 12px 14px;
+  }
+  #screen-home .ai-composer input[type=text] {
+    border-radius: 99px;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.10);
+    padding: 11px 16px;
+  }
+
+  /* Apple Segmented Control & Polished Soundboard */
+  .sfx-seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+    background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 14px; padding: 4px; margin-bottom: 16px;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  }
+  .sfx-seg-btn {
+    border: none; background: transparent; color: rgba(235,235,245,.66);
+    font-size: 12.5px; font-weight: 700; padding: 9px 10px; border-radius: 10px;
+    cursor: pointer; transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .sfx-seg-btn.active {
+    background: rgba(255,255,255,.15); color: #fff;
+    box-shadow: 0 3px 10px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  .sfx-seg-count {
+    font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 99px;
+    background: rgba(255,255,255,.10); color: rgba(255,255,255,.8);
+  }
+  .sfx-studio-card {
+    background:
+      radial-gradient(420px 160px at 0% 0%, rgba(255,69,58,.11), transparent 70%),
+      rgba(28,28,32,.72);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 22px; padding: 16px; margin-bottom: 18px;
+    box-shadow: 0 14px 34px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.07);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  }
+  .sfx-sec-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 14px 2px 10px;
+  }
+  .sfx-sec-head h3 {
+    margin: 0; font-size: 15px; font-weight: 800; letter-spacing: -.02em;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .sfx-sec-badge {
+    font-size: 11px; font-weight: 700; color: rgba(235,235,245,.62);
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08);
+    padding: 3px 9px; border-radius: 99px;
+  }
+  .sfx-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;
+  }
+  @media (min-width: 720px) {
+    .sfx-grid { grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  }
+  @media (min-width: 1100px) {
+    .sfx-grid { grid-template-columns: repeat(4, 1fr); gap: 13px; }
+  }
+  .sfx-pad {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, rgba(255,255,255,.075) 0%, rgba(255,255,255,.03) 100%);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 18px; padding: 16px 12px; text-align: center;
+    cursor: pointer; color: #fff;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 8px 22px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.10);
+    transition: transform .14s cubic-bezier(.2,.8,.2,1), border-color .16s ease, background .16s ease;
+  }
+  .sfx-pad:hover {
+    transform: translateY(-2px); border-color: rgba(255,255,255,.20);
+    background: linear-gradient(180deg, rgba(255,255,255,.11) 0%, rgba(255,255,255,.045) 100%);
+  }
+  .sfx-pad:active { transform: scale(.95); }
+  .sfx-pad-icon {
+    width: 46px; height: 46px; border-radius: 14px; font-size: 24px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.08);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14);
+  }
+  .sfx-pad .tx {
+    font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25;
+  }
+  .sfx-custom-card {
+    background: linear-gradient(180deg, rgba(255,159,10,.09) 0%, rgba(28,28,32,.78) 100%);
+    border: 1px solid rgba(255,159,10,.22);
+    border-radius: 18px; overflow: hidden; display: flex; flex-direction: column;
+    box-shadow: 0 10px 26px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.08);
+    transition: transform .14s cubic-bezier(.2,.8,.2,1), border-color .16s ease;
+  }
+  .sfx-custom-card:hover { transform: translateY(-2px); border-color: rgba(255,159,10,.42); }
+  .sfx-custom-play { padding: 15px 12px 11px; gap: 7px; }
+  .sfx-custom-play .sfx-pad-icon {
+    background: rgba(255,159,10,.16);
+    border: 1px solid rgba(255,159,10,.28);
+  }
+  .sfx-empty {
+    background: rgba(255,255,255,.03); border: 1px dashed rgba(255,255,255,.14);
+    border-radius: 16px; padding: 18px; text-align: center;
+    color: rgba(235,235,245,.55); font-size: 12.5px;
+  }
+  .sfx-file-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12);
+    color: #fff; font-size: 12px; font-weight: 600;
+    padding: 8px 13px; border-radius: 11px; cursor: pointer;
+    transition: background .15s ease;
+  }
+  .sfx-file-pill:hover { background: rgba(255,255,255,.14); }
 </style>
 </head>
 <body>
@@ -677,16 +897,30 @@
   <div class="toast" id="toast"></div>
 
   <div class="viewport">
-    <!-- HOME SCREEN (App Launcher + Franchino AI integrato) -->
+    <!-- HOME SCREEN (Apple-style Bento Dashboard + Franchino AI) -->
     <div class="screen active" id="screen-home">
-      <div class="app-grid">
-        <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
-        <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
-        <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
-        <button class="app-tile" onclick="openApp('quiz')"><div class="app-icon g-quiz">🎮</div><span class="app-label">Quiz Live</span></button>
-        <button class="app-tile" onclick="openApp('polls')"><div class="app-icon g-poll">🗳️</div><span class="app-label">Sondaggi</span></button>
-        <button class="app-tile" onclick="openApp('intro')"><div class="app-icon g-intro">🎙️</div><span class="app-label">Intro Vocali</span></button>
-        <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo" style="background:linear-gradient(135deg,#2a2117,#14110c);padding:10px"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:100%;height:100%;object-fit:contain"></div><span class="app-label">UO Outlands</span></button>
+      <div class="home-hero-greet">
+        <div>
+          <h1 id="homeGreetTitle">Ciao</h1>
+          <p class="home-sub" id="homeGreetSub">Controllo vocale, musica e community in un unico posto.</p>
+        </div>
+        <div class="home-live-badge" id="homeLiveBadge">
+          <span class="home-live-dot"></span>
+          <span id="homeLiveText">Offline</span>
+        </div>
+      </div>
+
+      <div class="home-bento-card">
+        <div class="home-section-kicker">App di Franchino</div>
+        <div class="app-grid">
+          <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
+          <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
+          <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
+          <button class="app-tile" onclick="openApp('quiz')"><div class="app-icon g-quiz">🎮</div><span class="app-label">Quiz Live</span></button>
+          <button class="app-tile" onclick="openApp('polls')"><div class="app-icon g-poll">🗳️</div><span class="app-label">Sondaggi</span></button>
+          <button class="app-tile" onclick="openApp('intro')"><div class="app-icon g-intro">🎙️</div><span class="app-label">Intro Vocali</span></button>
+          <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo" style="background:linear-gradient(135deg,#2a2117,#14110c);padding:10px"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:100%;height:100%;object-fit:contain"></div><span class="app-label">UO Outlands</span></button>
+        </div>
       </div>
 
       <div class="vc-bar" id="voiceMembersBar">
@@ -884,26 +1118,57 @@
       </div>
     </div>
 
-    <!-- APP: SOUNDBOARD (Suoni realistici + Registrazione Mic + Upload Audio) -->
+    <!-- APP: SOUNDBOARD (Divisa: Audio utenti vs Audio di base) -->
     <div class="screen" id="screen-sfx">
-      <div class="sec-title">🔊 Soundboard &amp; Suoni Custom</div>
-      <div class="card" style="margin-bottom:14px">
-        <h3>➕ Crea un nuovo suono</h3>
-        <div class="search-box">
-          <input type="text" id="sfxNewLabel" placeholder="Nome del suono (es. Risata Marco)">
-          <button class="btn red" id="sfxRecBtn" onclick="toggleSfxRecord()">🎙️ Registra</button>
+      <div class="home-hero-greet" style="padding-bottom:10px">
+        <div>
+          <h1 style="font-size:26px">Soundboard</h1>
+          <p class="home-sub">Riproduci clip di base o crea suoni personalizzati per la stanza vocale.</p>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          <input type="file" id="sfxFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="flex:1;font-size:12px;color:var(--muted)" onchange="uploadSfxFile()">
-          <span class="muted" style="font-size:11px">Max 3 MB • MP3/WAV/OGG/M4A</span>
+      </div>
+
+      <div class="sfx-studio-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+          <div style="font-size:14px;font-weight:700;letter-spacing:-.01em">Studio registrazione</div>
+          <span class="muted" style="font-size:11px">Max 3 MB • MP3, WAV, OGG, M4A, WebM</span>
         </div>
-        <div id="sfxPreviewBox" style="display:none;margin-top:10px;align-items:center;gap:8px;flex-wrap:wrap">
-          <audio id="sfxPreviewAudio" controls style="height:32px;flex:1"></audio>
+        <div class="search-box" style="margin-bottom:10px">
+          <input type="text" id="sfxNewLabel" placeholder="Nome del nuovo suono (es. Risata Marco)" style="border-radius:12px;background:rgba(255,255,255,.07)">
+          <button class="btn red" id="sfxRecBtn" style="border-radius:12px" onclick="toggleSfxRecord()">🎙️ Registra</button>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <label class="sfx-file-pill" for="sfxFileInput">📁 Carica file audio</label>
+          <input type="file" id="sfxFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="display:none" onchange="uploadSfxFile()">
+          <span class="muted" style="font-size:11.5px">I suoni creati finiscono in <b>Audio degli utenti</b> e sono modificabili in qualsiasi momento.</span>
+        </div>
+        <div id="sfxPreviewBox" style="display:none;margin-top:12px;align-items:center;gap:8px;flex-wrap:wrap">
+          <audio id="sfxPreviewAudio" controls style="height:34px;flex:1"></audio>
           <button class="btn" onclick="saveRecordedSfx()">💾 Salva suono</button>
           <button class="btn sec" onclick="discardRecordedSfx()">✕</button>
         </div>
       </div>
-      <div class="list-grid" id="sfxGrid"></div>
+
+      <div class="sfx-seg" id="sfxTabs">
+        <button class="sfx-seg-btn active" onclick="setSfxTab('all', this)">Tutti <span class="sfx-seg-count" id="sfxCntAll">0</span></button>
+        <button class="sfx-seg-btn" onclick="setSfxTab('custom', this)">🎙️ Utenti <span class="sfx-seg-count" id="sfxCntCustom">0</span></button>
+        <button class="sfx-seg-btn" onclick="setSfxTab('base', this)">🔊 Di base <span class="sfx-seg-count" id="sfxCntBase">0</span></button>
+      </div>
+
+      <div id="sfxCustomSection">
+        <div class="sfx-sec-head">
+          <h3>🎙️ Audio creati dagli utenti</h3>
+          <span class="sfx-sec-badge" id="sfxCustomBadge">0 clip</span>
+        </div>
+        <div id="sfxCustomGrid" class="sfx-grid"></div>
+      </div>
+
+      <div id="sfxBaseSection" style="margin-top:18px">
+        <div class="sfx-sec-head">
+          <h3>🔊 Audio di base</h3>
+          <span class="sfx-sec-badge" id="sfxBaseBadge">0 clip</span>
+        </div>
+        <div id="sfxBaseGrid" class="sfx-grid"></div>
+      </div>
     </div>
 
     <!-- APP: SPORT LIVE -->
@@ -1141,6 +1406,15 @@ function getCurrentUser() {
 function renderUserPill() {
   const u = getCurrentUser();
   document.getElementById('userPillName').textContent = u.user_name || 'Identificati';
+  updateHomeGreeting();
+}
+function updateHomeGreeting() {
+  const hEl = document.getElementById('homeGreetTitle');
+  if (!hEl) return;
+  const h = new Date().getHours();
+  const sal = h < 12 ? 'Buongiorno' : (h < 18 ? 'Buon pomeriggio' : 'Buonasera');
+  const u = getCurrentUser();
+  hEl.textContent = u.user_name ? `${sal}, ${u.user_name}` : sal;
 }
 function openUserModal() {
   const sel = document.getElementById('memberSelect');
@@ -1226,6 +1500,13 @@ async function refreshState() {
     const dot = document.getElementById('connDot');
     dot.className = 'dot' + (s.connected ? ' on' : '');
     document.getElementById('roomPill').textContent = s.connected ? `${s.channel_name} • ${s.guild_name}` : (s.guild_name || 'Offline');
+    const hBadge = document.getElementById('homeLiveBadge');
+    const hText = document.getElementById('homeLiveText');
+    if (hBadge && hText) {
+      hBadge.classList.toggle('on', !!s.connected);
+      const cnt = (s.voice_members || []).length;
+      hText.textContent = s.connected ? `${s.channel_name || 'Vocale'} • ${cnt} online` : 'Offline';
+    }
 
     const cur = s.current;
     const title = cur ? cur.title : 'Nessun brano in onda';
@@ -1469,23 +1750,62 @@ async function playRadio(key) {
   }
 }
 
-async function loadSfx() {
-  const r = await api('/api/sfx');
-  document.getElementById('sfxGrid').innerHTML = (r.effects||[]).map(e => {
-    if (e.custom) {
-      return `<div class="sfx-custom-card">
+let _sfxTab = 'all';
+let _sfxCache = [];
+
+function setSfxTab(tab, btnEl) {
+  _sfxTab = tab;
+  document.querySelectorAll('#sfxTabs .sfx-seg-btn').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderSfxSections();
+}
+
+function renderSfxSections() {
+  const custom = _sfxCache.filter(e => !!e.custom);
+  const base = _sfxCache.filter(e => !e.custom);
+  document.getElementById('sfxCntAll').textContent = _sfxCache.length;
+  document.getElementById('sfxCntCustom').textContent = custom.length;
+  document.getElementById('sfxCntBase').textContent = base.length;
+  document.getElementById('sfxCustomBadge').textContent = `${custom.length} clip`;
+  document.getElementById('sfxBaseBadge').textContent = `${base.length} clip`;
+
+  const cSec = document.getElementById('sfxCustomSection');
+  const bSec = document.getElementById('sfxBaseSection');
+  cSec.style.display = (_sfxTab === 'all' || _sfxTab === 'custom') ? 'block' : 'none';
+  bSec.style.display = (_sfxTab === 'all' || _sfxTab === 'base') ? 'block' : 'none';
+  bSec.style.marginTop = _sfxTab === 'all' ? '20px' : '0';
+
+  const cGrid = document.getElementById('sfxCustomGrid');
+  if (custom.length) {
+    cGrid.className = 'sfx-grid';
+    cGrid.innerHTML = custom.map(e => `
+      <div class="sfx-custom-card">
         <button class="sfx-custom-play" onclick="playSfx('${escAttr(e.key)}')">
-          <span class="em">${e.emoji}</span>
-          <span class="tx">${e.label}</span>
+          <span class="sfx-pad-icon">${e.emoji}</span>
+          <span class="tx">${_esc(e.label)}</span>
         </button>
         <div class="sfx-custom-actions">
           <button class="sfx-act-btn" onclick="openSfxEditModal('${escAttr(e.key)}','${escAttr(e.label)}','${escAttr(e.emoji)}')">✏️ Modifica</button>
           <button class="sfx-act-btn del" onclick="askDeleteCustomSfx('${escAttr(e.key)}','${escAttr(e.label)}')">🗑️ Elimina</button>
         </div>
-      </div>`;
-    }
-    return `<button class="pad" onclick="playSfx('${escAttr(e.key)}')"><span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`;
-  }).join('');
+      </div>`).join('');
+  } else {
+    cGrid.className = '';
+    cGrid.innerHTML = `<div class="sfx-empty">Nessun audio creato ancora. Usa lo <b>Studio registrazione</b> qui sopra per registrare o caricare il primo suono!</div>`;
+  }
+
+  const bGrid = document.getElementById('sfxBaseGrid');
+  bGrid.innerHTML = base.map(e => `
+    <button class="sfx-pad" onclick="playSfx('${escAttr(e.key)}')">
+      <span class="sfx-pad-icon">${e.emoji}</span>
+      <span class="tx">${_esc(e.label)}</span>
+    </button>`).join('');
+}
+
+async function loadSfx() {
+  const r = await api('/api/sfx');
+  _sfxCache = r.effects || [];
+  renderSfxSections();
 }
 let _sfxDelKey = '';
 function askDeleteCustomSfx(key, label) {
