@@ -1563,17 +1563,27 @@ def create_web_app(bot, player_manager) -> web.Application:
         if not q:
             return web.json_response({"items": [], "error": "Inserisci il nome di un oggetto"}, status=400)
         try:
-            res = await search_vendor(q, max_results=10)
+            res = await search_vendor(q, max_results=12)
             items = []
-            for it in (getattr(res, "items", None) or getattr(res, "results", None) or []):
+            for it in (getattr(res, "items", None) or []):
+                lx = getattr(it, "location_x", None)
+                ly = getattr(it, "location_y", None)
+                loc = f"({lx}, {ly})" if lx is not None and ly is not None else ""
                 items.append({
-                    "name": getattr(it, "name", "") or getattr(it, "item_name", "") or str(it),
-                    "price": getattr(it, "price", "") or "",
-                    "vendor": getattr(it, "vendor_name", "") or getattr(it, "seller", "") or "",
-                    "location": getattr(it, "location", "") or getattr(it, "coords", "") or "",
+                    "name": getattr(it, "item_name", "") or str(it),
+                    "price": int(getattr(it, "price", 0) or 0),
+                    "amount": int(getattr(it, "amount", 1) or 1),
+                    "vendor": getattr(it, "vendor_name", "") or "",
+                    "owner": getattr(it, "owner_name", "") or "",
+                    "location": loc,
                 })
-            summary = getattr(res, "summary", "") or getattr(res, "error", "") or ""
-            return web.json_response({"items": items, "summary": summary})
+            summary = getattr(res, "error_message", None) or ""
+            return web.json_response({
+                "items": items,
+                "total": int(getattr(res, "total_found", len(items)) or 0),
+                "summary": summary,
+                "portal_url": getattr(res, "portal_url", "https://portal.uooutlands.com/vendor-search"),
+            })
         except Exception as e:
             return web.json_response({"items": [], "error": str(e)})
 

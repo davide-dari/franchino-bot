@@ -1697,12 +1697,12 @@ class VendorSearchService:
         search_api = "https://portal.uooutlands.com/api/VendorSearch/Search"
         payload = {
             "page": 0,
-            "pageSize": max_results,
+            "pageSize": max(20, int(max_results or 20)),
             "sortName": "Price",
             "sortAscending": True,
             "filterParams": {
                 "name": clean_query,
-                "category": "All",
+                "category": 0,
                 "propertyFilters": []
             }
         }

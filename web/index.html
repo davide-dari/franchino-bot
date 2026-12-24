@@ -405,9 +405,9 @@
   /* Franchino AI (Gemini / ChatGPT style chat) */
   .ai-shell {
     display: flex; flex-direction: column;
-    height: calc(100dvh - 175px); min-height: 440px; max-height: 760px;
+    height: clamp(380px, 60dvh, 620px);
     background: rgba(18,18,24,.7); border: 1px solid rgba(255,255,255,.07);
-    border-radius: 20px; overflow: hidden;
+    border-radius: 20px; overflow: hidden; margin-top: 16px;
   }
   .ai-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -557,7 +557,6 @@
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
     <button class="side-nav" data-app="party" onclick="openApp('party')"><span class="ni">🍿</span>Watch Party</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
-    <button class="side-nav" data-app="ai" onclick="openApp('ai')"><span class="ni">🧠</span>Franchino AI</button>
   </aside>
   <div class="main-col">
   <div class="notch"></div>
@@ -684,7 +683,7 @@
   <div class="toast" id="toast"></div>
 
   <div class="viewport">
-    <!-- HOME SCREEN (Smartphone App Launcher) -->
+    <!-- HOME SCREEN (App Launcher + Franchino AI integrato) -->
     <div class="screen active" id="screen-home">
       <div class="app-grid">
         <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
@@ -692,7 +691,55 @@
         <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
         <button class="app-tile" onclick="openApp('party')"><div class="app-icon g-radio">🍿</div><span class="app-label">Watch Party</span></button>
         <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo" style="background:linear-gradient(135deg,#2a2117,#14110c);padding:10px"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:100%;height:100%;object-fit:contain"></div><span class="app-label">UO Outlands</span></button>
-        <button class="app-tile" onclick="openApp('ai')"><div class="app-icon g-ai">🧠</div><span class="app-label">Franchino AI</span></button>
+      </div>
+
+      <div class="ai-shell">
+        <div class="ai-head">
+          <div style="display:flex;align-items:center;gap:9px">
+            <img class="brand-logo" src="/assets/franchino.jpg" alt="Franchino AI">
+            <div>
+              <div style="font-size:14px;font-weight:800">Franchino AI</div>
+              <div class="muted" style="font-size:10.5px">Chat &amp; Voce • Stile Assistente</div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <label class="chip" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:5px 9px">
+              <input type="checkbox" id="askSpeak" checked style="accent-color:var(--green)"> 🔊 Voce
+            </label>
+            <button class="chip" onclick="toggleCapsDrawer()" title="Funzionalità attive">📜 Info</button>
+            <button class="chip" onclick="clearAiChat()" title="Nuova chat">🗑️</button>
+          </div>
+        </div>
+
+        <div id="capsDrawer" class="card" style="display:none;margin:10px 12px 0;max-height:200px;overflow-y:auto">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <h3 style="margin:0">📜 Funzionalità di Franchino</h3>
+            <button class="btn sec" style="padding:2px 8px;font-size:11px" onclick="toggleCapsDrawer()">✕</button>
+          </div>
+          <div id="capsList" class="muted">Caricamento...</div>
+        </div>
+
+        <div class="ai-messages" id="aiMessages">
+          <div class="ai-welcome" id="aiWelcome">
+            <img src="/assets/franchino.jpg" alt="Franchino">
+            <h2 style="margin:0 0 6px;font-size:19px">Ciao! Come posso aiutarti?</h2>
+            <div class="muted" style="margin-bottom:14px">Scrivimi o premi il microfono 🎤 per parlare con me.</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
+              <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
+              <button class="chip" onclick="sendAiPrompt('Che partite ci sono stasera?')">⚽ Partite stasera</button>
+              <button class="chip" onclick="sendAiPrompt('Consigliami una build taming su Outlands')">⚔️ Build Taming</button>
+              <button class="chip" onclick="holiday('vigilia')">🌟 Buona Vigilia</button>
+              <button class="chip" onclick="holiday('christmas')">🎅 Buon Natale</button>
+              <button class="chip" onclick="holiday('newyear')">🍾 Buon Anno!</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ai-composer">
+          <input type="text" id="askInput" placeholder="Chiedi a Franchino..." onkeydown="if(event.key==='Enter')askFranchino()">
+          <button class="mic-btn" id="aiMicBtn" onclick="toggleAiMic()" title="Parla col microfono">🎤</button>
+          <button class="btn" style="border-radius:50%;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px" onclick="askFranchino()" title="Invia">➤</button>
+        </div>
       </div>
     </div>
 
@@ -983,57 +1030,6 @@
       </div>
     </div>
 
-    <!-- APP: FRANCHINO AI (Stile Gemini / ChatGPT con microfono) -->
-    <div class="screen" id="screen-ai">
-      <div class="ai-shell">
-        <div class="ai-head">
-          <div style="display:flex;align-items:center;gap:9px">
-            <img class="brand-logo" src="/assets/franchino.jpg" alt="Franchino AI">
-            <div>
-              <div style="font-size:14px;font-weight:800">Franchino AI</div>
-              <div class="muted" style="font-size:10.5px">Chat &amp; Voce • Stile Assistente</div>
-            </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px">
-            <label class="chip" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:5px 9px">
-              <input type="checkbox" id="askSpeak" checked style="accent-color:var(--green)"> 🔊 Voce
-            </label>
-            <button class="chip" onclick="toggleCapsDrawer()" title="Funzionalità attive">📜 Info</button>
-            <button class="chip" onclick="clearAiChat()" title="Nuova chat">🗑️</button>
-          </div>
-        </div>
-
-        <div id="capsDrawer" class="card" style="display:none;margin:10px 12px 0;max-height:200px;overflow-y:auto">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <h3 style="margin:0">📜 Funzionalità di Franchino</h3>
-            <button class="btn sec" style="padding:2px 8px;font-size:11px" onclick="toggleCapsDrawer()">✕</button>
-          </div>
-          <div id="capsList" class="muted">Caricamento...</div>
-        </div>
-
-        <div class="ai-messages" id="aiMessages">
-          <div class="ai-welcome" id="aiWelcome">
-            <img src="/assets/franchino.jpg" alt="Franchino">
-            <h2 style="margin:0 0 6px;font-size:19px">Ciao! Come posso aiutarti?</h2>
-            <div class="muted" style="margin-bottom:14px">Scrivimi o premi il microfono 🎤 per parlare con me.</div>
-            <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
-              <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
-              <button class="chip" onclick="sendAiPrompt('Che partite ci sono stasera?')">⚽ Partite stasera</button>
-              <button class="chip" onclick="sendAiPrompt('Consigliami una build taming su Outlands')">⚔️ Build Taming</button>
-              <button class="chip" onclick="holiday('vigilia')">🌟 Buona Vigilia</button>
-              <button class="chip" onclick="holiday('christmas')">🎅 Buon Natale</button>
-              <button class="chip" onclick="holiday('newyear')">🍾 Buon Anno!</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="ai-composer">
-          <input type="text" id="askInput" placeholder="Chiedi a Franchino..." onkeydown="if(event.key==='Enter')askFranchino()">
-          <button class="mic-btn" id="aiMicBtn" onclick="toggleAiMic()" title="Parla col microfono">🎤</button>
-          <button class="btn" style="border-radius:50%;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px" onclick="askFranchino()" title="Invia">➤</button>
-        </div>
-      </div>
-    </div>
   </div>
   </div><!-- /.main-col -->
 
@@ -1136,7 +1132,6 @@ function openApp(id) {
   if (id === 'sport') loadSports();
   if (id === 'party') loadPartyList();
   if (id === 'uo') loadAlerts();
-  if (id === 'ai') loadCaps();
   // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
   try {
     const url = new URL(window.location.href);
@@ -1980,7 +1975,13 @@ async function searchUoVendor() {
     out.innerHTML = `<div class="muted">${r.summary || r.error || 'Nessun oggetto trovato sui vendor.'}</div>`;
     return;
   }
-  out.innerHTML = items.map(it => `<div class="row-item"><span style="flex:1"><b>${it.name}</b><br><small class="muted">${it.vendor}${it.location?' • '+it.location:''}</small></span><b>${it.price || ''}</b></div>`).join('');
+  const head = r.total ? `<div class="muted" style="margin-bottom:6px">Trovati <b>${r.total}</b> annunci — migliori prezzi:</div>` : '';
+  out.innerHTML = head + items.map(it => {
+    const qty = (it.amount && it.amount > 1) ? ` <small class="muted">x${it.amount}</small>` : '';
+    const sub = [it.vendor, it.owner && it.owner !== 'Sconosciuto' ? `by ${it.owner}` : '', it.location].filter(Boolean).join(' • ');
+    const price = it.price ? `${Number(it.price).toLocaleString('it-IT')} gp` : '';
+    return `<div class="row-item"><span style="flex:1;min-width:0"><b>${it.name}</b>${qty}<br><small class="muted">${sub}</small></span><b style="color:var(--gold);white-space:nowrap">${price}</b></div>`;
+  }).join('');
 }
 
 async function loadAlerts() {
