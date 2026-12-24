@@ -279,6 +279,31 @@
   .pad:active { transform: scale(.94); background: var(--card2); }
   .pad .em { font-size: 26px; display: block; margin-bottom: 6px; }
   .pad .tx { font-size: 12px; font-weight: 600; }
+  .sfx-custom-card {
+    background: var(--card); border: 1px solid rgba(255,255,255,.08);
+    border-radius: 16px; overflow: hidden; display: flex; flex-direction: column;
+  }
+  .sfx-custom-play {
+    background: none; border: none; color: var(--text); cursor: pointer;
+    padding: 14px 10px 10px; text-align: center; flex: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  }
+  .sfx-custom-play:active { background: var(--card2); }
+  .sfx-custom-play .em { font-size: 26px; line-height: 1; }
+  .sfx-custom-play .tx { font-size: 12.5px; font-weight: 700; word-break: break-word; }
+  .sfx-custom-actions {
+    display: grid; grid-template-columns: 1fr 1fr;
+    border-top: 1px solid rgba(255,255,255,.07);
+    background: rgba(255,255,255,.02);
+  }
+  .sfx-act-btn {
+    background: none; border: none; color: var(--muted);
+    font-size: 11px; font-weight: 700; padding: 8px 6px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  }
+  .sfx-act-btn:first-child { border-right: 1px solid rgba(255,255,255,.07); }
+  .sfx-act-btn:hover { background: rgba(255,255,255,.06); color: var(--text); }
+  .sfx-act-btn.del:hover { background: rgba(231,76,60,.18); color: #ff8a80; }
 
   /* Persistent Mini-Player + Bottom Nav */
   .dock {
@@ -555,6 +580,19 @@
       </div>
       <div class="muted" style="margin-bottom:12px">Premi una fonte per aprire direttamente il player originale (con tutto schermo nativo e senza blocchi):</div>
       <div id="streamSourcesBar" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+
+  <!-- MODALE CONFERMA ELIMINAZIONE SUONO CUSTOM -->
+  <div class="modal-bg" id="sfxDelModal" onclick="if(event.target===this)closeSfxDelModal()">
+    <div class="modal-card" style="max-width:320px;text-align:center">
+      <div style="font-size:34px;margin-bottom:6px">🗑️</div>
+      <h3 style="margin:0 0 6px">Eliminare questo suono?</h3>
+      <div class="muted" id="sfxDelName" style="margin-bottom:16px"></div>
+      <div style="display:flex;gap:8px;justify-content:center">
+        <button class="btn sec" style="flex:1" onclick="closeSfxDelModal()">Annulla</button>
+        <button class="btn red" style="flex:1" onclick="confirmDeleteCustomSfx()">Elimina</button>
+      </div>
     </div>
   </div>
 
@@ -1307,14 +1345,36 @@ async function playRadio(key) {
 async function loadSfx() {
   const r = await api('/api/sfx');
   document.getElementById('sfxGrid').innerHTML = (r.effects||[]).map(e => {
-    const actions = e.custom
-      ? `<div style="position:absolute;top:6px;right:6px;display:flex;gap:4px">
-           <button class="btn sec" style="padding:2px 6px;font-size:10px" title="Modifica / Rinomina" onclick="event.stopPropagation();openSfxEditModal('${escAttr(e.key)}','${escAttr(e.label)}','${escAttr(e.emoji)}')">✏️</button>
-           <button class="btn sec" style="padding:2px 6px;font-size:10px" title="Elimina" onclick="event.stopPropagation();deleteCustomSfx('${escAttr(e.key)}')">✕</button>
-         </div>`
-      : '';
-    return `<button class="pad" style="position:relative" onclick="playSfx('${escAttr(e.key)}')">${actions}<span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`;
+    if (e.custom) {
+      return `<div class="sfx-custom-card">
+        <button class="sfx-custom-play" onclick="playSfx('${escAttr(e.key)}')">
+          <span class="em">${e.emoji}</span>
+          <span class="tx">${e.label}</span>
+        </button>
+        <div class="sfx-custom-actions">
+          <button class="sfx-act-btn" onclick="openSfxEditModal('${escAttr(e.key)}','${escAttr(e.label)}','${escAttr(e.emoji)}')">✏️ Modifica</button>
+          <button class="sfx-act-btn del" onclick="askDeleteCustomSfx('${escAttr(e.key)}','${escAttr(e.label)}')">🗑️ Elimina</button>
+        </div>
+      </div>`;
+    }
+    return `<button class="pad" onclick="playSfx('${escAttr(e.key)}')"><span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`;
   }).join('');
+}
+let _sfxDelKey = '';
+function askDeleteCustomSfx(key, label) {
+  _sfxDelKey = key;
+  document.getElementById('sfxDelName').textContent = label ? `"${label}" verrà rimosso definitivamente.` : 'Questa azione non può essere annullata.';
+  document.getElementById('sfxDelModal').classList.add('open');
+}
+function closeSfxDelModal() {
+  _sfxDelKey = '';
+  document.getElementById('sfxDelModal').classList.remove('open');
+}
+async function confirmDeleteCustomSfx() {
+  if (!_sfxDelKey) return;
+  const k = _sfxDelKey;
+  closeSfxDelModal();
+  await deleteCustomSfx(k);
 }
 let _sfxEditKey = '';
 let _sfxEditBlob = null;
