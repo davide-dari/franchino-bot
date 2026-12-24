@@ -433,42 +433,6 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
     }
 
 
-_watch_parties: Dict[str, Dict[str, Any]] = {}
-_PARTY_TTL_SEC = 6 * 3600
-
-
-def _cleanup_watch_parties() -> None:
-    now = time.time()
-    expired = [k for k, v in _watch_parties.items() if now - v.get("created_at", now) > _PARTY_TTL_SEC]
-    for k in expired:
-        _watch_parties.pop(k, None)
-
-
-def _extract_youtube_id(url: str) -> str:
-    """Estrae l'ID di un video YouTube da link watch/youtu.be/embed/shorts."""
-    if not url:
-        return ""
-    patterns = (
-        r"(?:youtube\.com/watch\?.*?v=)([A-Za-z0-9_-]{11})",
-        r"(?:youtu\.be/)([A-Za-z0-9_-]{11})",
-        r"(?:youtube\.com/embed/)([A-Za-z0-9_-]{11})",
-        r"(?:youtube\.com/shorts/)([A-Za-z0-9_-]{11})",
-    )
-    for pat in patterns:
-        m = re.search(pat, url)
-        if m:
-            return m.group(1)
-    return ""
-
-
-def _room_live_position(room: Dict[str, Any], now: Optional[float] = None) -> float:
-    now = now if now is not None else time.time()
-    pos = float(room.get("position", 0.0) or 0.0)
-    if room.get("is_playing"):
-        pos += max(0.0, now - float(room.get("updated_at", now)))
-    return round(pos, 2)
-
-
 # ============================================================================
 # Accesso con PIN, PWA e OpenGraph
 # ============================================================================
@@ -482,7 +446,6 @@ _OG_SECTIONS: Dict[str, tuple] = {
     "music": ("🎵 Musica — Franchino", "Ascolta e gestisci la coda musicale in diretta."),
     "sfx": ("🔊 Soundboard — Franchino", "Effetti sonori e suoni registrati."),
     "sport": ("⚽ Sport Live — Franchino", "Partite di stasera e squadre seguite."),
-    "party": ("🍿 Watch Party — Franchino", "Stanze video sincronizzate con chat e invito su Discord."),
     "uo": ("⚔️ UO Outlands — Franchino", "Wiki, build, script e calcolatori di Ultima Online Outlands."),
     "dove": ("🕵️ Dove Sei? — Franchino", "Trova una persona nei canali vocali."),
     "ai": ("🧠 Franchino AI", "Chiedi qualsiasi cosa alla console AI di Franchino."),
@@ -553,7 +516,7 @@ def _build_og_meta(request: web.Request) -> str:
     query = request.query
     app_key = (query.get("app") or "").lower()
     default_title, default_desc = _OG_SECTIONS.get(
-        app_key, ("Franchino — Dashboard", "La console di Franchino: musica, sport, watch party, UO Outlands e AI.")
+        app_key, ("Franchino — Dashboard", "La console di Franchino: musica, sport, UO Outlands e AI.")
     )
     title = (query.get("title") or "").strip() or default_title
     desc = (query.get("desc") or "").strip() or default_desc
@@ -1195,180 +1158,6 @@ def create_web_app(bot, player_manager) -> web.Application:
         sources = await sports_scraper.get_match_sources(match_id, sport_type=int(sport_type) if sport_type.isdigit() else 1, match_url=match_url)
         return web.json_response({"sources": sources})
 
-    async def api_party_list(_request: web.Request):
-        _cleanup_watch_parties()
-        now = time.time()
-        rooms = []
-        for code, p in _watch_parties.items():
-            active_viewers = [u for u, ts in p.get("viewers", {}).items() if now - ts < 30]
-            rooms.append({
-                "code": code,
-                "title": p["title"],
-                "kind": p.get("kind", "sport"),
-                "url": p["url"],
-                "match_id": p.get("match_id", ""),
-                "sport_type": p.get("sport_type", 1),
-                "host_name": p.get("host_name", "Ospite"),
-                "viewers_count": len(active_viewers),
-            })
-        return web.json_response({"rooms": rooms})
-
-    async def api_party_create(request: web.Request):
-        import discord
-        _cleanup_watch_parties()
-        data = await request.json()
-        kind = (data.get("kind") or "sport").strip().lower()
-        title = (data.get("title") or ("Video Condiviso" if kind == "video" else "Partita Live")).strip()[:100]
-        url = (data.get("url") or "").strip()
-        if not url.startswith("http"):
-            return web.json_response({"ok": False, "error": "URL stream/video non valido"}, status=400)
-        host_name = (data.get("user_name") or data.get("host_name") or "Ospite").strip()[:40]
-        yt_id = _extract_youtube_id(url) if kind == "video" else ""
-        video_kind = "youtube" if yt_id else ("direct" if kind == "video" else "")
-        code = uuid.uuid4().hex[:6].upper()
-        now = time.time()
-        room = {
-            "code": code,
-            "kind": kind,
-            "title": title,
-            "url": url,
-            "youtube_id": yt_id,
-            "video_kind": video_kind,
-            "is_playing": (kind == "video"),
-            "position": 0.0,
-            "updated_at": now,
-            "match_id": str(data.get("match_id") or ""),
-            "sport_type": int(data.get("sport_type") or 1),
-            "host_name": host_name,
-            "created_at": now,
-            "viewers": {host_name: now},
-            "messages": [{"user": "Franchino", "text": f"🎉 Watch Party creato da {host_name} per {title}!", "ts": int(now)}],
-        }
-        _watch_parties[code] = room
-
-        if data.get("notify_discord", True):
-            _, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
-            party_url = f"{get_web_ui_url()}/?party={code}"
-            emoji = "🍿" if kind == "video" else "👥"
-            embed = discord.Embed(
-                title=f"{emoji} Watch Party: {title}",
-                description=f"**{host_name}** ha aperto una stanza di visione sincronizzata!\nPremi il pulsante qui sotto per guardare insieme e chattare in diretta.",
-                color=0x9B59B6 if kind == "video" else 0xE74C3C,
-            )
-            view = discord.ui.View()
-            view.add_item(discord.ui.Button(label=f"{emoji} Entra nel Watch Party", url=party_url, style=discord.ButtonStyle.link))
-            await _notify_discord(player, embed=embed, view=view)
-
-        return web.json_response({"ok": True, "code": code, "room": {
-            "code": code, "kind": kind, "title": title, "url": url,
-            "youtube_id": yt_id, "video_kind": video_kind,
-            "is_playing": room["is_playing"], "position": 0.0,
-            "match_id": room["match_id"], "sport_type": room["sport_type"],
-            "host_name": host_name, "viewers": list(room["viewers"].keys()),
-            "messages": room["messages"],
-        }})
-
-    async def api_party_get(request: web.Request):
-        _cleanup_watch_parties()
-        code = (request.match_info.get("code") or "").strip().upper()
-        room = _watch_parties.get(code)
-        if not room:
-            return web.json_response({"ok": False, "error": "Stanza scaduta o non trovata"}, status=404)
-        now = time.time()
-        viewer = (request.query.get("u") or "").strip()[:40]
-        if viewer:
-            room.setdefault("viewers", {})[viewer] = now
-        active_viewers = [u for u, ts in room.get("viewers", {}).items() if now - ts < 30]
-        return web.json_response({
-            "ok": True,
-            "code": code,
-            "kind": room.get("kind", "sport"),
-            "title": room["title"],
-            "url": room["url"],
-            "youtube_id": room.get("youtube_id", ""),
-            "video_kind": room.get("video_kind", ""),
-            "is_playing": bool(room.get("is_playing", False)),
-            "position": _room_live_position(room, now),
-            "updated_at": room.get("updated_at", now),
-            "match_id": room.get("match_id", ""),
-            "sport_type": room.get("sport_type", 1),
-            "host_name": room.get("host_name", "Ospite"),
-            "viewers": active_viewers,
-            "messages": room.get("messages", [])[-50:],
-        })
-
-    async def api_party_sync(request: web.Request):
-        _cleanup_watch_parties()
-        code = (request.match_info.get("code") or "").strip().upper()
-        room = _watch_parties.get(code)
-        if not room:
-            return web.json_response({"ok": False, "error": "Stanza non trovata"}, status=404)
-        data = await request.json()
-        action = (data.get("action") or "").strip().lower()
-        user = (data.get("user_name") or "Ospite").strip()[:40]
-        now = time.time()
-        room.setdefault("viewers", {})[user] = now
-
-        cur_pos = float(data["position"]) if "position" in data and data["position"] is not None else _room_live_position(room, now)
-        cur_pos = max(0.0, cur_pos)
-
-        if action == "play":
-            room["is_playing"] = True
-            room["position"] = cur_pos
-            room["updated_at"] = now
-            room["messages"].append({"user": "Franchino", "text": f"▶️ {user} ha messo Play ({int(cur_pos)}s)", "ts": int(now)})
-        elif action == "pause":
-            room["is_playing"] = False
-            room["position"] = cur_pos
-            room["updated_at"] = now
-            room["messages"].append({"user": "Franchino", "text": f"⏸️ {user} ha messo Pausa ({int(cur_pos)}s)", "ts": int(now)})
-        elif action == "seek":
-            room["position"] = cur_pos
-            room["updated_at"] = now
-            room["messages"].append({"user": "Franchino", "text": f"⏩ {user} si è spostato a {int(cur_pos)}s", "ts": int(now)})
-        elif action == "load":
-            new_url = (data.get("url") or "").strip()
-            if not new_url.startswith("http"):
-                return web.json_response({"ok": False, "error": "URL non valido"}, status=400)
-            room["url"] = new_url
-            room["youtube_id"] = _extract_youtube_id(new_url)
-            room["video_kind"] = "youtube" if room["youtube_id"] else "direct"
-            room["title"] = (data.get("title") or room["title"]).strip()[:100]
-            room["position"] = 0.0
-            room["is_playing"] = True
-            room["updated_at"] = now
-            room["messages"].append({"user": "Franchino", "text": f"🎬 {user} ha caricato un nuovo video!", "ts": int(now)})
-        else:
-            return web.json_response({"ok": False, "error": "Azione sync non valida"}, status=400)
-
-        return web.json_response({
-            "ok": True,
-            "is_playing": room["is_playing"],
-            "position": _room_live_position(room, now),
-            "youtube_id": room.get("youtube_id", ""),
-            "video_kind": room.get("video_kind", ""),
-            "url": room["url"],
-        })
-
-    async def api_party_chat(request: web.Request):
-        _cleanup_watch_parties()
-        code = (request.match_info.get("code") or "").strip().upper()
-        room = _watch_parties.get(code)
-        if not room:
-            return web.json_response({"ok": False, "error": "Stanza non trovata"}, status=404)
-        data = await request.json()
-        text = (data.get("text") or "").strip()[:240]
-        user = (data.get("user_name") or "Ospite").strip()[:40]
-        if not text:
-            return web.json_response({"ok": False}, status=400)
-        now = time.time()
-        room.setdefault("viewers", {})[user] = now
-        msg = {"user": user, "text": text, "ts": int(now)}
-        room.setdefault("messages", []).append(msg)
-        if len(room["messages"]) > 100:
-            room["messages"] = room["messages"][-100:]
-        return web.json_response({"ok": True, "message": msg})
-
     async def api_follow(request: web.Request):
         from community_features import match_tracker
         data = await request.json()
@@ -1671,11 +1460,6 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/top", api_top)
     app.router.add_get("/api/sports", api_sports)
     app.router.add_get("/api/sports/sources", api_sports_sources)
-    app.router.add_get("/api/party/list", api_party_list)
-    app.router.add_post("/api/party/create", api_party_create)
-    app.router.add_get("/api/party/{code}", api_party_get)
-    app.router.add_post("/api/party/{code}/sync", api_party_sync)
-    app.router.add_post("/api/party/{code}/chat", api_party_chat)
     app.router.add_post("/api/follow", api_follow)
     app.router.add_post("/api/unfollow", api_unfollow)
     app.router.add_get("/api/uo/alerts", api_uo_alerts)

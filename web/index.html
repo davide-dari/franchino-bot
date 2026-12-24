@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="La dashboard di Franchino: musica, radio, soundboard, sport live, watch party, UO Outlands e AI.">
+<meta name="description" content="La dashboard di Franchino: musica, radio, soundboard, sport live, UO Outlands e AI.">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -555,7 +555,6 @@
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni">🎵</span>Musica</button>
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
-    <button class="side-nav" data-app="party" onclick="openApp('party')"><span class="ni">🍿</span>Watch Party</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
   </aside>
   <div class="main-col">
@@ -570,49 +569,6 @@
     <div style="display:flex;align-items:center;gap:8px;min-width:0">
       <button class="user-pill" id="userPill" onclick="openUserModal()" title="Cambia profilo utente">👤 <span id="userPillName">Ospite</span></button>
       <span class="pill" id="roomPill">Non connesso</span>
-    </div>
-  </div>
-
-  <!-- MODALE WATCH PARTY / STANZA DI GRUPPO (SPORT + VIDEO SYNC) -->
-  <div class="modal-bg" id="partyModal" onclick="if(event.target===this)closePartyModal()">
-    <div class="modal-card" style="max-width:640px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
-        <h3 style="margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="partyTitle">🍿 Watch Party</h3>
-        <button class="btn sec" style="padding:4px 9px" onclick="closePartyModal()">✕</button>
-      </div>
-      <div class="muted" id="partyViewers" style="margin-bottom:10px">👥 Connessi: —</div>
-
-      <!-- PLAYER VIDEO SINCRONIZZATO (solo per kind === 'video') -->
-      <div id="partyVideoWrap" style="display:none;margin-bottom:10px">
-        <div style="aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,.1)">
-          <div id="partyYtHost" style="width:100%;height:100%;display:none"></div>
-          <video id="partyHtml5Video" controls playsinline style="width:100%;height:100%;display:none;background:#000"></video>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
-          <button class="btn" style="padding:6px 10px;font-size:12px" onclick="syncPartyAction('play')">▶ Play</button>
-          <button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="syncPartyAction('pause')">⏸ Pausa</button>
-          <button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="seekPartyDelta(-10)">⏪ -10s</button>
-          <button class="btn sec" style="padding:6px 10px;font-size:12px" onclick="seekPartyDelta(10)">⏩ +10s</button>
-          <span class="pill" id="partySyncBadge" style="margin-left:auto">Sync attivo</span>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <a class="btn" id="partyOpenBtn" href="#" target="_blank" rel="noreferrer noopener" style="text-decoration:none;flex:1;text-align:center">🔴 Apri la Partita</a>
-        <button class="btn sec" onclick="copyPartyLink()">📋 Copia link</button>
-      </div>
-      <div class="chips" style="margin-bottom:8px">
-        <button class="chip" onclick="sendPartyMsg('⚽ GOOOOL!')">⚽ GOOOOL!</button>
-        <button class="chip" onclick="sendPartyMsg('🔥 Che azione!')">🔥</button>
-        <button class="chip" onclick="sendPartyMsg('😱 Noooo!')">😱</button>
-        <button class="chip" onclick="sendPartyMsg('😂 Haha!')">😂</button>
-        <button class="chip" onclick="sendPartyMsg('👏 Applausi!')">👏</button>
-      </div>
-      <div id="partyChatBox" style="background:#0f0f15;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;height:150px;overflow-y:auto;margin-bottom:8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px"></div>
-      <div class="search-box" style="margin-bottom:0">
-        <input type="text" id="partyInput" placeholder="Scrivi nella chat della stanza..." onkeydown="if(event.key==='Enter')sendPartyMsg()">
-        <button class="btn" onclick="sendPartyMsg()">➤</button>
-      </div>
     </div>
   </div>
 
@@ -689,7 +645,6 @@
         <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
         <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
         <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
-        <button class="app-tile" onclick="openApp('party')"><div class="app-icon g-radio">🍿</div><span class="app-label">Watch Party</span></button>
         <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo" style="background:linear-gradient(135deg,#2a2117,#14110c);padding:10px"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:100%;height:100%;object-fit:contain"></div><span class="app-label">UO Outlands</span></button>
       </div>
 
@@ -910,29 +865,6 @@
       </div>
     </div>
 
-    <!-- APP: WATCH PARTY SINCRONIZZATO (YouTube & MP4/WebM) -->
-    <div class="screen" id="screen-party">
-      <div class="sec-title">🍿 Watch Party Sincronizzato</div>
-      <div class="card" style="margin-bottom:14px">
-        <h3>🚀 Crea una nuova stanza video</h3>
-        <div class="muted" style="margin-bottom:10px">Incolla un link <b>YouTube</b> o un video diretto (<b>.mp4 / .webm</b>): Play, Pausa e Seek restano sincronizzati per tutti e l'invito parte subito su Discord!</div>
-        <div class="search-box">
-          <input type="text" id="newPartyTitle" placeholder="Titolo stanza (es. Serata Video)">
-        </div>
-        <div class="search-box">
-          <input type="text" id="newPartyUrl" placeholder="Incolla link YouTube o MP4/WebM..." onkeydown="if(event.key==='Enter')createVideoParty()">
-          <button class="btn" onclick="createVideoParty()">🚀 Crea</button>
-        </div>
-      </div>
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <h3 style="margin:0">🟢 Stanze Attive</h3>
-          <button class="btn sec" style="padding:4px 10px;font-size:11px" onclick="loadPartyList()">↻ Aggiorna</button>
-        </div>
-        <div id="partyRoomsList" class="muted">Nessuna stanza attiva al momento.</div>
-      </div>
-    </div>
-
     <!-- APP: UO OUTLANDS (Hub Completo) -->
     <div class="screen" id="screen-uo">
       <div class="sec-title"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:26px;height:26px;object-fit:contain"> UO Outlands • Hub Gilda</div>
@@ -1130,7 +1062,6 @@ function openApp(id) {
   if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); }
   if (id === 'sfx') loadSfx();
   if (id === 'sport') loadSports();
-  if (id === 'party') loadPartyList();
   if (id === 'uo') loadAlerts();
   // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
   try {
@@ -1651,10 +1582,7 @@ function renderSportsList() {
 
   const renderRow = (m) => {
     const rightEl = (m.is_live && m.url)
-      ? `<div style="display:flex;gap:6px;flex-shrink:0">
-           <button class="btn sec" style="padding:5px 9px;font-size:11px;border-radius:10px" title="Apri Watch Party condiviso" onclick="startSportParty('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}')">👥</button>
-           <button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>
-         </div>`
+      ? `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>`
       : `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
     return `<div class="row-item">
       <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.is_live && m.status ? ' • ' + m.status : ''}</small></span>
@@ -1670,211 +1598,6 @@ function renderSportsList() {
     </div>
   `).join('');
 }
-
-let _partyCode = '';
-let _partyTimer = null;
-let _partyRoomState = null;
-let _partyLoadedUrl = '';
-let _ytPlayer = null;
-let _ytReady = false;
-let _ytScriptLoaded = false;
-
-function ensureYtApi(cb) {
-  if (_ytReady && window.YT && window.YT.Player) { cb(); return; }
-  window.onYouTubeIframeAPIReady = () => { _ytReady = true; cb(); };
-  if (!_ytScriptLoaded) {
-    _ytScriptLoaded = true;
-    const s = document.createElement('script');
-    s.src = 'https://www.youtube.com/iframe_api';
-    document.head.appendChild(s);
-  }
-}
-
-async function createVideoParty() {
-  const url = document.getElementById('newPartyUrl').value.trim();
-  const title = document.getElementById('newPartyTitle').value.trim() || 'Video Condiviso';
-  if (!url) return;
-  const u = getCurrentUser();
-  toast('🍿 Creazione Watch Party...');
-  const r = await api('/api/party/create', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({ kind:'video', url, title, user_name: u.user_name || 'Ospite', notify_discord: true })
-  });
-  if (!r.ok) { toast(r.error || 'Errore', true); return; }
-  document.getElementById('newPartyUrl').value = '';
-  document.getElementById('newPartyTitle').value = '';
-  openPartyRoom(r.code);
-  loadPartyList();
-  toast('📣 Invito Watch Party inviato su Discord!');
-}
-
-async function loadPartyList() {
-  const box = document.getElementById('partyRoomsList');
-  if (!box) return;
-  const r = await api('/api/party/list');
-  const rooms = r.rooms || [];
-  box.innerHTML = rooms.length
-    ? rooms.map(rm => `<div class="row-item">
-        <span style="flex:1;min-width:0"><b>${rm.kind==='video'?'🍿':'⚽'} ${rm.title}</b><br><small class="muted">Host: ${rm.host_name} • ${rm.viewers_count} online • Codice: ${rm.code}</small></span>
-        <button class="btn" style="padding:5px 11px;font-size:11px" onclick="openPartyRoom('${rm.code}')">Entra</button>
-      </div>`).join('')
-    : 'Nessuna stanza attiva al momento.';
-}
-
-async function startSportParty(url, title, matchId='', sportType=1) {
-  const u = getCurrentUser();
-  toast('👥 Creazione stanza Watch Party...');
-  const r = await api('/api/party/create', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({ kind:'sport', url, title, match_id: matchId, sport_type: sportType, user_name: u.user_name || 'Ospite', notify_discord: true })
-  });
-  if (!r.ok) { toast(r.error || 'Errore', true); return; }
-  openPartyRoom(r.code);
-  toast('📣 Invito Watch Party inviato su Discord!');
-}
-async function openPartyRoom(code) {
-  _partyCode = code;
-  _partyLoadedUrl = '';
-  document.getElementById('partyModal').classList.add('open');
-  await refreshPartyRoom();
-  clearInterval(_partyTimer);
-  _partyTimer = setInterval(refreshPartyRoom, 2500);
-}
-function closePartyModal() {
-  clearInterval(_partyTimer);
-  _partyTimer = null;
-  _partyCode = '';
-  _partyLoadedUrl = '';
-  try { if (_ytPlayer && _ytPlayer.destroy) { _ytPlayer.destroy(); } } catch (e) {}
-  _ytPlayer = null;
-  const v = document.getElementById('partyHtml5Video');
-  v.pause();
-  v.removeAttribute('src');
-  v.load();
-  document.getElementById('partyModal').classList.remove('open');
-}
-function _getLocalPartyPos() {
-  if (_partyRoomState?.video_kind === 'youtube' && _ytPlayer && _ytPlayer.getCurrentTime) {
-    return Number(_ytPlayer.getCurrentTime() || 0);
-  }
-  const v = document.getElementById('partyHtml5Video');
-  return Number(v.currentTime || 0);
-}
-async function syncPartyAction(action, position) {
-  if (!_partyCode) return;
-  const u = getCurrentUser();
-  const pos = position !== undefined ? position : _getLocalPartyPos();
-  await api('/api/party/' + encodeURIComponent(_partyCode) + '/sync', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({ action, position: pos, user_name: u.user_name || 'Ospite' })
-  });
-  refreshPartyRoom();
-}
-function seekPartyDelta(delta) {
-  const next = Math.max(0, _getLocalPartyPos() + delta);
-  syncPartyAction('seek', next);
-}
-function _applyPartyVideoSync(r) {
-  const wrap = document.getElementById('partyVideoWrap');
-  const openBtn = document.getElementById('partyOpenBtn');
-  const ytHost = document.getElementById('partyYtHost');
-  const h5 = document.getElementById('partyHtml5Video');
-
-  if (r.kind !== 'video') {
-    wrap.style.display = 'none';
-    openBtn.style.display = 'inline-flex';
-    openBtn.href = r.url;
-    return;
-  }
-  wrap.style.display = 'block';
-  openBtn.style.display = 'none';
-  document.getElementById('partySyncBadge').textContent = (r.is_playing ? '▶️ ' : '⏸️ ') + fmtTime(r.position || 0);
-
-  if (r.video_kind === 'youtube' && r.youtube_id) {
-    ytHost.style.display = 'block';
-    h5.style.display = 'none';
-    if (_partyLoadedUrl !== r.youtube_id) {
-      _partyLoadedUrl = r.youtube_id;
-      ensureYtApi(() => {
-        try { if (_ytPlayer && _ytPlayer.destroy) _ytPlayer.destroy(); } catch (e) {}
-        _ytPlayer = new YT.Player('partyYtHost', {
-          videoId: r.youtube_id,
-          playerVars: { autoplay: r.is_playing ? 1 : 0, playsinline: 1, start: Math.floor(r.position || 0) },
-          events: {
-            onReady: (ev) => {
-              if (r.is_playing) ev.target.playVideo(); else ev.target.pauseVideo();
-            }
-          }
-        });
-      });
-    } else if (_ytPlayer && _ytPlayer.getCurrentTime) {
-      const drift = Math.abs(Number(_ytPlayer.getCurrentTime() || 0) - Number(r.position || 0));
-      if (drift > 2.5) _ytPlayer.seekTo(Number(r.position || 0), true);
-      const st = _ytPlayer.getPlayerState ? _ytPlayer.getPlayerState() : -1;
-      if (r.is_playing && st !== 1 && st !== 3) _ytPlayer.playVideo();
-      if (!r.is_playing && st === 1) _ytPlayer.pauseVideo();
-    }
-  } else {
-    ytHost.style.display = 'none';
-    h5.style.display = 'block';
-    if (_partyLoadedUrl !== r.url) {
-      _partyLoadedUrl = r.url;
-      h5.src = r.url;
-      h5.currentTime = Number(r.position || 0);
-      if (r.is_playing) h5.play().catch(() => {});
-    } else {
-      const drift = Math.abs(Number(h5.currentTime || 0) - Number(r.position || 0));
-      if (drift > 2.5) h5.currentTime = Number(r.position || 0);
-      if (r.is_playing && h5.paused) h5.play().catch(() => {});
-      if (!r.is_playing && !h5.paused) h5.pause();
-    }
-  }
-}
-async function refreshPartyRoom() {
-  if (!_partyCode) return;
-  const u = getCurrentUser();
-  const r = await api('/api/party/' + encodeURIComponent(_partyCode) + '?u=' + encodeURIComponent(u.user_name || 'Ospite'));
-  if (!r.ok) {
-    toast('Stanza scaduta', true);
-    closePartyModal();
-    return;
-  }
-  _partyRoomState = r;
-  document.getElementById('partyTitle').textContent = (r.kind==='video'?'🍿 ':'👥 ') + r.title;
-  document.getElementById('partyViewers').textContent = `👥 Online (${(r.viewers||[]).length}): ${(r.viewers||[]).join(', ')}`;
-  _applyPartyVideoSync(r);
-  const box = document.getElementById('partyChatBox');
-  box.innerHTML = (r.messages||[]).map(m =>
-    `<div><b style="color:var(--green)">${String(m.user||'').replace(/</g,'&lt;')}:</b> ${String(m.text||'').replace(/</g,'&lt;')}</div>`
-  ).join('');
-  box.scrollTop = box.scrollHeight;
-}
-async function sendPartyMsg(preset) {
-  if (!_partyCode) return;
-  const inp = document.getElementById('partyInput');
-  const text = (preset !== undefined ? preset : inp.value).trim();
-  if (!text) return;
-  if (preset === undefined) inp.value = '';
-  const u = getCurrentUser();
-  await api('/api/party/' + encodeURIComponent(_partyCode) + '/chat', {
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({ user_name: u.user_name || 'Ospite', text })
-  });
-  refreshPartyRoom();
-}
-function copyPartyLink() {
-  if (!_partyCode) return;
-  const link = window.location.origin + '/?party=' + _partyCode;
-  navigator.clipboard?.writeText(link).then(() => toast('📋 Link Watch Party copiato!')).catch(() => toast(link));
-}
-(function checkPartyUrlParam() {
-  const p = new URLSearchParams(window.location.search).get('party');
-  if (p) setTimeout(() => openPartyRoom(p.toUpperCase()), 400);
-})();
 
 async function loadSports() {
   const r = await api('/api/sports');
