@@ -800,19 +800,369 @@
     transition: background .15s ease;
   }
   .sfx-file-pill:hover { background: rgba(255,255,255,.14); }
+
+  /* =====================================================================
+     DESIGN SYSTEM UNIFICATO: Apple Glass, Temi, Ambient, EQ, Nav, Cmd+K
+     ===================================================================== */
+  :root {
+    --border: rgba(255,255,255,.10);
+    --glass: rgba(26,26,32,.66);
+    --glass-strong: rgba(16,16,20,.84);
+    --shadow-soft: 0 14px 38px rgba(0,0,0,.36), inset 0 1px 0 rgba(255,255,255,.08);
+    --ease-spring: cubic-bezier(.22, 1, .36, 1);
+    --accent-rgb: 29,185,84;
+  }
+  html[data-accent="blue"]   { --green: #0a84ff; --green-dark: #0066cc; --accent-rgb: 10,132,255; }
+  html[data-accent="amber"]  { --green: #ff9f0a; --green-dark: #d97c00; --accent-rgb: 255,159,10; }
+  html[data-accent="purple"] { --green: #bf5af2; --green-dark: #9434c7; --accent-rgb: 191,90,242; }
+  html[data-accent="red"]    { --green: #ff453a; --green-dark: #d7261c; --accent-rgb: 255,69,58; }
+
+  html[data-theme="light"] {
+    --bg: #f2f2f7;
+    --surface: #ffffff;
+    --card: rgba(255,255,255,.78);
+    --card2: rgba(0,0,0,.055);
+    --text: #111116;
+    --muted: #63636e;
+    --border: rgba(0,0,0,.09);
+    --glass: rgba(255,255,255,.78);
+    --glass-strong: rgba(255,255,255,.92);
+    --shadow-soft: 0 10px 28px rgba(0,0,0,.08), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  html[data-theme="light"] body {
+    background: radial-gradient(circle at 18% 8%, #e4ecff 0%, #f2f2f7 52%, #e9f5ee 100%);
+  }
+  html[data-theme="light"] .phone {
+    background: linear-gradient(180deg, #f7f7fb 0%, #ececf3 100%);
+  }
+  html[data-theme="light"] .sidebar,
+  html[data-theme="light"] .statusbar,
+  html[data-theme="light"] .dock,
+  html[data-theme="light"] .mobile-tabbar {
+    background: rgba(255,255,255,.80) !important;
+    border-color: rgba(0,0,0,.08) !important;
+  }
+  html[data-theme="light"] .home-hero-greet h1 {
+    background: linear-gradient(180deg, #111116 0%, #3a3a44 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  html[data-theme="light"] .home-sub,
+  html[data-theme="light"] .home-section-kicker { color: rgba(20,20,28,.56); }
+  html[data-theme="light"] .home-bento-card,
+  html[data-theme="light"] .vc-bar,
+  html[data-theme="light"] .sfx-studio-card,
+  html[data-theme="light"] .ai-shell,
+  html[data-theme="light"] .card,
+  html[data-theme="light"] .modal-card {
+    background: rgba(255,255,255,.82) !important;
+    border-color: rgba(0,0,0,.09) !important;
+    color: var(--text);
+  }
+  html[data-theme="light"] .app-label,
+  html[data-theme="light"] .sfx-pad,
+  html[data-theme="light"] .sfx-custom-play,
+  html[data-theme="light"] .sp-hero-title,
+  html[data-theme="light"] .sp-search-pill input,
+  html[data-theme="light"] .side-nav,
+  html[data-theme="light"] .mobile-tab { color: #16161d !important; }
+  html[data-theme="light"] .sp-hero {
+    background: linear-gradient(135deg, rgba(var(--accent-rgb),.18) 0%, rgba(255,255,255,.92) 70%) !important;
+  }
+  html[data-theme="light"] .sp-hero-sub,
+  html[data-theme="light"] .muted { color: #5b5b66 !important; }
+  html[data-theme="light"] input[type=text],
+  html[data-theme="light"] input[type=number],
+  html[data-theme="light"] select {
+    background: rgba(0,0,0,.045); border-color: rgba(0,0,0,.10); color: #111116;
+  }
+  html[data-theme="light"] .sfx-pad {
+    background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(240,240,246,.85));
+    border-color: rgba(0,0,0,.08);
+  }
+  html[data-theme="light"] .sfx-seg { background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.07); }
+  html[data-theme="light"] .sfx-seg-btn { color: rgba(20,20,28,.65); }
+  html[data-theme="light"] .sfx-seg-btn.active { background: #fff; color: #111; }
+  html[data-theme="light"] .chat-msg.bot .chat-bubble { background: rgba(0,0,0,.06); color: #111; }
+  html[data-theme="light"] .ai-composer { background: rgba(255,255,255,.85); border-top-color: rgba(0,0,0,.07); }
+  html[data-theme="light"] .chip { background: rgba(0,0,0,.05); border-color: rgba(0,0,0,.08); color: #181820; }
+  html[data-theme="light"] .chip.active { background: var(--green); color: #fff; }
+  html[data-theme="light"] .user-pill { background: rgba(var(--accent-rgb),.14); border-color: rgba(var(--accent-rgb),.32); color: #111; }
+
+  /* Frosted Apple glass unification across all screens */
+  .card {
+    background: var(--glass) !important;
+    border: 1px solid var(--border);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    box-shadow: var(--shadow-soft);
+    border-radius: 20px;
+    transition: border-color .18s ease, transform .18s var(--ease-spring);
+  }
+  .statusbar {
+    background: var(--glass-strong);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+  }
+  .sidebar {
+    background: rgba(12,12,16,.76);
+    border-right: 1px solid var(--border);
+    backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
+  }
+  .side-nav {
+    display: flex; align-items: center; gap: 10px;
+    border-radius: 12px; padding: 9px 12px;
+    transition: background .16s ease, color .16s ease, transform .12s ease;
+  }
+  .side-nav.active {
+    background: rgba(var(--accent-rgb),.18);
+    color: var(--green);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb),.26);
+  }
+  .side-nav .ni svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; display: block; }
+  .side-cmd-btn {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; border: 1px solid var(--border); background: rgba(255,255,255,.06);
+    color: var(--muted); border-radius: 11px; padding: 8px 11px; margin-bottom: 12px;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+  }
+  .side-cmd-btn:hover { background: rgba(255,255,255,.11); color: var(--text); }
+  .kbd-pill {
+    font-family: ui-monospace, Menlo, monospace; font-size: 10px; font-weight: 700;
+    padding: 2px 6px; border-radius: 6px;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.12);
+    color: var(--text);
+  }
+  .side-voice-card {
+    margin-top: auto; padding: 11px; border-radius: 16px;
+    background: rgba(255,255,255,.045); border: 1px solid var(--border);
+    font-size: 12px; display: flex; flex-direction: column; gap: 5px;
+  }
+  .side-voice-card .sv-row { display: flex; align-items: center; gap: 7px; font-weight: 700; }
+  .side-voice-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.26); }
+  .side-voice-card.on .side-voice-dot { background: #30d158; box-shadow: 0 0 9px rgba(48,209,88,.85); }
+
+  /* Music Hero Dynamic Ambient Background */
+  .sp-hero {
+    position: relative; overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow-soft);
+  }
+  .sp-hero-ambient {
+    position: absolute; inset: -30px; z-index: 0;
+    background-size: cover; background-position: center;
+    filter: blur(44px) saturate(1.6) brightness(.52);
+    opacity: 0; transition: opacity .6s ease;
+    pointer-events: none;
+  }
+  .sp-hero-ambient.on { opacity: .88; }
+  .sp-hero > :not(.sp-hero-ambient) { position: relative; z-index: 1; }
+  .sp-hero-art { cursor: pointer; transition: transform .18s var(--ease-spring); }
+  .sp-hero-art:hover { transform: scale(1.03); }
+
+  /* Animated 3-bar Equalizer ("In onda") */
+  .eq-wave {
+    display: inline-flex; align-items: flex-end; gap: 2px; height: 11px;
+    vertical-align: middle; margin-right: 5px;
+  }
+  .eq-wave i {
+    display: block; width: 2.5px; height: 4px; border-radius: 2px;
+    background: var(--green);
+  }
+  .eq-wave.playing i:nth-child(1) { animation: eqBar .72s ease-in-out infinite; }
+  .eq-wave.playing i:nth-child(2) { animation: eqBar .58s ease-in-out infinite .15s; }
+  .eq-wave.playing i:nth-child(3) { animation: eqBar .82s ease-in-out infinite .3s; }
+  @keyframes eqBar { 0%,100% { height: 3px; } 50% { height: 11px; } }
+
+  /* Dynamic Island Toast */
+  .toast {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 18px; border-radius: 99px;
+    background: rgba(18,18,22,.92) !important; color: #fff !important;
+    border: 1px solid rgba(255,255,255,.16);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    box-shadow: 0 14px 36px rgba(0,0,0,.55);
+    transform: translate(-50%, -14px) scale(.92);
+    transition: opacity .22s ease, transform .28s var(--ease-spring);
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  .toast.ok-accent { border-color: rgba(var(--accent-rgb),.55); }
+  .toast.err-accent { border-color: rgba(255,69,58,.65); background: rgba(52,16,16,.94) !important; }
+
+  /* Modal spring entrance */
+  .modal-card {
+    border: 1px solid var(--border);
+    background: var(--glass-strong);
+    backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px);
+    box-shadow: 0 28px 80px rgba(0,0,0,.62), inset 0 1px 0 rgba(255,255,255,.10);
+    animation: modalPop .24s var(--ease-spring);
+  }
+  @keyframes modalPop { from { opacity: 0; transform: scale(.94) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+
+  /* Skeleton Shimmer Loader */
+  .skel {
+    height: 14px; border-radius: 8px; margin: 7px 0;
+    background: linear-gradient(90deg, rgba(255,255,255,.05) 25%, rgba(255,255,255,.13) 50%, rgba(255,255,255,.05) 75%);
+    background-size: 200% 100%;
+    animation: skelShimmer 1.3s ease-in-out infinite;
+  }
+  @keyframes skelShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* Empty States & Sport Live Polish */
+  .empty-state {
+    text-align: center; padding: 18px 12px; border-radius: 16px;
+    background: rgba(255,255,255,.025); border: 1px dashed var(--border);
+    color: var(--muted); font-size: 12.5px;
+  }
+  .empty-state .es-ico { font-size: 24px; margin-bottom: 5px; opacity: .85; }
+  #sportCatChips {
+    position: sticky; top: 0; z-index: 8;
+    padding: 6px 0 8px;
+    background: linear-gradient(180deg, rgba(14,14,18,.90) 70%, transparent);
+    backdrop-filter: blur(12px);
+  }
+  .live-badge-pulse {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+    background: rgba(255,69,58,.22); color: #ff6961; border: 1px solid rgba(255,69,58,.42);
+    animation: livePulse 1.6s ease-in-out infinite;
+  }
+  @keyframes livePulse { 0%,100% { opacity: 1; } 50% { opacity: .62; } }
+
+  /* Accent & Theme picker swatches */
+  .swatch-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; }
+  .swatch {
+    width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; transition: transform .15s ease, border-color .15s ease;
+  }
+  .swatch:hover { transform: scale(1.1); }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.28); }
+  html[data-theme="light"] .swatch.active { border-color: #111; }
+
+  /* Mobile Bottom Tab Bar (< 900px) */
+  .mobile-tabbar {
+    display: none;
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 25;
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    background: rgba(16,16,21,.86);
+    border-top: 1px solid var(--border);
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+    grid-template-columns: repeat(5, 1fr); gap: 2px;
+  }
+  .mobile-tab {
+    background: none; border: none; color: rgba(235,235,245,.58);
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    font-size: 10px; font-weight: 700; padding: 5px 2px; border-radius: 10px; cursor: pointer;
+  }
+  .mobile-tab svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .mobile-tab.active { color: var(--green); }
+  @media (max-width: 899px) {
+    .mobile-tabbar { display: grid; }
+    .dock { bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
+    .viewport { padding-bottom: 132px !important; }
+  }
+
+  /* Command Palette (Cmd+K / Ctrl+K) */
+  .cmd-backdrop {
+    display: none; position: fixed; inset: 0; z-index: 90;
+    background: rgba(0,0,0,.58); backdrop-filter: blur(10px);
+    align-items: flex-start; justify-content: center; padding: 12vh 14px 20px;
+  }
+  .cmd-backdrop.open { display: flex; }
+  .cmd-box {
+    width: 100%; max-width: 540px; border-radius: 22px; overflow: hidden;
+    background: var(--glass-strong); border: 1px solid rgba(255,255,255,.15);
+    box-shadow: 0 32px 90px rgba(0,0,0,.68);
+    animation: modalPop .2s var(--ease-spring);
+  }
+  .cmd-head {
+    display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .cmd-head input {
+    flex: 1; background: transparent !important; border: none !important;
+    font-size: 15px; padding: 2px 0 !important; color: var(--text); outline: none;
+  }
+  .cmd-list { max-height: 320px; overflow-y: auto; padding: 8px; }
+  .cmd-item {
+    width: 100%; display: flex; align-items: center; gap: 12px;
+    border: none; background: transparent; color: var(--text);
+    padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left;
+    font-size: 13.5px; font-weight: 600;
+  }
+  .cmd-item:hover, .cmd-item.sel { background: rgba(var(--accent-rgb),.18); color: var(--green); }
+  .cmd-item .ci-sub { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: auto; }
+
+  /* Fullscreen Apple Music-style Now Playing Overlay */
+  .np-overlay {
+    display: none; position: fixed; inset: 0; z-index: 85;
+    background: #0a0a0d; overflow: hidden;
+    align-items: center; justify-content: center;
+  }
+  .np-overlay.open { display: flex; animation: fadeIn .22s ease; }
+  .np-bg {
+    position: absolute; inset: -40px; z-index: 0;
+    background-size: cover; background-position: center;
+    filter: blur(60px) saturate(1.7) brightness(.38);
+    transform: scale(1.08);
+  }
+  .np-close {
+    position: absolute; top: 18px; right: 20px; z-index: 2;
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.10);
+    color: #fff; font-size: 18px; cursor: pointer; backdrop-filter: blur(14px);
+  }
+  .np-inner {
+    position: relative; z-index: 1;
+    width: min(1020px, 92vw); max-height: 88vh;
+    display: grid; grid-template-columns: 1fr; gap: 24px; align-items: center;
+    overflow-y: auto; padding: 18px 8px;
+  }
+  @media (min-width: 860px) {
+    .np-inner { grid-template-columns: minmax(280px, 400px) 1fr; gap: 44px; }
+  }
+  .np-art {
+    width: 100%; max-width: 380px; aspect-ratio: 1/1; margin: 0 auto;
+    border-radius: 26px; overflow: hidden; background: rgba(255,255,255,.06);
+    box-shadow: 0 30px 90px rgba(0,0,0,.68);
+    display: flex; align-items: center; justify-content: center; font-size: 84px;
+  }
+  .np-art img { width: 100%; height: 100%; object-fit: cover; }
+  .np-lyrics-pane {
+    max-height: 58vh; overflow-y: auto; padding: 10px 4px;
+    font-size: clamp(18px, 2.2vw, 24px); font-weight: 700; line-height: 1.55;
+    color: rgba(255,255,255,.42);
+    mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 88%, transparent);
+  }
+  .np-lyr-line { padding: 4px 0; transition: color .2s ease, transform .2s ease; cursor: default; }
+  .np-lyr-line.act { color: #fff; transform: scale(1.02); transform-origin: left center; }
+  .np-controls { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 14px; }
+
+  /* More Menu Sheet for Mobile */
+  .more-sheet-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 </style>
 </head>
 <body>
 <div class="phone">
   <aside class="sidebar">
     <div class="side-brand"><img class="brand-logo" src="/assets/franchino.jpg" alt="Franchino"><span>Franchino</span></div>
-    <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni">🏠</span>Home</button>
-    <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni">🎵</span>Musica</button>
-    <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
-    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
-    <button class="side-nav" data-app="quiz" onclick="openApp('quiz')"><span class="ni">🎮</span>Quiz Live</button>
-    <button class="side-nav" data-app="intro" onclick="openApp('intro')"><span class="ni">🎙️</span>Intro Vocali</button>
+    <button class="side-cmd-btn" onclick="openCmdPalette()"><span>🔎 Cerca...</span><span class="kbd-pill">⌘K</span></button>
+    <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</button>
+    <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Musica</button>
+    <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg></span>Soundboard</button>
+    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/></svg></span>Sport Live</button>
+    <button class="side-nav" data-app="quiz" onclick="openApp('quiz')"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 12h4m-2-2v4m6-1h.01M18 11h.01"/></svg></span>Quiz &amp; Giochi</button>
+    <button class="side-nav" data-app="intro" onclick="openApp('intro')"><span class="ni"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Intro Vocali</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
+    <div class="side-voice-card" id="sideVoiceCard">
+      <div class="sv-row"><span class="side-voice-dot"></span><span id="sideVoiceTitle">Offline</span></div>
+      <div class="muted" id="sideVoiceSub" style="font-size:11px">Nessun canale connesso</div>
+      <div style="display:flex;gap:6px;margin-top:4px">
+        <button class="chip" style="flex:1;padding:4px 6px;font-size:10.5px" onclick="toggleThemeMode()" id="sideThemeBtn">🌙 Scuro</button>
+        <button class="chip" style="flex:1;padding:4px 6px;font-size:10.5px" onclick="openUserModal()">🎨 Tema</button>
+      </div>
+    </div>
   </aside>
   <div class="main-col">
   <div class="notch"></div>
@@ -824,8 +1174,10 @@
       <span>Franchino</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      <button class="icon-btn" onclick="openCmdPalette()" title="Cerca comandi (⌘K)">🔎</button>
       <button class="icon-btn" id="notifBtn" onclick="togglePushNotifications()" title="Attiva notifiche push web">🔔</button>
-      <button class="user-pill" id="userPill" onclick="openUserModal()" title="Cambia profilo utente">👤 <span id="userPillName">Ospite</span></button>
+      <button class="icon-btn" onclick="toggleThemeMode()" id="topThemeBtn" title="Cambia tema Chiaro/Scuro">🌙</button>
+      <button class="user-pill" id="userPill" onclick="openUserModal()" title="Profilo & Tema">👤 <span id="userPillName">Ospite</span></button>
       <span class="pill" id="roomPill">Non connesso</span>
     </div>
   </div>
@@ -876,10 +1228,10 @@
     </div>
   </div>
 
-  <!-- MODALE PROFILO UTENTE -->
+  <!-- MODALE PROFILO UTENTE & TEMA -->
   <div class="modal-bg" id="userModal" onclick="if(event.target===this)closeUserModal()">
     <div class="modal-card">
-      <h3 style="margin:0 0 8px">👤 Chi sta usando Franchino?</h3>
+      <h3 style="margin:0 0 8px">👤 Profilo &amp; Aspetto</h3>
       <div class="muted" style="margin-bottom:12px">Seleziona il tuo nome Discord: così salvo i tuoi gusti, la tua Top e il tuo Wrapped!</div>
       <div class="search-box">
         <select id="memberSelect"><option value="">— Scegli membro Discord —</option></select>
@@ -887,9 +1239,77 @@
       <div class="search-box">
         <input type="text" id="customUserName" placeholder="Oppure scrivi il tuo nome...">
       </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
+      <div style="border-top:1px solid var(--border);margin:12px 0;padding-top:12px">
+        <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">🎨 Tema &amp; Colore accento</div>
+        <div class="chips" style="margin-bottom:8px">
+          <button class="chip" id="modeDarkBtn" onclick="setThemeMode('dark')">🌙 Scuro</button>
+          <button class="chip" id="modeLightBtn" onclick="setThemeMode('light')">☀️ Chiaro</button>
+        </div>
+        <div class="swatch-row" id="accentSwatches">
+          <button class="swatch" data-acc="green"  style="background:#1db954" onclick="setAccent('green')"  title="Verde Spotify"></button>
+          <button class="swatch" data-acc="blue"   style="background:#0a84ff" onclick="setAccent('blue')"   title="Apple Blue"></button>
+          <button class="swatch" data-acc="amber"  style="background:#ff9f0a" onclick="setAccent('amber')"  title="Ambra UO"></button>
+          <button class="swatch" data-acc="purple" style="background:#bf5af2" onclick="setAccent('purple')" title="Viola Notte"></button>
+          <button class="swatch" data-acc="red"    style="background:#ff453a" onclick="setAccent('red')"    title="Rosso Live"></button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
         <button class="btn sec" onclick="closeUserModal()">Annulla</button>
         <button class="btn" onclick="saveUserProfile()">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE "ALTRO" PER MOBILE -->
+  <div class="modal-bg" id="moreSheetModal" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal-card" style="max-width:360px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0">Altre sezioni</h3>
+        <button class="btn sec" style="padding:4px 10px" onclick="document.getElementById('moreSheetModal').classList.remove('open')">✕</button>
+      </div>
+      <div class="more-sheet-grid">
+        <button class="btn sec" onclick="openApp('quiz');document.getElementById('moreSheetModal').classList.remove('open')">🎮 Quiz &amp; Giochi</button>
+        <button class="btn sec" onclick="openApp('intro');document.getElementById('moreSheetModal').classList.remove('open')">🎙️ Intro Vocali</button>
+        <button class="btn sec" onclick="openApp('uo');document.getElementById('moreSheetModal').classList.remove('open')">⚔️ UO Outlands</button>
+        <button class="btn sec" onclick="openNowPlaying();document.getElementById('moreSheetModal').classList.remove('open')">⤢ Now Playing</button>
+        <button class="btn sec" onclick="openApp('home');toggleTimersDrawer();document.getElementById('moreSheetModal').classList.remove('open')">⏰ Timer</button>
+        <button class="btn sec" onclick="openUserModal();document.getElementById('moreSheetModal').classList.remove('open')">🎨 Tema</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMMAND PALETTE (Cmd+K / Ctrl+K) -->
+  <div class="cmd-backdrop" id="cmdBackdrop" onclick="if(event.target===this)closeCmdPalette()">
+    <div class="cmd-box">
+      <div class="cmd-head">
+        <span style="font-size:16px">🔎</span>
+        <input type="text" id="cmdInput" placeholder="Cerca app, comandi, radio o azioni..." oninput="renderCmdList()" onkeydown="cmdKeyNav(event)">
+        <span class="kbd-pill" style="cursor:pointer" onclick="closeCmdPalette()">ESC</span>
+      </div>
+      <div class="cmd-list" id="cmdList"></div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN NOW PLAYING (Stile Apple Music) -->
+  <div class="np-overlay" id="npOverlay">
+    <div class="np-bg" id="npBg"></div>
+    <button class="np-close" onclick="closeNowPlaying()" title="Chiudi">✕</button>
+    <div class="np-inner">
+      <div style="text-align:center">
+        <div class="np-art" id="npArt">🎧</div>
+        <div style="font-size:22px;font-weight:800;margin:16px 0 4px;color:#fff" id="npTitle">Nessun brano</div>
+        <div style="font-size:13.5px;color:rgba(255,255,255,.68);margin-bottom:14px" id="npSub">Franchino Player</div>
+        <div class="bar-bg" style="height:6px"><div class="bar-fill" id="npBarFill"></div></div>
+        <div class="time-row" style="color:rgba(255,255,255,.62)"><span id="npElapsed">00:00</span><span id="npTotal">00:00</span></div>
+        <div class="np-controls">
+          <button class="ctrl-btn" style="color:#fff" onclick="ctrl('shuffle')">🔀</button>
+          <button class="play-fab" style="width:62px;height:62px;font-size:24px" id="npPlayBtn" onclick="ctrl('toggle')">▶</button>
+          <button class="ctrl-btn" style="color:#fff" onclick="ctrl('skip')">⏭</button>
+        </div>
+      </div>
+      <div>
+        <div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.5);margin-bottom:8px">Testo sincronizzato</div>
+        <div class="np-lyrics-pane" id="npLyricsPane">Apri un brano per vedere il testo sincronizzato.</div>
       </div>
     </div>
   </div>
@@ -1022,7 +1442,7 @@
         <button class="chip" onclick="openMusicTab('queue', this)">📜 Coda &amp; Effetti DJ</button>
       </div>
 
-      <div class="card" id="searchResultsCard" style="display:none;background:#181818;margin-bottom:14px">
+      <div class="card" id="searchResultsCard" style="display:none;margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
           <h3 style="margin:0">🔎 Risultati ricerca</h3>
           <button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="document.getElementById('searchResultsCard').style.display='none'">Chiudi</button>
@@ -1030,11 +1450,15 @@
         <div id="searchResultsList" class="muted"></div>
       </div>
 
-      <!-- HERO NOW PLAYING (sempre visibile in cima stile Spotify Web) -->
+      <!-- HERO NOW PLAYING (con sfondo ambient dinamico stile Apple Music) -->
       <div class="sp-hero">
-        <div class="sp-hero-art" id="coverWrap">🎧</div>
+        <div class="sp-hero-ambient" id="spHeroAmbient"></div>
+        <div class="sp-hero-art" id="coverWrap" onclick="openNowPlaying()" title="Apri Now Playing a schermo intero">🎧</div>
         <div class="sp-hero-body">
-          <div class="sp-badge" id="spHeroBadge">IN ONDA • FRANCHINO PLAYER</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <div class="sp-badge"><span class="eq-wave" id="heroEqWave"><i></i><i></i><i></i></span><span id="spHeroBadge">IN ONDA • FRANCHINO PLAYER</span></div>
+            <button class="chip" style="padding:4px 9px;font-size:11px" onclick="openNowPlaying()" title="Schermo intero">⤢ Espandi</button>
+          </div>
           <div class="sp-hero-title" id="trackTitle">Nessun brano in onda</div>
           <div class="sp-hero-sub" id="trackSub">Scegli una canzone, una radio italiana o una playlist</div>
 
@@ -1070,7 +1494,7 @@
         </div>
       </div>
 
-      <div class="card" id="lyricsCard" style="display:none;background:#181818;margin-bottom:14px;max-height:280px;overflow-y:auto">
+      <div class="card" id="lyricsCard" style="display:none;margin-bottom:14px;max-height:280px;overflow-y:auto">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <h3 style="margin:0" id="lyricsTitle">🎤 Testo sincronizzato</h3>
           <button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="document.getElementById('lyricsCard').style.display='none'">Chiudi</button>
@@ -1087,17 +1511,17 @@
         <div class="sp-radio-strip" id="musicRadioStrip"><div class="muted">Caricamento radio...</div></div>
 
         <div class="top-grid" style="margin-top:18px">
-          <div class="card" style="background:#181818">
+          <div class="card">
             <h3>🕒 Riparti da qui (Ultima ascoltata)</h3>
             <div id="lastSongBox" class="muted">Nessun ascolto registrato.</div>
           </div>
-          <div class="card" style="background:#181818">
+          <div class="card">
             <h3>🔥 Le più ascoltate del server</h3>
             <div id="musicTopSongs" class="muted">Caricamento...</div>
           </div>
         </div>
 
-        <div class="card" id="userTopCard" style="display:none;background:#181818">
+        <div class="card" id="userTopCard" style="display:none">
           <h3>👤 I Tuoi Brani Preferiti</h3>
           <div id="userTopSongs" class="muted"></div>
         </div>
@@ -1116,7 +1540,7 @@
 
       <!-- TAB 3: PLAYLIST & PER ME -->
       <div class="sp-pane" id="sp-playlists">
-        <div class="card" style="background:#181818">
+        <div class="card">
           <h3>✨ Creati per te</h3>
           <div class="chips">
             <button class="chip" onclick="perMe('song')">🎵 Canzone per me</button>
@@ -1128,7 +1552,7 @@
         <div class="playlist-grid" id="playlistsGrid"></div>
 
         <div class="sp-sec-head" style="margin-top:20px"><h3>📋 Playlist del Server</h3></div>
-        <div class="card" style="background:#181818">
+        <div class="card">
           <div class="search-box" style="margin-bottom:8px">
             <input type="text" id="newPlName" placeholder="Nome nuova playlist (es. Serata PVP)..." onkeydown="if(event.key==='Enter')createServerPlaylist()">
             <button class="btn" onclick="createServerPlaylist()">+ Crea</button>
@@ -1139,16 +1563,16 @@
 
       <!-- TAB 4: CLASSIFICHE & RIASSUNTO DELL'ANNO (ex Top & Wrapped) -->
       <div class="sp-pane" id="sp-stats">
-        <div class="card" id="wrappedCard" style="background:#181818"><h3>📊 Riassunto dell'Anno</h3><div class="muted">Caricamento...</div></div>
+        <div class="card" id="wrappedCard"><h3>📊 Riassunto dell'Anno</h3><div class="muted">Caricamento...</div></div>
         <div class="top-grid">
-          <div class="card" style="background:#181818"><h3>🎵 Top 10 Brani del Server</h3><div id="topSongs" class="muted">Caricamento...</div></div>
-          <div class="card" style="background:#181818"><h3>🎧 Top 5 DJ del Server</h3><div id="topDjs" class="muted">Caricamento...</div></div>
+          <div class="card"><h3>🎵 Top 10 Brani del Server</h3><div id="topSongs" class="muted">Caricamento...</div></div>
+          <div class="card"><h3>🎧 Top 5 DJ del Server</h3><div id="topDjs" class="muted">Caricamento...</div></div>
         </div>
       </div>
 
       <!-- TAB 5: CODA, EFFETTI DJ & EQUALIZZATORE -->
       <div class="sp-pane" id="sp-queue">
-        <div class="card" style="background:#181818">
+        <div class="card">
           <h3>🎛️ Equalizzatore Live</h3>
           <div class="chips" id="eqPresets" style="margin-bottom:10px">
             <button class="chip active" onclick="applyEqPreset('normal', this)">Normale</button>
@@ -1169,11 +1593,11 @@
             </label>
           </div>
         </div>
-        <div class="card" style="background:#181818">
+        <div class="card">
           <h3>🎛️ Effetti DJ Console</h3>
           <div class="chips" id="effectsRow"></div>
         </div>
-        <div class="card" style="background:#181818">
+        <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <h3 style="margin:0">📜 In coda (<span id="qCount">0</span>)</h3>
             <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="ctrl('clear_queue')">Svuota</button>
@@ -1541,14 +1965,24 @@
 
   <!-- MINI-PLAYER PERSISTENTE -->
   <div class="dock" id="miniDock">
-    <img class="mini-art" id="miniArt" src="" alt="" onerror="this.style.opacity='.25'">
+    <img class="mini-art" id="miniArt" src="" alt="" onerror="this.style.opacity='.25'" onclick="openNowPlaying()" style="cursor:pointer" title="Now Playing">
     <div class="mini-meta" onclick="openApp('music')">
-      <div class="t" id="miniTitle">Nessun brano</div>
+      <div class="t"><span class="eq-wave" id="miniEqWave"><i></i><i></i><i></i></span><span id="miniTitle">Nessun brano</span></div>
       <div class="s" id="miniSub">Tocca per aprire il lettore</div>
     </div>
+    <button class="mini-btn" onclick="openNowPlaying()" title="Espandi" style="font-size:16px;opacity:.8">⤢</button>
     <button class="mini-btn" id="miniPlayBtn" onclick="ctrl('toggle')">▶</button>
     <button class="mini-btn" onclick="ctrl('skip')">⏭</button>
   </div>
+
+  <!-- BOTTOM TAB BAR MOBILE (< 900px) -->
+  <nav class="mobile-tabbar" id="mobileTabBar">
+    <button class="mobile-tab active" data-app="home" onclick="openApp('home')"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+    <button class="mobile-tab" data-app="music" onclick="openApp('music')"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Musica</span></button>
+    <button class="mobile-tab" data-app="sfx" onclick="openApp('sfx')"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>Sound</span></button>
+    <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/></svg><span>Sport</span></button>
+    <button class="mobile-tab" data-app="more" onclick="document.getElementById('moreSheetModal').classList.add('open')"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Altro</span></button>
+  </nav>
 </div>
 
 <script>
@@ -1622,8 +2056,8 @@ initUserIdentity();
 function toast(msg, isErr=false) {
   const el = document.getElementById('toast');
   el.textContent = msg;
-  el.style.background = isErr ? 'rgba(231,76,60,.95)' : 'rgba(29,185,84,.95)';
-  el.style.color = isErr ? '#fff' : '#031509';
+  el.classList.remove('ok-accent', 'err-accent');
+  el.classList.add(isErr ? 'err-accent' : 'ok-accent');
   el.classList.add('show');
   clearTimeout(window._tt);
   window._tt = setTimeout(() => el.classList.remove('show'), 2600);
@@ -1640,6 +2074,7 @@ function openApp(id) {
   const target = document.getElementById('screen-' + id);
   if (target) target.classList.add('active');
   document.querySelectorAll('.side-nav').forEach(b => b.classList.toggle('active', b.dataset.app === id));
+  document.querySelectorAll('.mobile-tab').forEach(b => b.classList.toggle('active', b.dataset.app === id));
   const isDesktop = window.innerWidth >= 900;
   document.getElementById('miniDock').style.display = (!isDesktop && id === 'music') ? 'none' : 'flex';
   if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); loadServerPlaylists(); }
@@ -1677,6 +2112,13 @@ async function refreshState() {
       const cnt = (s.voice_members || []).length;
       hText.textContent = s.connected ? `${s.channel_name || 'Vocale'} • ${cnt} online` : 'Offline';
     }
+    const svCard = document.getElementById('sideVoiceCard');
+    if (svCard) {
+      svCard.classList.toggle('on', !!s.connected);
+      const cnt = (s.voice_members || []).length;
+      document.getElementById('sideVoiceTitle').textContent = s.connected ? (s.channel_name || 'In vocale') : 'Offline';
+      document.getElementById('sideVoiceSub').textContent = s.connected ? `${cnt} utenti connessi` : 'Nessun canale attivo';
+    }
 
     const cur = s.current;
     const title = cur ? cur.title : 'Nessun brano in onda';
@@ -1691,17 +2133,26 @@ async function refreshState() {
     document.getElementById('miniSub').textContent = cur ? (s.is_paused ? 'In pausa' : sub) : 'Tocca per aprire';
 
     const wrap = document.getElementById('coverWrap');
+    const amb = document.getElementById('spHeroAmbient');
     if (cover) {
       wrap.innerHTML = `<img src="${cover}" alt="cover">`;
       document.getElementById('miniArt').src = cover;
       document.getElementById('miniArt').style.opacity = '1';
+      if (amb) { amb.style.backgroundImage = `url("${cover}")`; amb.classList.add('on'); }
     } else {
       wrap.innerHTML = '🎧';
+      if (amb) amb.classList.remove('on');
     }
 
-    const playIcon = (s.is_playing && !s.is_paused) ? '⏸' : '▶';
+    const isActivelyPlaying = !!(s.is_playing && !s.is_paused);
+    const playIcon = isActivelyPlaying ? '⏸' : '▶';
     document.getElementById('btnPlayPause').textContent = playIcon;
     document.getElementById('miniPlayBtn').textContent = playIcon;
+    const hWave = document.getElementById('heroEqWave');
+    const mWave = document.getElementById('miniEqWave');
+    if (hWave) hWave.classList.toggle('playing', isActivelyPlaying);
+    if (mWave) mWave.classList.toggle('playing', isActivelyPlaying);
+    updateNowPlayingOverlay(title, sub, cover, playIcon);
     document.getElementById('volRange').value = s.volume ?? 50;
     document.getElementById('volVal').textContent = (s.volume ?? 50) + '%';
     document.getElementById('btnLoop').classList.toggle('active', s.loop_mode && s.loop_mode !== 'off');
@@ -1752,6 +2203,12 @@ function renderProgress() {
   document.getElementById('tTotal').textContent = dur > 0 ? fmtTime(dur) : 'LIVE';
   const pct = dur > 0 ? Math.min(100, (localElapsed / dur) * 100) : 100;
   document.getElementById('barFill').style.width = pct + '%';
+  const npBar = document.getElementById('npBarFill');
+  if (npBar) {
+    npBar.style.width = pct + '%';
+    document.getElementById('npElapsed').textContent = fmtTime(localElapsed);
+    document.getElementById('npTotal').textContent = dur > 0 ? fmtTime(dur) : 'LIVE';
+  }
   syncLyricsHighlight();
 }
 
@@ -3210,6 +3667,152 @@ async function delGuildNote(id) {
   const r = await api('/api/uo/notes/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
   if (r.ok) renderUoNotes(r.notes||[]);
 }
+
+// ---------- TEMI, ACCENTI, COMMAND PALETTE (⌘K) & NOW PLAYING FULLSCREEN ----------
+function applySavedTheme() {
+  const mode = localStorage.getItem('franchino_theme') || 'dark';
+  const acc = localStorage.getItem('franchino_accent') || 'green';
+  document.documentElement.setAttribute('data-theme', mode);
+  document.documentElement.setAttribute('data-accent', acc);
+  const ico = mode === 'light' ? '☀️ Chiaro' : '🌙 Scuro';
+  const sBtn = document.getElementById('sideThemeBtn');
+  const tBtn = document.getElementById('topThemeBtn');
+  if (sBtn) sBtn.textContent = ico;
+  if (tBtn) tBtn.textContent = mode === 'light' ? '☀️' : '🌙';
+  const dB = document.getElementById('modeDarkBtn');
+  const lB = document.getElementById('modeLightBtn');
+  if (dB) dB.classList.toggle('active', mode === 'dark');
+  if (lB) lB.classList.toggle('active', mode === 'light');
+  document.querySelectorAll('#accentSwatches .swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.acc === acc));
+}
+function setThemeMode(mode) { localStorage.setItem('franchino_theme', mode); applySavedTheme(); }
+function toggleThemeMode() { setThemeMode((localStorage.getItem('franchino_theme') || 'dark') === 'dark' ? 'light' : 'dark'); }
+function setAccent(acc) { localStorage.setItem('franchino_accent', acc); applySavedTheme(); toast('🎨 Colore aggiornato'); }
+applySavedTheme();
+
+const _CMD_ACTIONS = [
+  { ico: '🏠', label: 'Home & Franchino AI', sub: 'App', run: () => openApp('home') },
+  { ico: '🎵', label: 'Musica & Radio Live', sub: 'App', run: () => openApp('music') },
+  { ico: '🔊', label: 'Soundboard', sub: 'App', run: () => openApp('sfx') },
+  { ico: '⚽', label: 'Sport Live & Streaming', sub: 'App', run: () => openApp('sport') },
+  { ico: '🎮', label: 'Quiz Live & Mini-giochi', sub: 'App', run: () => openApp('quiz') },
+  { ico: '🎙️', label: 'Intro Vocali', sub: 'App', run: () => openApp('intro') },
+  { ico: '⚔️', label: 'UO Outlands Hub', sub: 'App', run: () => openApp('uo') },
+  { ico: '⤢',  label: 'Now Playing a schermo intero', sub: 'Player', run: () => openNowPlaying() },
+  { ico: '⏭',  label: 'Salta brano (Skip)', sub: 'Player', run: () => ctrl('skip') },
+  { ico: '⏯',  label: 'Play / Pausa', sub: 'Player', run: () => ctrl('toggle') },
+  { ico: '🎤', label: 'Mostra Testo sincronizzato', sub: 'Musica', run: () => { openApp('music'); toggleLyrics(); } },
+  { ico: '🌙', label: 'Attiva Sleep Timer 30 min', sub: 'Musica', run: () => setSleepTimer(30) },
+  { ico: '📝', label: 'Cosa mi sono perso? (Riepilogo)', sub: 'AI', run: () => { openApp('home'); sendAiPrompt('Cosa mi sono perso?'); } },
+  { ico: '🗳️', label: 'Crea un sondaggio', sub: 'AI', run: () => { openApp('home'); sendAiPrompt('Crea un sondaggio'); } },
+  { ico: '⏰', label: 'Apri Timer & Promemoria', sub: 'Utility', run: () => { openApp('home'); toggleTimersDrawer(); } },
+  { ico: '📊', label: 'Statistiche Server & Memoria AI', sub: 'Utility', run: () => { openApp('home'); toggleStatsDrawer(); } },
+  { ico: '💰', label: 'Split Loot UO Outlands', sub: 'Outlands', run: () => { openApp('uo'); openUoTab('loot'); } },
+  { ico: '🐉', label: 'Timer Spawn Boss UO', sub: 'Outlands', run: () => { openApp('uo'); openUoTab('spawns'); } },
+  { ico: '🎨', label: 'Cambia Tema Chiaro / Scuro', sub: 'Aspetto', run: () => toggleThemeMode() },
+];
+let _cmdFiltered = [];
+let _cmdIdx = 0;
+function openCmdPalette() {
+  document.getElementById('cmdBackdrop').classList.add('open');
+  const inp = document.getElementById('cmdInput');
+  inp.value = '';
+  renderCmdList();
+  setTimeout(() => inp.focus(), 30);
+}
+function closeCmdPalette() { document.getElementById('cmdBackdrop').classList.remove('open'); }
+function renderCmdList() {
+  const q = (document.getElementById('cmdInput').value || '').trim().toLowerCase();
+  _cmdFiltered = _CMD_ACTIONS.filter(a => !q || a.label.toLowerCase().includes(q) || a.sub.toLowerCase().includes(q));
+  _cmdIdx = 0;
+  const list = document.getElementById('cmdList');
+  list.innerHTML = _cmdFiltered.length
+    ? _cmdFiltered.map((a, i) => `<button class="cmd-item${i===0?' sel':''}" onclick="execCmd(${i})"><span>${a.ico}</span><span>${_esc(a.label)}</span><span class="ci-sub">${_esc(a.sub)}</span></button>`).join('')
+    : '<div class="empty-state">Nessun comando trovato.</div>';
+}
+function execCmd(i) { const a = _cmdFiltered[i]; closeCmdPalette(); if (a) a.run(); }
+function cmdKeyNav(ev) {
+  if (ev.key === 'Escape') { closeCmdPalette(); return; }
+  if (!_cmdFiltered.length) return;
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); _cmdIdx = (_cmdIdx + 1) % _cmdFiltered.length; }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); _cmdIdx = (_cmdIdx - 1 + _cmdFiltered.length) % _cmdFiltered.length; }
+  else if (ev.key === 'Enter') { ev.preventDefault(); execCmd(_cmdIdx); return; }
+  else return;
+  document.querySelectorAll('#cmdList .cmd-item').forEach((el, i) => el.classList.toggle('sel', i === _cmdIdx));
+}
+document.addEventListener('keydown', (ev) => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
+    ev.preventDefault();
+    const bd = document.getElementById('cmdBackdrop');
+    bd.classList.contains('open') ? closeCmdPalette() : openCmdPalette();
+  } else if (ev.key === 'Escape') {
+    closeCmdPalette();
+    closeNowPlaying();
+  }
+});
+
+function updateNowPlayingOverlay(title, sub, cover, playIcon) {
+  const npTitle = document.getElementById('npTitle');
+  if (!npTitle) return;
+  npTitle.textContent = title;
+  document.getElementById('npSub').textContent = sub;
+  document.getElementById('npPlayBtn').textContent = playIcon;
+  const art = document.getElementById('npArt');
+  const bg = document.getElementById('npBg');
+  if (cover) {
+    art.innerHTML = `<img src="${cover}" alt="cover">`;
+    bg.style.backgroundImage = `url("${cover}")`;
+  } else {
+    art.innerHTML = '🎧';
+    bg.style.backgroundImage = '';
+  }
+}
+async function openNowPlaying() {
+  document.getElementById('npOverlay').classList.add('open');
+  const pane = document.getElementById('npLyricsPane');
+  const title = state && state.current ? state.current.title : '';
+  if (!title) { pane.textContent = 'Nessun brano in riproduzione.'; return; }
+  if (title !== _lyricsLastTrack || !_lyricsSynced.length) {
+    pane.innerHTML = '<div class="skel"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:65%"></div>';
+    const r = await api('/api/music/lyrics?q=' + encodeURIComponent(title));
+    if (r.ok && (r.synced || []).length) {
+      _lyricsLastTrack = title;
+      _lyricsSynced = r.synced;
+    } else if (r.ok && r.plain) {
+      pane.innerHTML = _esc(r.plain).replace(/\n/g, '<br>');
+      return;
+    } else {
+      pane.textContent = r.error || 'Testo non disponibile per questo brano.';
+      return;
+    }
+  }
+  pane.innerHTML = _lyricsSynced.map((l, i) => `<div class="np-lyr-line" id="nplyr_${i}">${_esc(l.text)}</div>`).join('');
+  syncNowPlayingLyrics();
+}
+function closeNowPlaying() {
+  const el = document.getElementById('npOverlay');
+  if (el) el.classList.remove('open');
+}
+function syncNowPlayingLyrics() {
+  const ov = document.getElementById('npOverlay');
+  if (!ov || !ov.classList.contains('open') || !_lyricsSynced.length) return;
+  let activeIdx = -1;
+  for (let i = 0; i < _lyricsSynced.length; i++) {
+    if (_lyricsSynced[i].time <= localElapsed) activeIdx = i;
+    else break;
+  }
+  for (let i = 0; i < _lyricsSynced.length; i++) {
+    const el = document.getElementById('nplyr_' + i);
+    if (!el) continue;
+    el.classList.toggle('act', i === activeIdx);
+    if (i === activeIdx) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+const _origSyncLyricsHighlight = syncLyricsHighlight;
+syncLyricsHighlight = function() {
+  _origSyncLyricsHighlight();
+  syncNowPlayingLyrics();
+};
 </script>
 <script>
 /* PWA: registra il service worker minimale (nessuna cache: solo installabilità) */
