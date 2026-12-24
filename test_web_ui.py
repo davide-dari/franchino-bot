@@ -445,3 +445,116 @@ class TestFilmsSection(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(r.status, 400)
                 data = await r.json()
                 self.assertFalse(data["ok"])
+
+
+class TestWebPwaPinAndOpenGraph(unittest.IsolatedAsyncioTestCase):
+    """PWA (manifest, service worker, icone), meta OpenGraph e accesso con PIN."""
+
+    def _make_app(self):
+        bot = SimpleNamespace(guilds=[], commands=[])
+        pm = SimpleNamespace(get_player=lambda _g: None)
+        return create_web_app(bot, pm)
+
+    async def test_pwa_assets_are_served(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            r_man = await client.get("/manifest.webmanifest")
+            self.assertEqual(r_man.status, 200)
+            manifest = await r_man.json()
+            self.assertIn("Franchino", manifest["name"])
+            self.assertEqual(manifest["display"], "standalone")
+            sizes = {icon["sizes"] for icon in manifest["icons"]}
+            self.assertIn("192x192", sizes)
+            self.assertIn("512x512", sizes)
+
+            r_sw = await client.get("/sw.js")
+            self.assertEqual(r_sw.status, 200)
+            sw = await r_sw.text()
+            self.assertIn("addEventListener('fetch'", sw)
+            self.assertNotIn("caches.open", sw)  # nessuna cache dell'HTML
+
+            r_icon = await client.get("/icons/icon-192.png")
+            self.assertEqual(r_icon.status, 200)
+            self.assertEqual(r_icon.content_type, "image/png")
+
+            r_missing = await client.get("/icons/nope.png")
+            self.assertEqual(r_missing.status, 404)
+
+    async def test_index_has_pwa_hooks_and_og_meta(self):
+        with patch.dict("os.environ", {"WEB_UI_PIN": ""}, clear=False):
+            app = self._make_app()
+            async with TestClient(TestServer(app)) as client:
+                r = await client.get("/")
+                self.assertEqual(r.status, 200)
+                html = await r.text()
+                self.assertIn('rel="manifest"', html)
+                self.assertIn("/sw.js", html)
+                self.assertIn("serviceWorker", html)
+                self.assertIn('property="og:title"', html)
+                self.assertIn("og:image", html)
+                self.assertIn("twitter:card", html)
+
+    async def test_og_meta_follows_query(self):
+        with patch.dict("os.environ", {"WEB_UI_PIN": ""}, clear=False):
+            app = self._make_app()
+            async with TestClient(TestServer(app)) as client:
+                r = await client.get("/?app=films")
+                html = await r.text()
+                self.assertIn("Film e Serie TV", html)
+
+                r2 = await client.get(
+                    "/?app=films&title=Matrix&desc=Neo%20scopre%20la%20verit%C3%A0"
+                    "&image=https://image.tmdb.org/t/p/w500/x.jpg"
+                )
+                html2 = await r2.text()
+                self.assertIn('content="Matrix"', html2)
+                self.assertIn("Neo scopre la verità", html2)
+                self.assertIn("image.tmdb.org", html2)
+
+    async def test_og_meta_escapes_html(self):
+        with patch.dict("os.environ", {"WEB_UI_PIN": ""}, clear=False):
+            app = self._make_app()
+            async with TestClient(TestServer(app)) as client:
+                r = await client.get("/?title=%22%3E%3Cscript%3Ealert(1)%3C/script%3E")
+                html = await r.text()
+                self.assertNotIn("<script>alert(1)</script>", html)
+
+    async def test_pin_blocks_and_unlocks(self):
+        with patch.dict("os.environ", {"WEB_UI_PIN": "4821"}, clear=False):
+            app = self._make_app()
+            async with TestClient(TestServer(app)) as client:
+                r = await client.get("/", allow_redirects=False)
+                self.assertEqual(r.status, 401)
+                page = await r.text()
+                self.assertIn("PIN", page)
+                self.assertNotIn("app-grid", page)
+
+                r_api = await client.get("/api/state")
+                self.assertEqual(r_api.status, 401)
+                data = await r_api.json()
+                self.assertFalse(data["ok"])
+
+                r_bad = await client.post("/auth", data={"pin": "0000"}, allow_redirects=False)
+                self.assertEqual(r_bad.status, 401)
+
+                r_ok = await client.post("/auth", data={"pin": "4821"}, allow_redirects=False)
+                self.assertEqual(r_ok.status, 302)
+                self.assertIn("franchino_pin", r_ok.cookies)
+
+                r_home = await client.get("/")
+                self.assertEqual(r_home.status, 200)
+                home = await r_home.text()
+                self.assertIn("app-grid", home)
+
+                # gli asset PWA restano pubblici (servono anche alla pagina di login)
+                r_man = await client.get("/manifest.webmanifest")
+                self.assertEqual(r_man.status, 200)
+
+    async def test_without_pin_everything_is_open(self):
+        with patch.dict("os.environ", {"WEB_UI_PIN": ""}, clear=False):
+            app = self._make_app()
+            async with TestClient(TestServer(app)) as client:
+                r = await client.get("/")
+                self.assertEqual(r.status, 200)
+                r_api = await client.get("/api/state")
+                self.assertEqual(r_api.status, 200)

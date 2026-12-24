@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0b0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="icon" type="image/jpeg" href="/assets/franchino.jpg">
-<link rel="apple-touch-icon" href="/assets/franchino.jpg">
+<meta name="description" content="La dashboard di Franchino: musica, radio, soundboard, sport live, watch party, film e serie TV, UO Outlands e AI.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<!-- OG_META -->
 <title>Franchino App • Console Spotify Style</title>
 <style>
   :root {
@@ -1408,6 +1411,7 @@ async function openFilmDetail(kind, id) {
         </div>
       </div>
       ${trailerBtn}
+      <button class="btn sec" style="margin-top:8px" onclick="copyFilmLink('${filmJs(r.title || '')}','${filmJs(r.overview || '')}','${filmJs(r.poster || '')}')">🔗 Copia link</button>
       ${cast ? `<div style="margin-top:12px">${cast}</div>` : ''}
       ${providersHtml}
       ${r.kind === 'tv' ? `<div style="margin-top:12px"><button class="btn sec" onclick="showFilmEpisodes('${filmJs(String(r.id))}')">📺 Stagioni ed episodi</button><div id="filmEpisodesBox" style="margin-top:10px"></div></div>` : ''}
@@ -1450,6 +1454,26 @@ async function loadFilmEpisodes(tvId, season) {
       : '<div class="muted">Nessun episodio.</div>';
   } catch (e) {
     box.innerHTML = '<div class="muted">Rete non disponibile.</div>';
+  }
+}
+
+function copyFilmLink(title, desc, image) {
+  try {
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('app', 'films');
+    url.searchParams.set('title', title || 'Film e Serie TV');
+    url.searchParams.set('desc', (desc || '').slice(0, 180));
+    if (image) url.searchParams.set('image', image);
+    const text = url.toString();
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => toast('🔗 Link copiato! Incollalo in chat per l\'anteprima.'))
+        .catch(() => toast('Copia non riuscita', true));
+    } else {
+      toast('Copia non supportata da questo browser', true);
+    }
+  } catch (e) {
+    toast('Copia non riuscita', true);
   }
 }
 
@@ -1540,6 +1564,12 @@ function openApp(id) {
   if (id === 'uo') loadAlerts();
   if (id === 'ai') loadCaps();
   if (id === 'films') loadFilmsHome();
+  // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
+  try {
+    const url = new URL(window.location.href);
+    if (id && id !== 'home') url.searchParams.set('app', id); else url.searchParams.delete('app');
+    window.history.replaceState(null, '', url);
+  } catch (e) { /* nessun supporto a history: pazienza */ }
 }
 
 async function api(url, opts={}) {
@@ -2500,6 +2530,14 @@ function toggleAiMic() {
 async function loadCaps() {
   const r = await api('/api/capabilities');
   document.getElementById('capsList').innerHTML = (r.sections||[]).map(s => `<div style="margin-bottom:8px"><b>${s.title}</b><br>${s.body.replace(/\n/g,'<br>')}</div>`).join('');
+}
+</script>
+<script>
+/* PWA: registra il service worker minimale (nessuna cache: solo installabilità) */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+  });
 }
 </script>
 </body>

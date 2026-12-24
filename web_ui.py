@@ -8,6 +8,8 @@ Server `aiohttp.web` integrato nel loop asyncio del bot (zero container extra):
 """
 
 import asyncio
+import hashlib
+import hmac
 import json
 import logging
 import os
@@ -16,6 +18,7 @@ import time
 import urllib.parse
 import urllib.request
 import uuid
+from html import escape as html_escape
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
@@ -466,14 +469,229 @@ def _room_live_position(room: Dict[str, Any], now: Optional[float] = None) -> fl
     return round(pos, 2)
 
 
-def create_web_app(bot, player_manager) -> web.Application:
-    app = web.Application()
+# ============================================================================
+# Accesso con PIN, PWA e OpenGraph
+# ============================================================================
 
-    async def index(_request: web.Request):
+AUTH_COOKIE = "franchino_pin"
+AUTH_MAX_AGE = 30 * 24 * 3600  # 30 giorni
+
+# Titoli/descrizioni per l'anteprima OpenGraph quando si condivide un link
+_OG_SECTIONS: Dict[str, tuple] = {
+    "home": ("🏠 Franchino — Dashboard", "Musica, radio, soundboard, sport live, film e UO Outlands."),
+    "music": ("🎵 Musica — Franchino", "Ascolta e gestisci la coda musicale in diretta."),
+    "sfx": ("🔊 Soundboard — Franchino", "Effetti sonori e suoni registrati."),
+    "sport": ("⚽ Sport Live — Franchino", "Partite di stasera e squadre seguite."),
+    "party": ("🍿 Watch Party — Franchino", "Stanze video sincronizzate con chat e invito su Discord."),
+    "films": ("🎬 Film e Serie TV — Franchino", "Cerca film e serie, guarda i film di pubblico dominio, trova dove vederli."),
+    "uo": ("⚔️ UO Outlands — Franchino", "Wiki, build, script e calcolatori di Ultima Online Outlands."),
+    "dove": ("🕵️ Dove Sei? — Franchino", "Trova una persona nei canali vocali."),
+    "ai": ("🧠 Franchino AI", "Chiedi qualsiasi cosa alla console AI di Franchino."),
+}
+
+LOGIN_HTML = """<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="robots" content="noindex,nofollow">
+<title>Franchino — Accesso</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 0%, #1a1a22 0%, #0b0b0d 60%);
+    color: #f4f4f6; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: 24px;
+  }
+  form {
+    width: 100%; max-width: 360px; background: #15151b; border: 1px solid rgba(255,255,255,.08);
+    border-radius: 22px; padding: 28px 22px; text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,.6);
+  }
+  img { width: 84px; height: 84px; border-radius: 22px; object-fit: cover; border: 2px solid rgba(29,185,84,.5); }
+  h1 { margin: 14px 0 4px; font-size: 22px; }
+  p { margin: 0 0 18px; color: #9aa0ad; font-size: 14px; line-height: 1.45; }
+  input[type="password"] {
+    width: 100%; padding: 16px; border-radius: 14px; border: 2px solid rgba(255,255,255,.16);
+    background: #0f0f14; color: #fff; font-size: 26px; text-align: center; letter-spacing: 8px;
+    outline: none; margin-bottom: 14px;
+  }
+  input[type="password"]:focus { border-color: #1db954; }
+  button {
+    width: 100%; padding: 16px; border: none; border-radius: 14px; background: #1db954; color: #04150a;
+    font-size: 17px; font-weight: 800; cursor: pointer;
+  }
+  button:active { transform: scale(.98); }
+  .err { color: #ff6b6b; font-weight: 700; margin: 12px 0 0; font-size: 14px; }
+</style>
+</head>
+<body>
+<form method="post" action="/auth">
+  <img src="/assets/franchino.jpg" alt="Franchino">
+  <h1>Franchino</h1>
+  <p>La console è protetta: inserisci il PIN per entrare.</p>
+  <input type="password" name="pin" inputmode="numeric" autocomplete="off" autofocus placeholder="PIN">
+  <button type="submit">Entra</button>
+  {error}
+</form>
+</body>
+</html>
+"""
+
+
+def _web_pin() -> str:
+    return (os.getenv("WEB_UI_PIN") or "").strip()
+
+
+def _pin_token(pin: str) -> str:
+    return hashlib.sha256(("franchino-web-ui:" + pin).encode("utf-8")).hexdigest()
+
+
+def _build_og_meta(request: web.Request) -> str:
+    """Meta tag OpenGraph/Twitter per l'anteprima dei link condivisi."""
+    query = request.query
+    app_key = (query.get("app") or "").lower()
+    default_title, default_desc = _OG_SECTIONS.get(
+        app_key, ("Franchino — Dashboard", "La console di Franchino: musica, sport, film, UO Outlands e AI.")
+    )
+    title = (query.get("title") or "").strip() or default_title
+    desc = (query.get("desc") or "").strip() or default_desc
+    image = (query.get("image") or "").strip()
+
+    base = f"{request.scheme}://{request.host}"
+    if not image:
+        image = f"{base}/assets/franchino.jpg"
+    elif image.startswith("/"):
+        image = base + image
+    elif not image.startswith("http"):
+        image = f"{base}/{image}"
+
+    page_url = f"{base}{request.path_qs}"
+    tags = [
+        ("property", "og:type", "website"),
+        ("property", "og:site_name", "Franchino"),
+        ("property", "og:locale", "it_IT"),
+        ("property", "og:title", title),
+        ("property", "og:description", desc[:300]),
+        ("property", "og:image", image),
+        ("property", "og:url", page_url),
+        ("name", "twitter:card", "summary_large_image"),
+        ("name", "twitter:title", title),
+        ("name", "twitter:description", desc[:300]),
+        ("name", "twitter:image", image),
+    ]
+    return "\n".join(
+        f'<meta {attr}="{html_escape(key)}" content="{html_escape(str(value))}">' for attr, key, value in tags
+    )
+
+
+def create_web_app(bot, player_manager) -> web.Application:
+    pin_required = _web_pin()
+
+    @web.middleware
+    async def pin_middleware(request: web.Request, handler):
+        """Se WEB_UI_PIN è impostato, tutto passa da un PIN (cookie 30 giorni)."""
+        if not pin_required:
+            return await handler(request)
+        path = request.path
+        if (
+            path == "/auth"
+            or path.startswith("/icons/")
+            or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg")
+        ):
+            return await handler(request)
+        cookie = request.cookies.get(AUTH_COOKIE, "")
+        if cookie and hmac.compare_digest(cookie, _pin_token(pin_required)):
+            return await handler(request)
+        if path.startswith("/api/"):
+            return web.json_response({"ok": False, "error": "PIN richiesto"}, status=401)
+        return web.Response(
+            text=LOGIN_HTML.replace("{error}", ""),
+            content_type="text/html",
+            status=401,
+        )
+
+    app = web.Application(middlewares=[pin_middleware])
+
+    async def auth_submit(request: web.Request):
+        try:
+            data = await request.post()
+        except Exception:
+            data = {}
+        candidate = str(data.get("pin") or "").strip()
+        if not pin_required:
+            raise web.HTTPFound("/")
+        if candidate and hmac.compare_digest(candidate, pin_required):
+            response = web.HTTPFound("/")
+            response.set_cookie(
+                AUTH_COOKIE,
+                _pin_token(pin_required),
+                max_age=AUTH_MAX_AGE,
+                httponly=True,
+                samesite="Lax",
+            )
+            raise response
+        return web.Response(
+            text=LOGIN_HTML.replace("{error}", '<p class="err">PIN sbagliato, riprova.</p>'),
+            content_type="text/html",
+            status=401,
+        )
+
+    async def auth_page(_request: web.Request):
+        if not pin_required:
+            raise web.HTTPFound("/")
+        return web.Response(text=LOGIN_HTML.replace("{error}", ""), content_type="text/html")
+
+    async def index(request: web.Request):
         idx = os.path.join(WEB_DIR, "index.html")
-        if os.path.isfile(idx):
-            return web.FileResponse(idx, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
-        return web.Response(text="Franchino Web UI file missing", status=404)
+        if not os.path.isfile(idx):
+            return web.Response(text="Franchino Web UI file missing", status=404)
+        with open(idx, "r", encoding="utf-8") as fh:
+            content = fh.read()
+        meta = _build_og_meta(request)
+        if "<!-- OG_META -->" in content:
+            content = content.replace("<!-- OG_META -->", meta)
+        else:
+            content = content.replace("</head>", meta + "\n</head>", 1)
+        return web.Response(
+            text=content,
+            content_type="text/html",
+            headers={"Cache-Control": "no-store, no-cache, must-revalidate"},
+        )
+
+    async def manifest_asset(_request: web.Request):
+        path = os.path.join(WEB_DIR, "manifest.webmanifest")
+        if os.path.isfile(path):
+            return web.FileResponse(
+                path,
+                headers={
+                    "Content-Type": "application/manifest+json",
+                    "Cache-Control": "no-cache",
+                },
+            )
+        return web.Response(status=404)
+
+    async def sw_asset(_request: web.Request):
+        path = os.path.join(WEB_DIR, "sw.js")
+        if os.path.isfile(path):
+            return web.FileResponse(
+                path,
+                headers={
+                    "Content-Type": "application/javascript",
+                    "Cache-Control": "no-cache",
+                    "Service-Worker-Allowed": "/",
+                },
+            )
+        return web.Response(status=404)
+
+    async def icon_asset(request: web.Request):
+        name = os.path.basename(request.match_info.get("name", ""))
+        path = os.path.join(WEB_DIR, "icons", name)
+        if name and os.path.isfile(path):
+            return web.FileResponse(path, headers={"Cache-Control": "public, max-age=86400"})
+        return web.Response(status=404)
 
     async def logo_asset(_request: web.Request):
         logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "franchino.jpg")
@@ -1566,6 +1784,11 @@ def create_web_app(bot, player_manager) -> web.Application:
             return web.json_response({"ok": False, "error": str(exc)}, status=502)
 
     app.router.add_get("/", index)
+    app.router.add_get("/manifest.webmanifest", manifest_asset)
+    app.router.add_get("/sw.js", sw_asset)
+    app.router.add_get("/icons/{name}", icon_asset)
+    app.router.add_get("/auth", auth_page)
+    app.router.add_post("/auth", auth_submit)
     app.router.add_get("/assets/franchino.jpg", logo_asset)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/play", api_play)

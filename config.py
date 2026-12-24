@@ -18,6 +18,11 @@ SPOTIPY_CLIENT_SECRET = os.getenv("SPOTIPY_CLIENT_SECRET", "").strip() or None
 # API key gratuita (v3 auth): https://www.themoviedb.org/settings/api
 TMDB_API_KEY = os.getenv("TMDB_API_KEY", "").strip()
 
+# PIN di accesso alla dashboard web (opzionale, consigliato: il tunnel la espone
+# pubblicamente). Se impostato, chi apre l'URL inserisce il PIN una volta e ottiene
+# un cookie di 30 giorni. Vuoto = dashboard aperta a chiunque abbia il link.
+WEB_UI_PIN = os.getenv("WEB_UI_PIN", "").strip()
+
 # Volume iniziale (0.0 - 1.0)
 try:
     _raw_vol = float(os.getenv("DEFAULT_VOLUME", "70"))
