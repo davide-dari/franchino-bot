@@ -944,7 +944,9 @@ def create_web_app(bot, player_manager) -> web.Application:
             path = os.path.join(CUSTOM_SFX_DIR, meta["filename"])
             if not os.path.isfile(path):
                 return web.json_response({"ok": False, "error": "File audio mancante"}, status=404)
-            await play_custom_audio_file(player, path, interrupt_music=False)
+            ok = await play_custom_audio_file(player, path, interrupt_music=True, resume=True)
+            if not ok:
+                return web.json_response({"ok": False, "error": "Impossibile riprodurre il suono in vocale"}, status=500)
             label = meta["label"]
             await _notify_discord(player, f"🎙️ Suono custom **{label}** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": label})
@@ -952,7 +954,9 @@ def create_web_app(bot, player_manager) -> web.Application:
             from christmas_utils import generate_champagne_pop_wav
             from player import play_custom_audio_file
             wav_path = await asyncio.to_thread(generate_champagne_pop_wav)
-            await play_custom_audio_file(player, wav_path, interrupt_music=False)
+            ok = await play_custom_audio_file(player, wav_path, interrupt_music=True, resume=True)
+            if not ok:
+                return web.json_response({"ok": False, "error": "Impossibile riprodurre lo spumante in vocale"}, status=500)
             await _notify_discord(player, "🍾 **Stappo Spumante** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": "Stappo Spumante"})
         label = await player.play_sound_effect(key, resume=True)

@@ -109,14 +109,42 @@ def remove_audio_intro_files(guild_id: int | str, user_id: int | str) -> int:
     return removed
 
 
-async def play_custom_audio_file(player, file_path: str, interrupt_music: bool = False) -> bool:
-    """Riproduce un file audio locale (es. intro vocale personalizzata) nel canale vocale."""
+async def play_custom_audio_file(
+    player,
+    file_path: str,
+    interrupt_music: bool = False,
+    resume: bool = True,
+) -> bool:
+    """Riproduce un file audio locale (intro vocale o suono custom soundboard) nel canale vocale."""
+    if not file_path or not os.path.isfile(file_path):
+        logger.warning(f"File audio custom non trovato: '{file_path}'")
+        return False
+
     vc = getattr(player, "voice_client", None)
+    if (not vc or not vc.is_connected()) and getattr(player, "guild", None) is not None:
+        gvc = getattr(player.guild, "voice_client", None)
+        if gvc and gvc.is_connected():
+            vc = gvc
+            player.voice_client = gvc
+
     if not vc or not vc.is_connected():
+        logger.warning("Impossibile riprodurre audio custom: bot non connesso al canale vocale.")
         return False
-    if (player.is_playing() or player.is_paused()) and not interrupt_music:
+
+    if (player.is_playing() or player.is_paused() or vc.is_playing() or vc.is_paused()) and not interrupt_music:
+        logger.info(f"Audio custom '{os.path.basename(file_path)}' saltato: canale occupato (interrupt_music=False).")
         return False
+
     try:
+        was_playing_music = (
+            player.is_playing()
+            and not getattr(player, "_playing_tts", False)
+            and getattr(player, "current", None) is not None
+        )
+        if was_playing_music and getattr(player.current, "stream_url", None) and getattr(player, "_interrupted_song", None) is None:
+            player._interrupted_song = player.current
+            player._interrupted_elapsed = max(0, int(time.monotonic() - getattr(player, "_track_start_monotonic", time.monotonic())))
+
         if vc.is_playing() or vc.is_paused():
             try:
                 if hasattr(vc, "stop_playing"):
@@ -125,13 +153,38 @@ async def play_custom_audio_file(player, file_path: str, interrupt_music: bool =
                     vc.stop()
             except Exception:
                 pass
-            await asyncio.sleep(0.1)
-        source = discord.FFmpegPCMAudio(file_path, options="-vn")
-        transformed = discord.PCMVolumeTransformer(source, volume=min(1.0, getattr(player, "volume", 0.5) + 0.35))
-        vc.play(transformed)
+            for _ in range(10):
+                if not vc.is_playing() and not vc.is_paused():
+                    break
+                await asyncio.sleep(0.03)
+
+        player._playing_tts = True
+        player._is_tts_source = True
+        player._tts_start_time = time.monotonic()
+
+        loop = getattr(getattr(player, "bot", None), "loop", None)
+
+        def _after_custom(err):
+            player._playing_tts = False
+            player._is_tts_source = False
+            if err:
+                logger.warning(f"Errore callback riproduzione audio custom '{file_path}': {err}")
+            if resume and getattr(player, "_interrupted_song", None) and not getattr(player, "_manual_stop", False) and loop:
+                try:
+                    asyncio.run_coroutine_threadsafe(player.resume_interrupted_song(), loop)
+                except Exception as re_err:
+                    logger.warning(f"Errore ripresa brano dopo audio custom: {re_err}")
+
+        source = discord.FFmpegPCMAudio(file_path, options="-vn -af volume=1.4")
+        vol = min(1.0, max(0.80, float(getattr(player, "volume", 0.5)) + 0.30))
+        transformed = discord.PCMVolumeTransformer(source, volume=vol)
+        vc.play(transformed, after=_after_custom)
+        logger.info(f"🔊 Riproduzione audio custom avviata: {os.path.basename(file_path)} (vol={vol:.2f})")
         return True
     except Exception as e:
-        logger.debug(f"Errore riproduzione file intro audio '{file_path}': {e}")
+        player._playing_tts = False
+        player._is_tts_source = False
+        logger.warning(f"Errore riproduzione file audio custom '{file_path}': {e}")
         return False
 
 
@@ -1105,39 +1158,53 @@ class GuildPlayer:
             logger.error(f"Errore generazione effetto sonoro {sfx_key}: {e}")
             return label
 
-        # Se c'è una canzone in riproduzione, salva il punto esatto e interrompila temporaneamente
-        if self.is_playing() and not self._playing_tts:
-            if self.current and self.current.stream_url and self._interrupted_song is None:
+        # Se c'è una canzone o altro audio in riproduzione, ferma temporaneamente
+        if self.voice_client.is_playing() or self.voice_client.is_paused():
+            if self.is_playing() and not self._playing_tts and self.current and self.current.stream_url and self._interrupted_song is None:
                 self._interrupted_song = self.current
                 self._interrupted_elapsed = max(0, int(time.monotonic() - self._track_start_monotonic))
             self._playing_tts = True
+            self._is_tts_source = True
             if hasattr(self.voice_client, "stop_playing"):
                 self.voice_client.stop_playing()
             else:
                 self.voice_client.stop()
-            await asyncio.sleep(0.06)
+            for _ in range(10):
+                if not self.voice_client.is_playing() and not self.voice_client.is_paused():
+                    break
+                await asyncio.sleep(0.03)
 
         done_ev = asyncio.Event()
         self._tts_done_event = done_ev
         self._playing_tts = True
+        self._is_tts_source = True
+        self._tts_start_time = time.monotonic()
 
         def _after_sfx(err):
             self._playing_tts = False
+            self._is_tts_source = False
+            if err:
+                logger.warning(f"Errore callback SFX {sfx_key}: {err}")
             self.bot.loop.call_soon_threadsafe(done_ev.set)
 
         try:
-            source = discord.FFmpegPCMAudio(wav_path, options='-vn -af "volume=1.5"')
-            transformed = discord.PCMVolumeTransformer(source, volume=min(1.0, self.volume + 0.30))
+            source = discord.FFmpegPCMAudio(wav_path, options="-vn -af volume=1.5")
+            vol = min(1.0, max(0.80, float(self.volume) + 0.30))
+            transformed = discord.PCMVolumeTransformer(source, volume=vol)
             self.voice_client.play(transformed, after=_after_sfx)
+            logger.info(f"🔊 SFX avviato: {sfx_key} ({wav_path}, vol={vol:.2f})")
             await asyncio.wait_for(done_ev.wait(), timeout=5.0)
         except asyncio.CancelledError:
             self._playing_tts = False
+            self._is_tts_source = False
             raise
         except Exception as e:
             self._playing_tts = False
-            logger.debug(f"Errore riproduzione SFX {sfx_key}: {e}")
+            self._is_tts_source = False
+            logger.warning(f"Errore riproduzione SFX {sfx_key}: {e}")
         finally:
             self._playing_tts = False
+            self._is_tts_source = False
 
         if resume and self._interrupted_song and not self._manual_stop:
             await self.resume_interrupted_song()
