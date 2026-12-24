@@ -37,9 +37,6 @@ ollama_data/
 # Sono dati locali che si rigenerano: non vanno versionati.
 data/radio_streams.json
 data/franchino_memoria.json
-# Impostazioni locali della sezione Film (contiene la chiave TMDB: mai in git)
-data/films_settings.json
-data/films_settings.json.tmp
 
 # Dataset vocale e modelli addestrati (voce di una persona reale: MAI pubblicare)
 dataset/

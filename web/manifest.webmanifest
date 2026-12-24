@@ -1,7 +1,7 @@
 {
-  "name": "Franchino — Musica, Sport, Film & UO Outlands",
+  "name": "Franchino — Musica, Sport & UO Outlands",
   "short_name": "Franchino",
-  "description": "La dashboard di Franchino: musica, radio, soundboard, sport live, watch party, film e serie TV, UO Outlands e Franchino AI.",
+  "description": "La dashboard di Franchino: musica, radio, soundboard, sport live, watch party, UO Outlands e Franchino AI.",
   "lang": "it",
   "dir": "ltr",
   "start_url": "/",
