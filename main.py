@@ -526,6 +526,11 @@ async def on_ready():
     logger.info(f"Franchino è online come: {bot.user} (ID: {bot.user.id})")
     logger.info(f"Prefisso comandi testuali: {COMMAND_PREFIX}")
     logger.info("Franchino è pronto in console! 🎧 Magia!")
+    try:
+        from web_ui import make_web_app_launcher_view
+        bot.add_view(make_web_app_launcher_view())
+    except Exception as view_err:
+        logger.debug(f"Registrazione WebAppLauncherView saltata: {view_err}")
     logger.info("==========================================")
 
     # 1. Entra SUBITO nel canale vocale se ci sono già persone dentro (prima di qualsiasi altra operazione!)
@@ -3011,12 +3016,8 @@ async def web_cmd(ctx: commands.Context):
 
 
 async def _send_web_dashboard(ctx: commands.Context):
-    from web_ui import build_web_ui_url_for_user
+    from web_ui import build_web_ui_url_for_user, make_web_app_launcher_view
     author = getattr(ctx, "author", None)
-    url = build_web_ui_url_for_user(
-        user_id=getattr(author, "id", None),
-        user_name=getattr(author, "display_name", None) or getattr(author, "name", None),
-    )
     embed = discord.Embed(
         title="📱 Franchino App • Lettore Web Spotify Style",
         description=(
@@ -3027,10 +3028,19 @@ async def _send_web_dashboard(ctx: commands.Context):
         ),
         color=0x1DB954,
     )
-    embed.set_footer(text="Franchino Web App • Premi il pulsante qui sotto per entrare!")
-    view = discord.ui.View()
-    view.add_item(discord.ui.Button(label="📱 Apri Franchino App", url=url, style=discord.ButtonStyle.link))
-    await ctx.send(embed=embed, view=view)
+    embed.set_footer(text="Franchino Web App • Premi il pulsante qui sotto per entrare già riconosciuto!")
+    if getattr(ctx, "interaction", None) is not None:
+        # Slash command (/app, /web): risposta effimera 1-click già personalizzata sull'utente
+        url = build_web_ui_url_for_user(
+            user_id=getattr(author, "id", None),
+            user_name=getattr(author, "display_name", None) or getattr(author, "name", None),
+        )
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="📱 Apri Franchino App", url=url, style=discord.ButtonStyle.link))
+        await ctx.send(embed=embed, view=view, ephemeral=True)
+    else:
+        # Comando testuale pubblico (!app, !web): bottone persistente che riconosce chiunque lo clicchi
+        await ctx.send(embed=embed, view=make_web_app_launcher_view())
     if ctx.guild:
         player = player_manager.get_player(ctx.guild)
         if player.voice_client and player.voice_client.is_connected():

@@ -63,16 +63,14 @@ async def try_handle_new_voice_command(
             cmd_no_wake,
         )
     ):
-        from web_ui import build_web_ui_url_for_user
-        url = build_web_ui_url_for_user(user_id=getattr(user, "id", None), user_name=uname)
+        from web_ui import make_web_app_launcher_view
         logger.info("📱 Comando vocale Web App attivato da %s (cmd='%s', norm='%s')", uname, cmd_lower, cmd_no_wake)
         embed = discord.Embed(
             title="📱 Franchino App • Lettore Web Spotify Style",
-            description="Premi il pulsante qui sotto per aprire l'interfaccia web completa!",
+            description="Premi il pulsante qui sotto per aprire l'interfaccia web già riconosciuto con il tuo profilo Discord!",
             color=0x1DB954,
         )
-        view = discord.ui.View()
-        view.add_item(discord.ui.Button(label="📱 Apri Franchino App", url=url, style=discord.ButtonStyle.link))
+        view = make_web_app_launcher_view()
         await sink._notify_channel(embed=embed, view=view)
         _speak("Ti ho messo in chat il pulsante per aprire l'app web di Franchino!")
         return True

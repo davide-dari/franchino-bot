@@ -96,6 +96,44 @@ def build_web_ui_url_for_user(user_id: Any = None, user_name: Optional[str] = No
     return f"{base}{sep}{urllib.parse.urlencode(params)}"
 
 
+def make_web_app_launcher_view():
+    """
+    Crea una View persistente Discord con bottone interattivo:
+    chiunque la clicchi viene riconosciuto AUTOMATICAMENTE come sé stesso
+    (e riceve in risposta effimera/privata il proprio pulsante diretto).
+    """
+    import discord
+
+    class WebAppLauncherView(discord.ui.View):
+        def __init__(self):
+            super().__init__(timeout=None)
+
+        @discord.ui.button(
+            label="📱 Apri Franchino App",
+            style=discord.ButtonStyle.success,
+            custom_id="franchino:open_web_app",
+        )
+        async def open_app_cb(self, interaction: discord.Interaction, _button: discord.ui.Button):
+            u = interaction.user
+            uname = getattr(u, "display_name", None) or getattr(u, "name", None) or "Utente"
+            personal_url = build_web_ui_url_for_user(user_id=getattr(u, "id", None), user_name=uname)
+            personal_view = discord.ui.View()
+            personal_view.add_item(
+                discord.ui.Button(
+                    label=f"📱 Entra come {uname[:40]}",
+                    url=personal_url,
+                    style=discord.ButtonStyle.link,
+                )
+            )
+            await interaction.response.send_message(
+                f"Ciao **{uname}**! Premi qui sotto per entrare già riconosciuto con i tuoi gusti e la tua Top:",
+                view=personal_view,
+                ephemeral=True,
+            )
+
+    return WebAppLauncherView()
+
+
 MUSIC_CATEGORIES: List[Dict[str, str]] = [
     {"key": "pop", "label": "Pop", "emoji": "🎤", "query": "top pop hits playlist"},
     {"key": "rock", "label": "Rock", "emoji": "🎸", "query": "best rock classics"},

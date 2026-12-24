@@ -159,6 +159,5 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await try_handle_new_voice_command(sink, user, phrase, phrase), f"Failed for: {phrase}")
             kwargs = sink._notify_channel.call_args.kwargs
             self.assertIn("view", kwargs)
-            self.assertTrue(kwargs["view"].children[0].url.startswith(get_web_ui_url()))
-            self.assertIn("u=Davide", kwargs["view"].children[0].url)
+            self.assertEqual(kwargs["view"].children[0].custom_id, "franchino:open_web_app")
             self.assertNotIn("http", kwargs["embed"].description or "")

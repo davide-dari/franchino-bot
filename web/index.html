@@ -644,6 +644,9 @@ function initUserIdentity() {
   const quid = params.get('uid');
   if (qu) localStorage.setItem('franchino_user_name', qu.trim());
   if (quid) localStorage.setItem('franchino_user_id', quid.trim());
+  if ((qu || quid) && window.history && window.history.replaceState) {
+    window.history.replaceState({}, document.title, window.location.pathname);
+  }
   renderUserPill();
 }
 function getCurrentUser() {
