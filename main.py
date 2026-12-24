@@ -3015,9 +3015,9 @@ async def web_cmd(ctx: commands.Context):
     await _send_web_dashboard(ctx)
 
 
-@bot.hybrid_command(name="suono", aliases=["audio", "sound"], description="Avvia un suono o un audio registrato dalla Soundboard di Franchino")
+@bot.hybrid_command(name="playaudio", aliases=["avvia_audio", "sfx_custom"], description="Avvia un suono o un audio registrato dalla Soundboard di Franchino")
 @discord.app_commands.describe(nome="Nome del suono o dell'audio registrato nella Soundboard")
-async def suono_cmd(ctx: commands.Context, *, nome: str):
+async def playaudio_cmd(ctx: commands.Context, *, nome: str):
     if not ctx.guild:
         await ctx.send("⚠️ Usa questo comando in un server Discord.")
         return
