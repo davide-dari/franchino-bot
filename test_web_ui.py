@@ -299,3 +299,105 @@ class TestWebPwaPinAndOpenGraph(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(r.status, 200)
                 r_api = await client.get("/api/state")
                 self.assertEqual(r_api.status, 200)
+
+
+class TestWebExtras(unittest.IsolatedAsyncioTestCase):
+    """Test per i 6 nuovi moduli: stato vocale, quiz, intro, playlist, market alerts, sondaggi."""
+
+    def _make_mock(self):
+        member = SimpleNamespace(
+            id=99, display_name="Marco", name="marco", bot=False,
+            voice=SimpleNamespace(self_mute=False, mute=False, self_deaf=True, deaf=False),
+        )
+        vc = SimpleNamespace(
+            is_connected=lambda: True,
+            channel=SimpleNamespace(name="PVP", members=[member]),
+        )
+        player = SimpleNamespace(
+            voice_client=vc, current=None, queue=deque(), volume=0.5,
+            loop_mode="off", autoplay=False, audio_effect="off",
+            _track_start_monotonic=0.0,
+            is_playing=lambda: False, is_paused=lambda: False,
+            get_favorites=lambda: [],
+            text_channel=SimpleNamespace(id=111, send=AsyncMock()),
+            source_manager=SimpleNamespace(resolve_url_or_query=AsyncMock(return_value=[])),
+            add_songs=AsyncMock(),
+        )
+        guild = SimpleNamespace(id=777, name="Solo Noi", voice_client=vc, members=[member])
+        bot = SimpleNamespace(guilds=[guild], commands=[])
+        pm = SimpleNamespace(get_player=lambda _g: player)
+        return bot, pm, player
+
+    async def test_voice_members_and_extra_apis(self):
+        import os, tempfile
+        import web_extras
+
+        bot, pm, _ = self._make_mock()
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(web_extras, "PLAYLISTS_FILE", os.path.join(tmp, "pl.json")), \
+                 patch.object(web_extras, "MARKET_ALERTS_FILE", os.path.join(tmp, "ma.json")), \
+                 patch.object(web_extras, "POLLS_FILE", os.path.join(tmp, "polls.json")):
+                app = create_web_app(bot, pm)
+                async with TestClient(TestServer(app)) as client:
+                    # 1. voice_members in /api/state
+                    rs = await client.get("/api/state")
+                    self.assertEqual(rs.status, 200)
+                    st = await rs.json()
+                    self.assertEqual(len(st["voice_members"]), 1)
+                    self.assertEqual(st["voice_members"][0]["name"], "Marco")
+                    self.assertTrue(st["voice_members"][0]["deafened"])
+
+                    # 2. Quiz
+                    rq = await client.get("/api/quiz/question")
+                    self.assertEqual(rq.status, 200)
+                    q = await rq.json()
+                    self.assertTrue(q["ok"])
+                    self.assertGreaterEqual(len(q["options"]), 2)
+
+                    # 3. Playlists CRUD
+                    rc = await client.post("/api/playlists/create", json={"name": "PVP Night", "user_name": "Marco"})
+                    self.assertEqual(rc.status, 200)
+                    pl_id = (await rc.json())["playlist"]["id"]
+
+                    ra = await client.post("/api/playlists/add", json={"id": pl_id, "title": "Rock", "query": "rock song"})
+                    self.assertEqual(ra.status, 200)
+                    self.assertEqual(len((await ra.json())["playlist"]["tracks"]), 1)
+
+                    rr = await client.post("/api/playlists/rename", json={"id": pl_id, "name": "Guild Night"})
+                    self.assertEqual(rr.status, 200)
+                    self.assertEqual((await rr.json())["playlists"][0]["name"], "Guild Night")
+
+                    rd = await client.post("/api/playlists/delete", json={"id": pl_id})
+                    self.assertEqual(rd.status, 200)
+                    self.assertEqual(len((await rd.json())["playlists"]), 0)
+
+                    # 4. UO Market Alerts CRUD
+                    rm = await client.post("/api/uo/market_alerts/add", json={"item": "Aspect Core", "max_price": 1200})
+                    self.assertEqual(rm.status, 200)
+                    aid = (await rm.json())["alert"]["id"]
+                    rl = await client.get("/api/uo/market_alerts")
+                    self.assertEqual(len((await rl.json())["alerts"]), 1)
+                    rdel = await client.post("/api/uo/market_alerts/delete", json={"id": aid})
+                    self.assertEqual(len((await rdel.json())["alerts"]), 0)
+
+                    # 5. Polls create / vote / close / delete
+                    rp = await client.post("/api/polls/create", json={"question": "Stasera?", "options": ["UO", "LoL"], "user_name": "Marco"})
+                    self.assertEqual(rp.status, 200)
+                    pid = (await rp.json())["poll"]["id"]
+
+                    rv = await client.post("/api/polls/vote", json={"id": pid, "option": 0, "user_name": "Marco"})
+                    self.assertEqual(rv.status, 200)
+                    self.assertEqual(len((await rv.json())["poll"]["options"][0]["votes"]), 1)
+
+                    rcl = await client.post("/api/polls/close", json={"id": pid})
+                    self.assertEqual(rcl.status, 200)
+                    self.assertTrue((await rcl.json())["polls"][0]["closed"])
+
+                    rpdel = await client.post("/api/polls/delete", json={"id": pid})
+                    self.assertEqual(rpdel.status, 200)
+                    self.assertEqual(len((await rpdel.json())["polls"]), 0)
+
+                    # 6. HTML contiene tutte le nuove sezioni
+                    html = await (await client.get("/")).text()
+                    for marker in ("voiceMembersBar", "screen-quiz", "screen-polls", "screen-intro", "serverPlaylistsOut", "mktAlertsOut"):
+                        self.assertIn(marker, html)

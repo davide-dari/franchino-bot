@@ -412,11 +412,24 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
         if not getattr(m, "bot", False)
     ][:60]
 
+    voice_members = []
+    if is_conn and getattr(vc, "channel", None):
+        for vm in list(getattr(vc.channel, "members", []) or []):
+            vs = getattr(vm, "voice", None)
+            voice_members.append({
+                "id": str(getattr(vm, "id", "")),
+                "name": getattr(vm, "display_name", None) or getattr(vm, "name", ""),
+                "is_bot": bool(getattr(vm, "bot", False)),
+                "muted": bool(getattr(vs, "mute", False) or getattr(vs, "self_mute", False)) if vs else False,
+                "deafened": bool(getattr(vs, "deaf", False) or getattr(vs, "self_deaf", False)) if vs else False,
+            })
+
     return {
         "guild_id": str(guild.id),
         "guild_name": guild.name,
         "guilds": guilds_list,
         "members": members_list,
+        "voice_members": voice_members,
         "connected": is_conn,
         "channel_name": getattr(getattr(vc, "channel", None), "name", "") if is_conn else "",
         "is_playing": is_playing,
@@ -1475,6 +1488,9 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/where", api_where)
     app.router.add_post("/api/ask", api_ask)
     app.router.add_get("/api/capabilities", api_capabilities)
+
+    from web_extras import register_extra_routes
+    register_extra_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
     return app
 
 

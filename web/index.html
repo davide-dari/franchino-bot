@@ -205,6 +205,41 @@
   .g-xmas { background: linear-gradient(135deg, #e74c3c, #8e1c14); }
   .g-dove { background: linear-gradient(135deg, #3498db, #1d5fa7); }
   .g-ai { background: linear-gradient(135deg, #a55eea, #5f27cd); }
+  .g-quiz { background: linear-gradient(135deg, #8e44ad, #3498db); }
+  .g-poll { background: linear-gradient(135deg, #00b4db, #0083b0); }
+  .g-intro { background: linear-gradient(135deg, #f7971e, #ffd200); }
+  .vc-bar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 10px 12px; margin-bottom: 14px;
+  }
+  .vc-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255,255,255,.08); border-radius: 99px;
+    padding: 4px 10px; font-size: 12px; font-weight: 600;
+  }
+  .vc-pill.bot { background: rgba(29,185,84,.18); color: var(--green); }
+  .poll-opt-btn {
+    position: relative; width: 100%; text-align: left; overflow: hidden;
+    background: rgba(255,255,255,.06); border: 1px solid var(--border);
+    color: var(--text); border-radius: 10px; padding: 9px 12px; margin-bottom: 6px;
+    cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px;
+  }
+  .poll-opt-btn:hover { background: rgba(255,255,255,.11); }
+  .poll-opt-fill {
+    position: absolute; left: 0; top: 0; bottom: 0;
+    background: rgba(29,185,84,.28); z-index: 0; transition: width .3s ease;
+  }
+  .poll-opt-btn span { position: relative; z-index: 1; }
+  .quiz-opt-btn {
+    width: 100%; text-align: left; background: rgba(255,255,255,.07);
+    border: 1px solid var(--border); color: var(--text); border-radius: 10px;
+    padding: 11px 14px; margin-bottom: 8px; cursor: pointer; font-size: 13.5px; font-weight: 600;
+  }
+  .quiz-opt-btn:hover:not(:disabled) { background: rgba(255,255,255,.14); }
+  .quiz-opt-btn.ok { background: rgba(29,185,84,.35); border-color: var(--green); }
+  .quiz-opt-btn.ko { background: rgba(231,76,60,.35); border-color: #e74c3c; }
 
   /* Spotify-style Music Player */
   .player-art-wrap {
@@ -555,6 +590,9 @@
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni">🎵</span>Musica</button>
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
+    <button class="side-nav" data-app="quiz" onclick="openApp('quiz')"><span class="ni">🎮</span>Quiz Live</button>
+    <button class="side-nav" data-app="polls" onclick="openApp('polls')"><span class="ni">🗳️</span>Sondaggi</button>
+    <button class="side-nav" data-app="intro" onclick="openApp('intro')"><span class="ni">🎙️</span>Intro Vocali</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
   </aside>
   <div class="main-col">
@@ -645,7 +683,15 @@
         <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
         <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
         <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
+        <button class="app-tile" onclick="openApp('quiz')"><div class="app-icon g-quiz">🎮</div><span class="app-label">Quiz Live</span></button>
+        <button class="app-tile" onclick="openApp('polls')"><div class="app-icon g-poll">🗳️</div><span class="app-label">Sondaggi</span></button>
+        <button class="app-tile" onclick="openApp('intro')"><div class="app-icon g-intro">🎙️</div><span class="app-label">Intro Vocali</span></button>
         <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo" style="background:linear-gradient(135deg,#2a2117,#14110c);padding:10px"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:100%;height:100%;object-fit:contain"></div><span class="app-label">UO Outlands</span></button>
+      </div>
+
+      <div class="vc-bar" id="voiceMembersBar">
+        <span class="muted" style="font-size:12px">🎧 In vocale:</span>
+        <span class="muted" style="font-size:12px">Nessuno connesso</span>
       </div>
 
       <div class="ai-shell">
@@ -802,6 +848,15 @@
         </div>
         <div class="sp-sec-head"><h3>💿 Playlist &amp; Mood</h3></div>
         <div class="playlist-grid" id="playlistsGrid"></div>
+
+        <div class="sp-sec-head" style="margin-top:20px"><h3>📋 Playlist del Server</h3></div>
+        <div class="card" style="background:#181818">
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="newPlName" placeholder="Nome nuova playlist (es. Serata PVP)..." onkeydown="if(event.key==='Enter')createServerPlaylist()">
+            <button class="btn" onclick="createServerPlaylist()">+ Crea</button>
+          </div>
+          <div id="serverPlaylistsOut" class="muted">Caricamento playlist...</div>
+        </div>
       </div>
 
       <!-- TAB 4: CLASSIFICHE & RIASSUNTO DELL'ANNO (ex Top & Wrapped) -->
@@ -959,6 +1014,90 @@
           <button class="btn" onclick="searchUoVendor()">Cerca</button>
         </div>
         <div class="card" id="uoVendorOut"><div class="muted">Inserisci il nome di un oggetto per cercarlo nei vendor dei giocatori.</div></div>
+
+        <div class="card" style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+            <h3 style="margin:0">🔔 Allarmi Prezzo Market</h3>
+            <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="checkMarketAlerts()">↻ Controlla ora</button>
+          </div>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="mktAlertItem" placeholder="Oggetto (es. Aspect Core)" style="flex:2">
+            <input type="number" id="mktAlertPrice" placeholder="Max gp" min="1" style="flex:1;max-width:110px">
+            <button class="btn" onclick="addMarketAlert()">+ Avvisa</button>
+          </div>
+          <div id="mktAlertsOut" class="muted">Nessun allarme attivo.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- APP: QUIZ LIVE -->
+    <div class="screen" id="screen-quiz">
+      <div class="sec-title">🎮 Quiz Live</div>
+      <div class="chips" id="quizCats" style="margin-bottom:12px">
+        <button class="chip active" onclick="loadQuizQuestion('', this)">🎲 Tutti</button>
+        <button class="chip" onclick="loadQuizQuestion('musica', this)">🎵 Musica</button>
+        <button class="chip" onclick="loadQuizQuestion('calcio', this)">⚽ Calcio</button>
+        <button class="chip" onclick="loadQuizQuestion('outlands', this)">⚔️ Outlands</button>
+      </div>
+      <div class="card" id="quizCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span class="pill" id="quizCatBadge">Quiz</span>
+          <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="loadQuizQuestion(_quizCat)">↻ Nuova domanda</button>
+        </div>
+        <h3 id="quizQuestion" style="margin:4px 0 12px;font-size:16px">Caricamento domanda...</h3>
+        <div id="quizOptions"></div>
+        <div id="quizFeedback" class="muted" style="margin-top:8px"></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3>🏆 Classifica Quiz del Server</h3>
+        <div id="quizLeaderboard" class="muted">Caricamento classifica...</div>
+      </div>
+    </div>
+
+    <!-- APP: SONDAGGI LIVE -->
+    <div class="screen" id="screen-polls">
+      <div class="sec-title">🗳️ Sondaggi Live</div>
+      <div class="card" style="margin-bottom:12px">
+        <h3>➕ Nuovo Sondaggio</h3>
+        <div class="search-box" style="margin-bottom:8px">
+          <input type="text" id="pollQuestion" placeholder="Domanda (es. Che gioco facciamo stasera?)">
+        </div>
+        <div class="search-box" style="margin-bottom:8px">
+          <input type="text" id="pollOptions" placeholder="Opzioni separate da virgola (es. UO, LoL, CS2)">
+          <button class="btn" onclick="createPoll()">Crea</button>
+        </div>
+        <div class="muted" style="font-size:11px">Quando crei o chiudi un sondaggio, Franchino invia un riepilogo su Discord.</div>
+      </div>
+      <div id="pollsList" class="muted">Caricamento sondaggi...</div>
+    </div>
+
+    <!-- APP: INTRO VOCALI -->
+    <div class="screen" id="screen-intro">
+      <div class="sec-title">🎙️ Intro Vocali</div>
+      <div class="card" style="margin-bottom:12px">
+        <h3>La tua Intro attuale</h3>
+        <div id="introCurrentBox" class="muted">Caricamento...</div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <button class="btn" onclick="testIntro()">▶ Prova in vocale</button>
+          <button class="btn red" onclick="clearIntro()">🗑️ Rimuovi</button>
+        </div>
+      </div>
+      <div class="card" style="margin-bottom:12px">
+        <h3>💬 Intro testuale (lettura vocale)</h3>
+        <div class="search-box">
+          <input type="text" id="introPhraseInput" placeholder="Es. È arrivato {user}, fate largo!">
+          <button class="btn" onclick="saveTextIntro()">Salva</button>
+        </div>
+        <div class="muted" style="font-size:11px">Usa <code>{user}</code> per inserire il tuo nome automaticamente.</div>
+      </div>
+      <div class="card">
+        <h3>🎙️ Intro Audio (registra o carica file)</h3>
+        <div class="search-box" style="margin-bottom:8px">
+          <button class="btn red" id="introRecBtn" onclick="toggleIntroRecord()">🎙️ Registra</button>
+          <input type="file" id="introFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="flex:1;font-size:11px;color:var(--muted)">
+          <button class="btn" onclick="uploadIntroAudio()">Carica</button>
+        </div>
+        <audio id="introPreview" controls style="display:none;width:100%;height:34px"></audio>
       </div>
     </div>
 
@@ -1059,10 +1198,13 @@ function openApp(id) {
   document.querySelectorAll('.side-nav').forEach(b => b.classList.toggle('active', b.dataset.app === id));
   const isDesktop = window.innerWidth >= 900;
   document.getElementById('miniDock').style.display = (!isDesktop && id === 'music') ? 'none' : 'flex';
-  if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); }
+  if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); loadServerPlaylists(); }
   if (id === 'sfx') loadSfx();
   if (id === 'sport') loadSports();
-  if (id === 'uo') loadAlerts();
+  if (id === 'quiz') { loadQuizQuestion(_quizCat); loadQuizLeaderboard(); }
+  if (id === 'polls') loadPolls();
+  if (id === 'intro') loadIntro();
+  if (id === 'uo') { loadAlerts(); loadMarketAlerts(); }
   // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
   try {
     const url = new URL(window.location.href);
@@ -1127,6 +1269,21 @@ async function refreshState() {
     document.getElementById('queueList').innerHTML = q.length
       ? q.map((item, i) => `<div class="row-item"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${item.title}</span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="ctrl('remove_queue',${i})">✕</button></div>`).join('')
       : 'La coda è vuota.';
+
+    // Stato Canale Vocale in Home
+    const vcBar = document.getElementById('voiceMembersBar');
+    if (vcBar) {
+      const vm = s.voice_members || [];
+      if (!s.connected || !vm.length) {
+        vcBar.innerHTML = `<span class="muted" style="font-size:12px">🎧 In vocale: Nessuno connesso</span>`;
+      } else {
+        vcBar.innerHTML = `<span class="muted" style="font-size:12px">🎧 <b>${_esc(s.channel_name || 'Vocale')}</b> (${vm.length}):</span>` +
+          vm.map(m => {
+            const st = m.is_bot ? '🤖' : (m.deafened ? '🎧🔇' : (m.muted ? '🔇' : '🎙️'));
+            return `<span class="vc-pill${m.is_bot?' bot':''}">${st} ${_esc(m.name)}</span>`;
+          }).join('');
+      }
+    }
 
     renderProgress();
   } catch (e) {}
@@ -1243,6 +1400,7 @@ function openMusicTab(tab, btnEl) {
   document.querySelectorAll('#spTabs .chip').forEach(c => c.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
   if (tab === 'radio') loadRadiosIntoMusic();
+  if (tab === 'playlists') loadServerPlaylists();
   if (tab === 'stats') loadTop();
 }
 
@@ -1639,6 +1797,7 @@ function openUoTab(tab, btnEl) {
   document.querySelectorAll('#uoTabs .chip').forEach(c => c.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
   if (tab === 'alerts') loadAlerts();
+  if (tab === 'vendor') loadMarketAlerts();
   if (tab === 'builds' && document.getElementById('uoBuildsOut').textContent.includes('Caricamento')) searchUoBuilds();
   if (tab === 'scripts' && document.getElementById('uoScriptsOut').textContent.includes('Caricamento')) searchUoScripts();
   if (tab === 'news' && document.getElementById('uoStatusOut').textContent.includes('Caricamento')) loadUoStatus();
@@ -1827,6 +1986,340 @@ function toggleAiMic() {
 async function loadCaps() {
   const r = await api('/api/capabilities');
   document.getElementById('capsList').innerHTML = (r.sections||[]).map(s => `<div style="margin-bottom:8px"><b>${s.title}</b><br>${s.body.replace(/\n/g,'<br>')}</div>`).join('');
+}
+
+function _esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ---------- 1. 🎮 QUIZ LIVE ----------
+let _quizCat = '';
+let _quizId = null;
+async function loadQuizQuestion(cat, btnEl) {
+  if (cat !== undefined) _quizCat = cat;
+  if (btnEl) {
+    document.querySelectorAll('#quizCats .chip').forEach(c => c.classList.remove('active'));
+    btnEl.classList.add('active');
+  }
+  const qEl = document.getElementById('quizQuestion');
+  const oEl = document.getElementById('quizOptions');
+  const fEl = document.getElementById('quizFeedback');
+  qEl.textContent = 'Caricamento domanda...';
+  oEl.innerHTML = '';
+  fEl.textContent = '';
+  const url = '/api/quiz/question' + (_quizCat ? '?category=' + encodeURIComponent(_quizCat) : '');
+  const r = await api(url);
+  if (!r.ok) { qEl.textContent = r.error || 'Errore quiz'; return; }
+  _quizId = r.id;
+  document.getElementById('quizCatBadge').textContent = (r.category || 'quiz').toUpperCase();
+  qEl.textContent = r.question;
+  oEl.innerHTML = (r.options || []).map((opt, idx) =>
+    `<button class="quiz-opt-btn" onclick="answerQuiz(${idx}, this)">${_esc(opt)}</button>`
+  ).join('');
+}
+async function answerQuiz(choice, btnEl) {
+  if (!_quizId) return;
+  const u = getCurrentUser();
+  const btns = document.querySelectorAll('#quizOptions .quiz-opt-btn');
+  btns.forEach(b => b.disabled = true);
+  const r = await api('/api/quiz/answer', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ id: _quizId, choice, user_id: u.user_id, user_name: u.user_name || 'Ospite' })
+  });
+  const fEl = document.getElementById('quizFeedback');
+  if (!r.ok) { fEl.textContent = r.error || 'Errore'; return; }
+  if (btns[r.answer_index]) btns[r.answer_index].classList.add('ok');
+  if (!r.correct && btnEl) btnEl.classList.add('ko');
+  fEl.innerHTML = r.correct
+    ? `✅ <b>Esatto!</b> Punto aggiunto in classifica.`
+    : `❌ Risposta sbagliata. Quella giusta era: <b>${_esc(r.answer_text)}</b>`;
+  loadQuizLeaderboard();
+}
+async function loadQuizLeaderboard() {
+  const el = document.getElementById('quizLeaderboard');
+  const r = await api('/api/quiz/leaderboard');
+  const list = r.leaders || [];
+  el.innerHTML = list.length
+    ? list.map((l, i) => `<div class="row-item"><span>${i+1}. <b>${_esc(l.user_name || l.name || 'Utente')}</b></span><span class="pill">${l.score ?? l.points ?? 0} pt</span></div>`).join('')
+    : 'Ancora nessun punteggio. Rispondi al primo quiz!';
+}
+
+// ---------- 2. 🗳️ SONDAGGI LIVE ----------
+async function loadPolls() {
+  const el = document.getElementById('pollsList');
+  const r = await api('/api/polls');
+  renderPolls(r.polls || []);
+}
+function renderPolls(polls) {
+  const el = document.getElementById('pollsList');
+  if (!polls.length) { el.innerHTML = '<div class="card"><div class="muted">Nessun sondaggio attivo. Creane uno qui sopra!</div></div>'; return; }
+  el.innerHTML = polls.map(p => {
+    const total = (p.options || []).reduce((acc, o) => acc + (o.votes || []).length, 0);
+    const optsHtml = (p.options || []).map((o, idx) => {
+      const cnt = (o.votes || []).length;
+      const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+      return `<button class="poll-opt-btn" ${p.closed?'disabled':''} onclick="votePoll('${_esc(p.id)}', ${idx})">
+        <div class="poll-opt-fill" style="width:${pct}%"></div>
+        <span>${_esc(o.text)}</span>
+        <span><b>${cnt}</b> (${pct}%)</span>
+      </button>`;
+    }).join('');
+    const badge = p.closed ? '<span class="pill">Chiuso</span>' : '<span class="pill" style="color:var(--green)">Attivo</span>';
+    return `<div class="card" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <h3 style="margin:0">${_esc(p.question)}</h3>${badge}
+      </div>
+      <div class="muted" style="font-size:11px;margin-bottom:8px">Di ${_esc(p.created_by || 'Console')} • ${total} voti</div>
+      ${optsHtml}
+      <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
+        ${p.closed ? '' : `<button class="btn sec" style="padding:4px 10px;font-size:11px" onclick="closePoll('${_esc(p.id)}')">🏁 Chiudi</button>`}
+        <button class="btn red" style="padding:4px 10px;font-size:11px" onclick="deletePoll('${_esc(p.id)}')">🗑️ Elimina</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function createPoll() {
+  const question = document.getElementById('pollQuestion').value.trim();
+  const options = document.getElementById('pollOptions').value.split(',').map(x => x.trim()).filter(Boolean);
+  if (!question || options.length < 2) { toast('Inserisci domanda e almeno 2 opzioni', true); return; }
+  const u = getCurrentUser();
+  const r = await api('/api/polls/create', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ question, options, user_name: u.user_name || 'Console' })
+  });
+  if (!r.ok) { toast(r.error || 'Errore', true); return; }
+  document.getElementById('pollQuestion').value = '';
+  document.getElementById('pollOptions').value = '';
+  toast('🗳️ Sondaggio pubblicato!');
+  renderPolls(r.polls || []);
+}
+async function votePoll(id, option) {
+  const u = getCurrentUser();
+  const r = await api('/api/polls/vote', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ id, option, user_name: u.user_name || 'Ospite' })
+  });
+  if (!r.ok) { toast(r.error || 'Errore', true); return; }
+  renderPolls(r.polls || []);
+}
+async function closePoll(id) {
+  const r = await api('/api/polls/close', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  if (r.ok) { toast('🏁 Sondaggio chiuso e inviato su Discord!'); renderPolls(r.polls || []); }
+}
+async function deletePoll(id) {
+  const r = await api('/api/polls/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  if (r.ok) renderPolls(r.polls || []);
+}
+
+// ---------- 3. 🎙️ INTRO VOCALI ----------
+let _introRec = null;
+let _introChunks = [];
+let _introBlob = null;
+async function loadIntro() {
+  const u = getCurrentUser();
+  const box = document.getElementById('introCurrentBox');
+  if (!u.user_id || u.user_id === '0') {
+    box.innerHTML = '⚠️ Seleziona prima il tuo profilo utente in alto per gestire la tua intro.';
+    return;
+  }
+  const r = await api('/api/intro/get?user_id=' + encodeURIComponent(u.user_id));
+  if (r.kind === 'audio') {
+    box.innerHTML = `🎙️ Intro <b>audio</b> attiva: <code>${_esc(r.value)}</code>`;
+  } else if (r.kind === 'text') {
+    box.innerHTML = `💬 Intro <b>testuale</b>: <i>"${_esc(r.value)}"</i>`;
+    document.getElementById('introPhraseInput').value = r.value;
+  } else {
+    box.innerHTML = r.error ? _esc(r.error) : 'Nessuna intro configurata.';
+  }
+}
+async function saveTextIntro() {
+  const u = getCurrentUser();
+  const phrase = document.getElementById('introPhraseInput').value.trim();
+  const r = await api('/api/intro/save', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ user_id: u.user_id, user_name: u.user_name, phrase })
+  });
+  if (!r.ok) { toast(r.error || 'Errore', true); return; }
+  toast('💾 Intro salvata!');
+  loadIntro();
+}
+async function toggleIntroRecord() {
+  const btn = document.getElementById('introRecBtn');
+  if (_introRec && _introRec.state === 'recording') {
+    _introRec.stop();
+    btn.textContent = '🎙️ Registra';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    _introChunks = [];
+    _introRec = new MediaRecorder(stream);
+    _introRec.ondataavailable = e => { if (e.data.size > 0) _introChunks.push(e.data); };
+    _introRec.onstop = () => {
+      _introBlob = new Blob(_introChunks, { type: 'audio/webm' });
+      const prev = document.getElementById('introPreview');
+      prev.src = URL.createObjectURL(_introBlob);
+      prev.style.display = 'block';
+      stream.getTracks().forEach(t => t.stop());
+      toast('Audio pronto! Premi "Carica" per salvarlo.');
+    };
+    _introRec.start();
+    btn.textContent = '⏹ Stop';
+  } catch (e) {
+    toast('Permesso microfono negato', true);
+  }
+}
+async function uploadIntroAudio() {
+  const u = getCurrentUser();
+  if (!u.user_id || u.user_id === '0') { toast('Seleziona il tuo profilo in alto', true); return; }
+  const fInp = document.getElementById('introFileInput');
+  const file = (fInp.files && fInp.files[0]) || _introBlob;
+  if (!file) { toast('Registra un audio o scegli un file prima', true); return; }
+  const fd = new FormData();
+  fd.append('user_id', u.user_id);
+  fd.append('user_name', u.user_name || 'Utente');
+  fd.append('file', file, file.name || 'intro.webm');
+  const res = await fetch('/api/intro/upload', { method: 'POST', body: fd });
+  const r = await res.json();
+  if (!r.ok) { toast(r.error || 'Errore upload', true); return; }
+  _introBlob = null; fInp.value = '';
+  document.getElementById('introPreview').style.display = 'none';
+  toast('🎙️ Intro audio caricata!');
+  loadIntro();
+}
+async function testIntro() {
+  const u = getCurrentUser();
+  const r = await api('/api/intro/test', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ user_id: u.user_id, user_name: u.user_name })
+  });
+  toast(r.ok ? '▶️ Riproduzione intro in vocale!' : (r.error || 'Errore'), !r.ok);
+}
+async function clearIntro() {
+  const u = getCurrentUser();
+  const r = await api('/api/intro/clear', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ user_id: u.user_id })
+  });
+  if (r.ok) { toast('🗑️ Intro rimossa'); document.getElementById('introPhraseInput').value = ''; loadIntro(); }
+}
+
+// ---------- 4. 📋 PLAYLIST DEL SERVER ----------
+async function loadServerPlaylists() {
+  const el = document.getElementById('serverPlaylistsOut');
+  if (!el) return;
+  const r = await api('/api/playlists');
+  renderServerPlaylists(r.playlists || []);
+}
+function renderServerPlaylists(pls) {
+  const el = document.getElementById('serverPlaylistsOut');
+  if (!el) return;
+  if (!pls.length) { el.innerHTML = 'Nessuna playlist del server ancora creata.'; return; }
+  el.innerHTML = pls.map(p => {
+    const tracks = (p.tracks || []).map((t, i) =>
+      `<div class="row-item" style="padding:5px 0"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${_esc(t.title)}</span><button class="btn sec" style="padding:2px 7px;font-size:10px" onclick="removePlTrack('${_esc(p.id)}',${i})">✕</button></div>`
+    ).join('');
+    return `<div style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+        <b style="flex:1;font-size:14px">${_esc(p.name)}</b>
+        <button class="btn" style="padding:4px 10px;font-size:11px" onclick="playServerPlaylist('${_esc(p.id)}')">▶ Avvia</button>
+        <button class="btn sec" style="padding:4px 8px;font-size:11px" onclick="renameServerPlaylist('${_esc(p.id)}','${_esc(p.name)}')">✏️</button>
+        <button class="btn red" style="padding:4px 8px;font-size:11px" onclick="deleteServerPlaylist('${_esc(p.id)}')">🗑️</button>
+      </div>
+      ${tracks || '<div class="muted" style="font-size:11px;margin-bottom:6px">Nessun brano.</div>'}
+      <div class="search-box" style="margin-top:6px;margin-bottom:0">
+        <input type="text" id="plAdd_${_esc(p.id)}" placeholder="Titolo o link YouTube..." style="font-size:12px;padding:6px 10px">
+        <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="addPlTrack('${_esc(p.id)}')">+ Aggiungi</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function createServerPlaylist() {
+  const inp = document.getElementById('newPlName');
+  const name = inp.value.trim();
+  if (!name) return;
+  const u = getCurrentUser();
+  const r = await api('/api/playlists/create', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ name, user_name: u.user_name || 'Console' })
+  });
+  if (r.ok) { inp.value = ''; toast('📋 Playlist creata!'); renderServerPlaylists(r.playlists || []); }
+}
+async function renameServerPlaylist(id, oldName) {
+  const name = prompt('Nuovo nome playlist:', oldName);
+  if (!name || !name.trim()) return;
+  const r = await api('/api/playlists/rename', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, name: name.trim()}) });
+  if (r.ok) renderServerPlaylists(r.playlists || []);
+}
+async function deleteServerPlaylist(id) {
+  const r = await api('/api/playlists/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  if (r.ok) renderServerPlaylists(r.playlists || []);
+}
+async function addPlTrack(id) {
+  const inp = document.getElementById('plAdd_' + id);
+  const query = (inp && inp.value || '').trim();
+  if (!query) return;
+  const r = await api('/api/playlists/add', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, title: query, query}) });
+  if (r.ok) renderServerPlaylists(r.playlists || []);
+}
+async function removePlTrack(id, index) {
+  const r = await api('/api/playlists/remove', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id, index}) });
+  if (r.ok) renderServerPlaylists(r.playlists || []);
+}
+async function playServerPlaylist(id) {
+  const u = getCurrentUser();
+  toast('▶️ Avvio playlist...');
+  const r = await api('/api/playlists/play', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ id, user_id: u.user_id, user_name: u.user_name || 'Console' })
+  });
+  toast(r.ok ? `✅ Aggiunti ${r.added} brani da "${r.name}"!` : (r.error || 'Errore'), !r.ok);
+}
+
+// ---------- 5. ⚔️ ALLARMI PREZZO MARKET UO ----------
+async function loadMarketAlerts() {
+  const el = document.getElementById('mktAlertsOut');
+  if (!el) return;
+  const r = await api('/api/uo/market_alerts');
+  renderMarketAlerts(r.alerts || []);
+}
+function renderMarketAlerts(alerts) {
+  const el = document.getElementById('mktAlertsOut');
+  if (!el) return;
+  if (!alerts.length) { el.innerHTML = 'Nessun allarme attivo.'; return; }
+  el.innerHTML = alerts.map(a => {
+    const best = a.last_best != null ? ` • Ultimo: <b>${Number(a.last_best).toLocaleString('it-IT')} gp</b>` : '';
+    return `<div class="row-item"><span style="flex:1"><b>${_esc(a.item)}</b> ≤ <span style="color:var(--gold)">${Number(a.max_price).toLocaleString('it-IT')} gp</span>${best}</span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="delMarketAlert('${_esc(a.id)}')">✕</button></div>`;
+  }).join('');
+}
+async function addMarketAlert() {
+  const item = document.getElementById('mktAlertItem').value.trim();
+  const max_price = parseInt(document.getElementById('mktAlertPrice').value || '0', 10);
+  if (!item || !max_price) { toast('Inserisci oggetto e prezzo massimo', true); return; }
+  const u = getCurrentUser();
+  const r = await api('/api/uo/market_alerts/add', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ item, max_price, user_name: u.user_name || 'Gilda' })
+  });
+  if (r.ok) {
+    document.getElementById('mktAlertItem').value = '';
+    document.getElementById('mktAlertPrice').value = '';
+    toast('🔔 Allarme aggiunto!');
+    renderMarketAlerts(r.alerts || []);
+  }
+}
+async function delMarketAlert(id) {
+  const r = await api('/api/uo/market_alerts/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  if (r.ok) renderMarketAlerts(r.alerts || []);
+}
+async function checkMarketAlerts() {
+  toast('🔎 Controllo vendor in corso...');
+  const r = await api('/api/uo/market_alerts/check', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({}) });
+  if (r.ok) {
+    renderMarketAlerts(r.alerts || []);
+    const hits = (r.hits || []).length;
+    toast(hits ? `💰 ${hits} affari trovati! Notifica inviata su Discord.` : 'Controllo completato: nessun prezzo sotto soglia.');
+  }
 }
 </script>
 <script>
