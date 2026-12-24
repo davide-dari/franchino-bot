@@ -77,6 +77,13 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             self.assertIn("musicTopSongs", html)
             self.assertIn("lastSongBox", html)
             self.assertIn("userPill", html)
+            self.assertIn("/assets/franchino.jpg", html)
+            self.assertIn("aiMicBtn", html)
+            self.assertIn("uo-wiki", html)
+            self.assertIn("uo-scripts", html)
+
+            r_logo = await client.get("/assets/franchino.jpg")
+            self.assertEqual(r_logo.status, 200)
 
             r_ins = await client.get("/api/music/insights")
             self.assertEqual(r_ins.status, 200)

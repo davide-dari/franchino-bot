@@ -344,6 +344,12 @@ def create_web_app(bot, player_manager) -> web.Application:
             return web.FileResponse(idx, headers={"Cache-Control": "no-store, no-cache, must-revalidate"})
         return web.Response(text="Franchino Web UI file missing", status=404)
 
+    async def logo_asset(_request: web.Request):
+        logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "franchino.jpg")
+        if os.path.isfile(logo_path):
+            return web.FileResponse(logo_path, headers={"Cache-Control": "public, max-age=86400"})
+        return web.Response(status=404)
+
     async def api_state(request: web.Request):
         gid = request.query.get("guild_id")
         return web.json_response(_build_state_payload(bot, player_manager, gid))
@@ -721,6 +727,138 @@ def create_web_app(bot, player_manager) -> web.Application:
             return web.json_response(calculate_echo_upgrade(int(data.get("owned", 1))))
         return web.json_response(calculate_aspect_upgrade(int(data.get("from_tier", 0)), int(data.get("to_tier", 10))))
 
+    async def api_uo_status(_request: web.Request):
+        from uo_outlands_service import check_uo_server_status, get_latest_patch, news_service
+        status_info: Dict[str, Any] = {}
+        patch_info: Dict[str, Any] = {}
+        news_items: List[Dict[str, Any]] = []
+        try:
+            st = await check_uo_server_status()
+            if isinstance(st, dict):
+                status_info = {
+                    "online": bool(st.get("online", st.get("server_online", False))),
+                    "players": st.get("players") or st.get("online_players") or "",
+                    "summary": st.get("summary") or st.get("message") or "",
+                }
+            else:
+                status_info = {"online": bool(getattr(st, "online", False)), "summary": str(getattr(st, "summary", "") or "")}
+        except Exception as e:
+            status_info = {"online": False, "summary": str(e)}
+        try:
+            p = await get_latest_patch()
+            if p:
+                patch_info = {
+                    "title": getattr(p, "title", "") or "",
+                    "date": str(getattr(p, "date", "") or getattr(p, "published_at", "") or ""),
+                    "url": getattr(p, "url", "") or "",
+                    "summary": (getattr(p, "summary", "") or getattr(p, "content", "") or "")[:360],
+                }
+        except Exception:
+            pass
+        try:
+            ns = await news_service.fetch_latest_news(limit=5)
+            for n in (ns or []):
+                news_items.append({
+                    "title": getattr(n, "title", "") or "",
+                    "url": getattr(n, "url", "") or "",
+                    "date": str(getattr(n, "date", "") or getattr(n, "published_at", "") or ""),
+                })
+        except Exception:
+            pass
+        return web.json_response({"status": status_info, "patch": patch_info, "news": news_items})
+
+    async def api_uo_wiki(request: web.Request):
+        from outlands_wiki import query_outlands_wiki
+        q = (request.query.get("q") or "").strip()
+        if not q:
+            return web.json_response({"ok": False, "error": "Inserisci una domanda o un termine Wiki"}, status=400)
+        res = await query_outlands_wiki(q)
+        if not res:
+            return web.json_response({"ok": False, "error": f"Nessun risultato trovato per '{q}'"})
+        return web.json_response({
+            "ok": True,
+            "title": res.get("title") or q,
+            "text": (res.get("summary") or res.get("text") or res.get("content") or res.get("voice_text") or "")[:1800],
+            "url": res.get("url") or res.get("page_url") or "",
+        })
+
+    async def api_uo_builds(request: web.Request):
+        from uo_outlands_service import builds_service
+        q = (request.query.get("q") or "").strip()
+        try:
+            items = await (builds_service.search_builds(q) if q else builds_service.fetch_builds(category="popular"))
+        except Exception as e:
+            return web.json_response({"builds": [], "error": str(e)})
+        out = []
+        for b in (items or [])[:12]:
+            out.append({
+                "title": getattr(b, "title", "") or getattr(b, "name", "") or "",
+                "author": getattr(b, "author", "") or "",
+                "skills": str(getattr(b, "skills", "") or "")[:160],
+                "url": getattr(b, "url", "") or "",
+            })
+        return web.json_response({"builds": out})
+
+    async def api_uo_scripts(request: web.Request):
+        import sqlite3
+        from razor_scripts import get_db_connection
+        q = (request.query.get("q") or "").strip()
+        def _query():
+            conn = get_db_connection()
+            if not conn:
+                return []
+            try:
+                conn.row_factory = sqlite3.Row
+                cur = conn.cursor()
+                if q:
+                    like = f"%{q}%"
+                    cur.execute(
+                        "SELECT * FROM razor_scripts WHERE title LIKE ? OR skill LIKE ? OR description LIKE ? OR script_code LIKE ? LIMIT 15",
+                        (like, like, like, like),
+                    )
+                else:
+                    cur.execute("SELECT * FROM razor_scripts LIMIT 15")
+                rows = cur.fetchall()
+                out = []
+                for r in rows:
+                    d = dict(r)
+                    out.append({
+                        "id": str(d.get("script_id") or d.get("id") or ""),
+                        "title": d.get("title") or d.get("name") or "Script Razor",
+                        "skill": d.get("skill") or d.get("category") or "",
+                        "description": (d.get("description") or "")[:180],
+                        "url": d.get("url") or d.get("source_url") or "",
+                        "code": (d.get("script_code") or d.get("code") or "")[:900],
+                    })
+                return out
+            finally:
+                conn.close()
+        try:
+            scripts = await asyncio.to_thread(_query)
+            return web.json_response({"scripts": scripts})
+        except Exception as e:
+            return web.json_response({"scripts": [], "error": str(e)})
+
+    async def api_uo_vendor(request: web.Request):
+        from uo_outlands_service import search_vendor
+        q = (request.query.get("q") or "").strip()
+        if not q:
+            return web.json_response({"items": [], "error": "Inserisci il nome di un oggetto"}, status=400)
+        try:
+            res = await search_vendor(q, max_results=10)
+            items = []
+            for it in (getattr(res, "items", None) or getattr(res, "results", None) or []):
+                items.append({
+                    "name": getattr(it, "name", "") or getattr(it, "item_name", "") or str(it),
+                    "price": getattr(it, "price", "") or "",
+                    "vendor": getattr(it, "vendor_name", "") or getattr(it, "seller", "") or "",
+                    "location": getattr(it, "location", "") or getattr(it, "coords", "") or "",
+                })
+            summary = getattr(res, "summary", "") or getattr(res, "error", "") or ""
+            return web.json_response({"items": items, "summary": summary})
+        except Exception as e:
+            return web.json_response({"items": [], "error": str(e)})
+
     async def api_holiday(request: web.Request):
         from christmas_utils import play_holiday_response
         data = await request.json()
@@ -782,6 +920,7 @@ def create_web_app(bot, player_manager) -> web.Application:
         return web.json_response({"sections": sections, "extras": extras, "total": len(list(getattr(bot, "commands", []) or []))})
 
     app.router.add_get("/", index)
+    app.router.add_get("/assets/franchino.jpg", logo_asset)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/play", api_play)
     app.router.add_get("/api/search", api_search)
@@ -801,6 +940,11 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_post("/api/uo/alerts", api_uo_add_alert)
     app.router.add_post("/api/uo/alerts/delete", api_uo_del_alert)
     app.router.add_post("/api/uo/calc", api_uo_calc)
+    app.router.add_get("/api/uo/status", api_uo_status)
+    app.router.add_get("/api/uo/wiki", api_uo_wiki)
+    app.router.add_get("/api/uo/builds", api_uo_builds)
+    app.router.add_get("/api/uo/scripts", api_uo_scripts)
+    app.router.add_get("/api/uo/vendor", api_uo_vendor)
     app.router.add_post("/api/holiday", api_holiday)
     app.router.add_get("/api/where", api_where)
     app.router.add_post("/api/ask", api_ask)
