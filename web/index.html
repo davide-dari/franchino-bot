@@ -1049,6 +1049,9 @@
             <button class="ctrl-btn" onclick="ctrl('stop')" title="Stop">⏹</button>
             <button class="ctrl-btn" onclick="ctrl('skip')" title="Skip">⏭</button>
             <button class="ctrl-btn" id="btnLoop" onclick="ctrl('loop')" title="Loop">🔁</button>
+            <button class="chip" id="btnLyrics" onclick="toggleLyrics()">🎤 Testo</button>
+            <button class="chip" id="btnVoteSkip" onclick="voteSkipTrack()">🗳️ Vote-Skip</button>
+            <button class="chip" id="btnSleepTimer" onclick="toggleSleepBar()">🌙 Sleep</button>
             <button class="chip" id="btnAutoplay" onclick="ctrl('autoplay')" style="margin-left:auto">📻 AutoPlay</button>
             <div style="display:flex;align-items:center;gap:6px;min-width:120px">
               <span style="font-size:14px">🔉</span>
@@ -1056,7 +1059,23 @@
               <span id="volVal" class="muted" style="width:32px;text-align:right">50%</span>
             </div>
           </div>
+          <div id="sleepBar" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);gap:8px;align-items:center;flex-wrap:wrap">
+            <span class="muted">🌙 Fade-out tra:</span>
+            <button class="chip" onclick="setSleepTimer(15)">15 min</button>
+            <button class="chip" onclick="setSleepTimer(30)">30 min</button>
+            <button class="chip" onclick="setSleepTimer(60)">60 min</button>
+            <button class="chip" onclick="cancelSleepTimer()" style="color:#ff8a80">Annulla</button>
+            <span id="sleepStatusTxt" class="muted" style="margin-left:auto"></span>
+          </div>
         </div>
+      </div>
+
+      <div class="card" id="lyricsCard" style="display:none;background:#181818;margin-bottom:14px;max-height:280px;overflow-y:auto">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <h3 style="margin:0" id="lyricsTitle">🎤 Testo sincronizzato</h3>
+          <button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="document.getElementById('lyricsCard').style.display='none'">Chiudi</button>
+        </div>
+        <div id="lyricsBody" class="muted" style="line-height:1.7;font-size:13.5px"></div>
       </div>
 
       <!-- TAB 1: ESPLORA (Home stile open.spotify.com) -->
@@ -1242,6 +1261,9 @@
         <button class="chip" onclick="openUoTab('scripts', this)">📜 Razor Scripts</button>
         <button class="chip" onclick="openUoTab('news', this)">📰 Stato &amp; News</button>
         <button class="chip" onclick="openUoTab('vendor', this)">🏪 Vendor</button>
+        <button class="chip" onclick="openUoTab('loot', this)">💰 Split Loot</button>
+        <button class="chip" onclick="openUoTab('spawns', this)">🐉 Spawn Timer</button>
+        <button class="chip" onclick="openUoTab('notes', this)">📓 Diario Gilda</button>
       </div>
 
       <div class="uo-pane active" id="uo-calc">
@@ -1337,6 +1359,68 @@
             <button class="btn" onclick="addMarketAlert()">+ Avvisa</button>
           </div>
           <div id="mktAlertsOut" class="muted">Nessun allarme attivo.</div>
+        </div>
+      </div>
+
+      <div class="uo-pane" id="uo-loot">
+        <div class="card">
+          <h3>💰 Calcola &amp; Registra Split Loot</h3>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="lootDungeon" placeholder="Dungeon / Evento (es. Pulma Run)" style="flex:2">
+            <input type="number" id="lootPlayers" value="4" min="1" max="40" placeholder="Player" style="flex:1;max-width:95px">
+          </div>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="number" id="lootGold" value="0" min="0" placeholder="Oro (gp)">
+            <input type="number" id="lootItems" value="0" min="0" placeholder="Valore item (gp)">
+            <button class="btn gold" onclick="addLootEntry()">Split</button>
+          </div>
+          <div class="search-box" style="margin-bottom:0">
+            <input type="text" id="lootNotes" placeholder="Note / drop rari (facoltativo)...">
+          </div>
+        </div>
+        <div class="card">
+          <h3>📜 Storico Bottini Gilda</h3>
+          <div id="uoLootOut" class="muted">Nessun bottino registrato.</div>
+        </div>
+      </div>
+
+      <div class="uo-pane" id="uo-spawns">
+        <div class="card">
+          <h3>🐉 Preset Respawn Rapidi</h3>
+          <div class="chips" id="spawnPresetsRow" style="margin-bottom:10px"></div>
+          <div class="search-box" style="margin-bottom:0">
+            <input type="text" id="spawnLabel" placeholder="Nome boss / spot (es. Aegis Boss)" style="flex:2">
+            <input type="number" id="spawnMin" value="60" min="1" max="1440" placeholder="Min" style="flex:1;max-width:90px">
+            <button class="btn" onclick="addSpawnTimer()">+ Avvia</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>⏱️ Spawn Timer Attivi (Condivisi)</h3>
+          <div id="uoSpawnsOut" class="muted">Nessuno spawn timer attivo.</div>
+        </div>
+      </div>
+
+      <div class="uo-pane" id="uo-notes">
+        <div class="card">
+          <h3>📓 Nuova Nota di Gilda</h3>
+          <div class="search-box" style="margin-bottom:8px">
+            <select id="noteCat" style="max-width:130px">
+              <option value="Farming">Farming</option>
+              <option value="Rune">Rune</option>
+              <option value="Raid">Raid</option>
+              <option value="Macro">Macro</option>
+              <option value="Generale">Generale</option>
+            </select>
+            <input type="text" id="noteTitle" placeholder="Titolo nota (es. Spot Inferno)">
+          </div>
+          <div class="search-box" style="margin-bottom:0">
+            <input type="text" id="noteBody" placeholder="Coordinate, consigli, appuntamenti...">
+            <button class="btn" onclick="addGuildNote()">Salva</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>📌 Bacheca Condivisa</h3>
+          <div id="uoNotesOut" class="muted">Nessuna nota salvata.</div>
         </div>
       </div>
     </div>
@@ -1668,6 +1752,7 @@ function renderProgress() {
   document.getElementById('tTotal').textContent = dur > 0 ? fmtTime(dur) : 'LIVE';
   const pct = dur > 0 ? Math.min(100, (localElapsed / dur) * 100) : 100;
   document.getElementById('barFill').style.width = pct + '%';
+  syncLyricsHighlight();
 }
 
 setInterval(() => {
@@ -2204,6 +2289,9 @@ function openUoTab(tab, btnEl) {
   if (btnEl) btnEl.classList.add('active');
   if (tab === 'alerts') loadAlerts();
   if (tab === 'vendor') loadMarketAlerts();
+  if (tab === 'loot') loadUoLoot();
+  if (tab === 'spawns') loadUoSpawns();
+  if (tab === 'notes') loadUoNotes();
   if (tab === 'builds' && document.getElementById('uoBuildsOut').textContent.includes('Caricamento')) searchUoBuilds();
   if (tab === 'scripts' && document.getElementById('uoScriptsOut').textContent.includes('Caricamento')) searchUoScripts();
   if (tab === 'news' && document.getElementById('uoStatusOut').textContent.includes('Caricamento')) loadUoStatus();
@@ -2954,6 +3042,173 @@ async function checkMarketAlerts() {
     const hits = (r.hits || []).length;
     toast(hits ? `💰 ${hits} affari trovati! Notifica inviata su Discord.` : 'Controllo completato: nessun prezzo sotto soglia.');
   }
+}
+
+// ---------- MUSICA EXTRA: TESTI SINCRONIZZATI, SLEEP TIMER, VOTE-SKIP ----------
+let _lyricsSynced = [];
+let _lyricsLastTrack = '';
+async function toggleLyrics() {
+  const card = document.getElementById('lyricsCard');
+  const open = card.style.display === 'none';
+  card.style.display = open ? 'block' : 'none';
+  if (!open) return;
+  const body = document.getElementById('lyricsBody');
+  const title = state && state.current ? state.current.title : '';
+  if (!title) { body.textContent = 'Nessun brano in riproduzione.'; return; }
+  if (title === _lyricsLastTrack && _lyricsSynced.length) { syncLyricsHighlight(); return; }
+  body.textContent = '🔎 Cerco testo sincronizzato...';
+  const r = await api('/api/music/lyrics?q=' + encodeURIComponent(title));
+  if (!r.ok) { body.textContent = r.error || 'Testo non trovato.'; _lyricsSynced = []; return; }
+  _lyricsLastTrack = title;
+  document.getElementById('lyricsTitle').textContent = `🎤 ${r.track}${r.artist ? ' — ' + r.artist : ''}`;
+  _lyricsSynced = r.synced || [];
+  if (_lyricsSynced.length) {
+    body.innerHTML = _lyricsSynced.map((l, i) => `<div id="lyr_${i}" style="padding:2px 4px;border-radius:6px;transition:all .15s">${_esc(l.text)}</div>`).join('');
+    syncLyricsHighlight();
+  } else {
+    body.innerHTML = _esc(r.plain || 'Testo non disponibile.').replace(/\n/g, '<br>');
+  }
+}
+function syncLyricsHighlight() {
+  if (!_lyricsSynced.length) return;
+  const card = document.getElementById('lyricsCard');
+  if (!card || card.style.display === 'none') return;
+  let activeIdx = -1;
+  for (let i = 0; i < _lyricsSynced.length; i++) {
+    if (_lyricsSynced[i].time <= localElapsed) activeIdx = i;
+    else break;
+  }
+  for (let i = 0; i < _lyricsSynced.length; i++) {
+    const el = document.getElementById('lyr_' + i);
+    if (!el) continue;
+    const isAct = i === activeIdx;
+    el.style.color = isAct ? 'var(--green)' : 'rgba(255,255,255,.65)';
+    el.style.fontWeight = isAct ? '800' : '400';
+    el.style.background = isAct ? 'rgba(29,185,84,.12)' : 'transparent';
+    if (isAct) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+
+async function toggleSleepBar() {
+  const bar = document.getElementById('sleepBar');
+  const open = bar.style.display === 'none';
+  bar.style.display = open ? 'flex' : 'none';
+  if (open) refreshSleepStatus();
+}
+async function refreshSleepStatus() {
+  const r = await api('/api/music/sleep');
+  const txt = document.getElementById('sleepStatusTxt');
+  if (!txt) return;
+  txt.textContent = r.active ? `Attivo: ${Math.ceil(r.remaining_sec/60)} min rimanenti` : 'Disattivo';
+}
+async function setSleepTimer(minutes) {
+  const u = getCurrentUser();
+  const r = await api('/api/music/sleep', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({minutes, user_name:u.user_name||'Console'}) });
+  if (r.ok) { toast(`🌙 Sleep Timer: ${minutes} min (fade-out)`); refreshSleepStatus(); }
+}
+async function cancelSleepTimer() {
+  await api('/api/music/sleep/cancel', { method:'POST', headers:{'Content-Type':'application/json'}, body:'{}' });
+  toast('Sleep Timer annullato'); refreshSleepStatus();
+}
+
+async function voteSkipTrack() {
+  const u = getCurrentUser();
+  const r = await api('/api/music/voteskip', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({user_name:u.user_name||'Ospite'}) });
+  if (!r.ok) { toast(r.error || 'Errore vote-skip', true); return; }
+  const btn = document.getElementById('btnVoteSkip');
+  if (btn) btn.textContent = r.skipped ? '🗳️ Vote-Skip' : `🗳️ Skip (${r.count}/${r.needed})`;
+  toast(r.skipped ? '⏭️ Vote-Skip raggiunto! Cambio brano.' : `🗳️ Voto registrato (${r.count}/${r.needed})`);
+}
+
+// ---------- UO OUTLANDS EXTRA: SPLIT LOOT, SPAWN TIMERS, DIARIO GILDA ----------
+async function loadUoLoot() {
+  const r = await api('/api/uo/loot');
+  renderUoLoot(r.entries || []);
+}
+function renderUoLoot(entries) {
+  const el = document.getElementById('uoLootOut');
+  if (!el) return;
+  el.innerHTML = entries.length
+    ? entries.map(e => `<div class="row-item"><span style="flex:1"><b>${_esc(e.dungeon)}</b> <small class="muted">(${e.players} player)</small><br><small class="muted">Tot: ${Number(e.total).toLocaleString('it-IT')} gp → <b style="color:var(--gold)">${Number(e.per_player).toLocaleString('it-IT')} gp/testa</b>${e.notes?' • '+_esc(e.notes):''}</small></span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="delLootEntry('${_esc(e.id)}')">✕</button></div>`).join('')
+    : 'Nessun bottino registrato.';
+}
+async function addLootEntry() {
+  const u = getCurrentUser();
+  const r = await api('/api/uo/loot', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      dungeon: document.getElementById('lootDungeon').value.trim() || 'Dungeon Run',
+      gold: parseInt(document.getElementById('lootGold').value || '0', 10),
+      items_value: parseInt(document.getElementById('lootItems').value || '0', 10),
+      players: parseInt(document.getElementById('lootPlayers').value || '1', 10),
+      notes: document.getElementById('lootNotes').value.trim(),
+      user_name: u.user_name || 'Gilda',
+    })
+  });
+  if (r.ok) { toast(`💰 Quota: ${Number(r.entry.per_player).toLocaleString('it-IT')} gp a testa!`); document.getElementById('lootNotes').value=''; renderUoLoot(r.entries||[]); }
+}
+async function delLootEntry(id) {
+  const r = await api('/api/uo/loot/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  if (r.ok) renderUoLoot(r.entries||[]);
+}
+
+async function loadUoSpawns() {
+  const r = await api('/api/uo/spawns');
+  const pRow = document.getElementById('spawnPresetsRow');
+  if (pRow && !pRow.children.length) {
+    pRow.innerHTML = (r.presets||[]).map(p => `<button class="chip" onclick="quickSpawn('${escAttr(p.label)}',${p.minutes},'${escAttr(p.emoji)}')">${p.emoji} ${p.label} (${p.minutes}m)</button>`).join('');
+  }
+  renderUoSpawns(r.spawns || []);
+}
+function renderUoSpawns(items) {
+  const el = document.getElementById('uoSpawnsOut');
+  if (!el) return;
+  el.innerHTML = items.length
+    ? items.map(s => {
+        const left = Math.max(0, Math.round((s.fire_at - Date.now()/1000)/60));
+        return `<div class="row-item"><span>${_esc(s.emoji)} <b>${_esc(s.label)}</b> <small class="muted">• tra ~${left} min (${_esc(s.created_by)})</small></span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="delSpawnTimer('${_esc(s.id)}')">✕</button></div>`;
+      }).join('')
+    : 'Nessuno spawn timer attivo.';
+}
+async function quickSpawn(label, minutes, emoji) {
+  const u = getCurrentUser();
+  const r = await api('/api/uo/spawns', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({label, minutes, emoji, user_name:u.user_name||'Gilda'}) });
+  if (r.ok) { toast(`${emoji} Spawn timer avviato!`); renderUoSpawns(r.spawns||[]); }
+}
+async function addSpawnTimer() {
+  const label = document.getElementById('spawnLabel').value.trim() || 'Dungeon Boss';
+  const minutes = parseInt(document.getElementById('spawnMin').value || '60', 10);
+  await quickSpawn(label, minutes, '🐉');
+  document.getElementById('spawnLabel').value = '';
+}
+async function delSpawnTimer(id) {
+  const r = await api('/api/uo/spawns/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  if (r.ok) renderUoSpawns(r.spawns||[]);
+}
+
+async function loadUoNotes() {
+  const r = await api('/api/uo/notes');
+  renderUoNotes(r.notes || []);
+}
+function renderUoNotes(notes) {
+  const el = document.getElementById('uoNotesOut');
+  if (!el) return;
+  el.innerHTML = notes.length
+    ? notes.map(n => `<div class="row-item" style="align-items:flex-start"><span style="flex:1"><span class="pill" style="margin-right:6px">${_esc(n.category)}</span><b>${_esc(n.title)}</b><div class="muted" style="margin-top:3px">${_esc(n.body)}</div><small class="muted">di ${_esc(n.author)}</small></span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="delGuildNote('${_esc(n.id)}')">✕</button></div>`).join('')
+    : 'Nessuna nota salvata.';
+}
+async function addGuildNote() {
+  const u = getCurrentUser();
+  const title = document.getElementById('noteTitle').value.trim();
+  const body = document.getElementById('noteBody').value.trim();
+  const category = document.getElementById('noteCat').value;
+  if (!title && !body) { toast('Scrivi titolo o testo', true); return; }
+  const r = await api('/api/uo/notes', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title, body, category, user_name:u.user_name||'Gilda'}) });
+  if (r.ok) { document.getElementById('noteTitle').value=''; document.getElementById('noteBody').value=''; toast('📓 Nota salvata!'); renderUoNotes(r.notes||[]); }
+}
+async function delGuildNote(id) {
+  const r = await api('/api/uo/notes/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  if (r.ok) renderUoNotes(r.notes||[]);
 }
 </script>
 <script>

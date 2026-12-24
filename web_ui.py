@@ -1582,6 +1582,8 @@ def create_web_app(bot, player_manager) -> web.Application:
     register_extra_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
     from smart_features import register_smart_routes
     register_smart_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
+    from music_and_uo_extras import register_music_uo_routes
+    register_music_uo_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
     return app
 
 
