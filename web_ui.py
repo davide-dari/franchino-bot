@@ -777,9 +777,10 @@ def create_web_app(bot, player_manager) -> web.Application:
             return web.json_response({"ok": False, "error": f"Nessun risultato trovato per '{q}'"})
         return web.json_response({
             "ok": True,
-            "title": res.get("title") or q,
-            "text": (res.get("summary") or res.get("text") or res.get("content") or res.get("voice_text") or "")[:1800],
-            "url": res.get("url") or res.get("page_url") or "",
+            "title": res.get("page_title") or res.get("title") or q,
+            "section": res.get("section_title") or "",
+            "text": (res.get("translated_body") or res.get("summary") or res.get("text") or res.get("voice_summary") or "")[:1800],
+            "url": res.get("section_url") or res.get("url") or res.get("page_url") or "",
         })
 
     async def api_uo_builds(request: web.Request):
@@ -813,8 +814,8 @@ def create_web_app(bot, player_manager) -> web.Application:
                 if q:
                     like = f"%{q}%"
                     cur.execute(
-                        "SELECT * FROM razor_scripts WHERE title LIKE ? OR skill LIKE ? OR description LIKE ? OR script_code LIKE ? LIMIT 15",
-                        (like, like, like, like),
+                        "SELECT * FROM razor_scripts WHERE title LIKE ? OR skill LIKE ? OR description LIKE ? OR code LIKE ? OR tags LIKE ? LIMIT 15",
+                        (like, like, like, like, like),
                     )
                 else:
                     cur.execute("SELECT * FROM razor_scripts LIMIT 15")
