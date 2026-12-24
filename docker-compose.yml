@@ -84,6 +84,10 @@ services:
       - OLLAMA_HOST=http://ollama:11434
       - OLLAMA_MODEL=gemma2:2b
       - YOUTUBE_PROXY=${YOUTUBE_PROXY:-socks5h://warp-proxy:1080}
+      - WEB_UI_PORT=${WEB_UI_PORT:-8090}
+      - WEB_UI_URL=${WEB_UI_URL:-http://10.8.0.1:8090}
+    ports:
+      - "8090:8090"
     depends_on:
       central-hub-db:
         condition: service_healthy

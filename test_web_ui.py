@@ -1,0 +1,111 @@
+"""
+test_web_ui.py - Test Suite per la Web App Smartphone (Spotify Style) di Franchino
+"""
+
+from collections import deque
+from types import SimpleNamespace
+import unittest
+from unittest.mock import AsyncMock
+
+from aiohttp.test_utils import TestClient, TestServer
+
+from voice_new_commands import try_handle_new_voice_command
+from web_ui import create_web_app, get_web_ui_url
+
+
+class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
+    def _make_mock_bot_and_manager(self):
+        fake_song = SimpleNamespace(
+            title="Caparezza - Fuori Dal Tunnel",
+            webpage_url="https://www.youtube.com/watch?v=GaXuMC_GHEE",
+            duration=225,
+            thumbnail=None,
+            cover_url="https://i.ytimg.com/vi/GaXuMC_GHEE/hqdefault.jpg",
+            uploader="Caparezza",
+            source_type="youtube",
+            requester="Marco",
+        )
+        vc = SimpleNamespace(
+            is_connected=lambda: True,
+            channel=SimpleNamespace(name="PVP"),
+            pause=lambda: None,
+            resume=lambda: None,
+        )
+        player = SimpleNamespace(
+            voice_client=vc,
+            current=fake_song,
+            queue=deque(),
+            volume=0.6,
+            loop_mode="off",
+            autoplay=True,
+            audio_effect="off",
+            _track_start_monotonic=0.0,
+            is_playing=lambda: True,
+            is_paused=lambda: False,
+            get_favorites=lambda: [],
+            set_volume=AsyncMock(),
+            set_effect=AsyncMock(),
+            skip=AsyncMock(),
+            stop=AsyncMock(),
+            shuffle_queue=lambda: None,
+            play_sound_effect=AsyncMock(return_value="Airhorn"),
+            text_channel=SimpleNamespace(id=111),
+            source_manager=SimpleNamespace(resolve_url_or_query=AsyncMock(return_value=[fake_song])),
+            add_songs=AsyncMock(),
+            speak_tts=AsyncMock(),
+        )
+        guild = SimpleNamespace(id=123, name="Solo Noi", voice_client=vc, members=[])
+        bot = SimpleNamespace(guilds=[guild], commands=[SimpleNamespace(name="app", description="Web App")])
+        pm = SimpleNamespace(get_player=lambda _g: player)
+        return bot, pm, player
+
+    async def test_web_ui_html_and_core_apis(self):
+        bot, pm, player = self._make_mock_bot_and_manager()
+        app = create_web_app(bot, pm)
+        async with TestClient(TestServer(app)) as client:
+            r_idx = await client.get("/")
+            self.assertEqual(r_idx.status, 200)
+            html = await r_idx.text()
+            self.assertIn("Franchino", html)
+            self.assertIn("app-grid", html)
+
+            r_state = await client.get("/api/state")
+            self.assertEqual(r_state.status, 200)
+            s = await r_state.json()
+            self.assertTrue(s["connected"])
+            self.assertEqual(s["current"]["title"], "Caparezza - Fuori Dal Tunnel")
+            self.assertIn("hqdefault.jpg", s["current"]["cover"])
+
+            r_rad = await client.get("/api/radios")
+            self.assertEqual(r_rad.status, 200)
+            self.assertGreater(len((await r_rad.json())["radios"]), 0)
+
+            r_sfx = await client.get("/api/sfx")
+            self.assertEqual(r_sfx.status, 200)
+            self.assertGreater(len((await r_sfx.json())["effects"]), 0)
+
+            r_caps = await client.get("/api/capabilities")
+            self.assertEqual(r_caps.status, 200)
+            self.assertGreater(len((await r_caps.json())["sections"]), 0)
+
+            r_calc = await client.post("/api/uo/calc", json={"kind": "aspect", "from_tier": 0, "to_tier": 3})
+            self.assertEqual(r_calc.status, 200)
+            self.assertEqual((await r_calc.json())["total_cores"], 18)
+
+            r_ctrl = await client.post("/api/control", json={"action": "volume", "value": 80})
+            self.assertEqual(r_ctrl.status, 200)
+            player.set_volume.assert_awaited_once_with(0.8)
+
+    async def test_voice_command_opens_app_button(self):
+        player = SimpleNamespace(
+            guild=SimpleNamespace(id=1, name="Solo Noi"),
+            text_channel=SimpleNamespace(id=2),
+            speak_tts=AsyncMock(),
+        )
+        sink = SimpleNamespace(player=player, _notify_channel=AsyncMock())
+        user = SimpleNamespace(id=3, display_name="Davide")
+
+        self.assertTrue(await try_handle_new_voice_command(sink, user, "apri l'app", "apri l'app"))
+        kwargs = sink._notify_channel.call_args.kwargs
+        self.assertIn("view", kwargs)
+        self.assertEqual(kwargs["view"].children[0].url, get_web_ui_url())

@@ -43,6 +43,23 @@ async def try_handle_new_voice_command(
             asyncio.create_task(player.speak_tts(text, wait=False, interrupt_music=True))
 
     # ------------------------------------------------------------------
+    # -1.5 APRI FRANCHINO APP / SITO WEB ("apri l'app", "dammi il sito", "dashboard")
+    # ------------------------------------------------------------------
+    if re.search(r"\b(?:apri\s+(?:l['’])?app|dammi\s+(?:il\s+link\s+del(?:la)?\s+)?(?:sito|app|dashboard|web|interfaccia)|link\s+(?:del(?:la)?\s+)?(?:app|sito|dashboard)|lettore\s+web|interfaccia\s+web)\b", cmd_lower):
+        from web_ui import get_web_ui_url
+        url = get_web_ui_url()
+        embed = discord.Embed(
+            title="📱 Franchino App • Lettore Web Spotify Style",
+            description=f"Premi il pulsante qui sotto per aprire l'interfaccia web completa!\n🔗 {url}",
+            color=0x1DB954,
+        )
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="📱 Apri Franchino App", url=url, style=discord.ButtonStyle.link))
+        await sink._notify_channel(embed=embed, view=view)
+        _speak("Ti ho messo in chat il pulsante per aprire l'app web di Franchino!")
+        return True
+
+    # ------------------------------------------------------------------
     # -1. CHE COSA SAI FARE? (elenco dinamico auto-aggiornato)
     # ------------------------------------------------------------------
     from capabilities import build_capabilities_embed_and_voice, is_capabilities_question

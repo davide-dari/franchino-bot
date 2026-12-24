@@ -90,6 +90,7 @@ _uo_news_task: Optional[asyncio.Task] = None
 _uo_patch_task: Optional[asyncio.Task] = None
 _match_tracker_task: Optional[asyncio.Task] = None
 _guild_alerts_task: Optional[asyncio.Task] = None
+_web_ui_runner = None
 
 
 async def _guild_alerts_loop():
@@ -546,6 +547,15 @@ async def on_ready():
 
     if _guild_alerts_task is None or _guild_alerts_task.done():
         _guild_alerts_task = asyncio.create_task(_guild_alerts_loop())
+
+    # 2d. Avvia la Web UI Smartphone / Spotify-Style sulla porta 8090 (una sola volta)
+    global _web_ui_runner
+    if _web_ui_runner is None:
+        try:
+            from web_ui import start_web_ui_server
+            _web_ui_runner = await start_web_ui_server(bot, player_manager)
+        except Exception as web_err:
+            logger.warning(f"⚠️ Impossibile avviare la Web UI: {web_err}")
 
     # 2c. Annuncia una sola volta le novità in chat dopo un aggiornamento
     asyncio.create_task(_announce_changelog_once())
@@ -2988,6 +2998,31 @@ async def cosasaifare_cmd(ctx: commands.Context):
         player = player_manager.get_player(ctx.guild)
         if player.voice_client and player.voice_client.is_connected():
             asyncio.create_task(player.speak_tts(voice, wait=False, interrupt_music=True))
+
+
+@bot.hybrid_command(name="app", aliases=["web", "ui", "dashboard", "sito"], description="Fornisce il pulsante per aprire l'interfaccia web smartphone (Spotify Style) di Franchino")
+async def app_cmd(ctx: commands.Context):
+    from web_ui import get_web_ui_url
+    url = get_web_ui_url()
+    embed = discord.Embed(
+        title="📱 Franchino App • Lettore Web Spotify Style",
+        description=(
+            "Controlla **tutte le funzioni di Franchino** da smartphone o PC:\n"
+            "• 🎧 **Lettore Spotify Style** (con audio YouTube, copertine HD, barra minutaggio, effetti DJ e coda)\n"
+            "• 📻 **Radio Live** • 🔊 **Soundboard** • 🏆 **Top & Wrapped**\n"
+            "• ⚽ **Sport Live** • ⚔️ **UO Outlands** • 🎄 **Feste** • 🕵️ **Dove Sei?** • 🧠 **AI**\n\n"
+            f"🔗 Link diretto: {url}"
+        ),
+        color=0x1DB954,
+    )
+    embed.set_footer(text="Franchino Web App • Premi il pulsante qui sotto per entrare!")
+    view = discord.ui.View()
+    view.add_item(discord.ui.Button(label="📱 Apri Franchino App", url=url, style=discord.ButtonStyle.link))
+    await ctx.send(embed=embed, view=view)
+    if ctx.guild:
+        player = player_manager.get_player(ctx.guild)
+        if player.voice_client and player.voice_client.is_connected():
+            asyncio.create_task(player.speak_tts("Ti ho lasciato in chat il pulsante per aprire l'app web di Franchino!", wait=False, interrupt_music=True))
 
 
 @bot.hybrid_command(name="favola_live", description="Chiede al Cervello Gemma 2 2B di generare una favola inedita in tempo reale")

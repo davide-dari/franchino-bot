@@ -1,0 +1,453 @@
+"""
+web_ui.py - Backend Web UI (Spotify-style Smartphone Dashboard) di Franchino
+=============================================================================
+Server `aiohttp.web` integrato nel loop asyncio del bot (zero container extra):
+- Serve la Web App smartphone-style da `web/index.html`
+- Espone API JSON complete per controllare musica (YouTube via WARP), radio,
+  soundboard, DJ personale, Top/Wrapped, Sport, UO Outlands, Feste, Dove Sei e AI.
+"""
+
+import asyncio
+import logging
+import os
+import time
+from typing import Any, Dict, List, Optional
+
+from aiohttp import web
+
+logger = logging.getLogger("Franchino.WebUI")
+
+WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+WEB_UI_PORT = int(os.getenv("WEB_UI_PORT", "8090") or 8090)
+WEB_UI_HOST = os.getenv("WEB_UI_HOST", "0.0.0.0")
+
+
+def get_web_ui_url() -> str:
+    """Restituisce l'URL pubblico/VPN della Web UI configurato via WEB_UI_URL."""
+    explicit = (os.getenv("WEB_UI_URL", "") or "").strip()
+    if explicit:
+        return explicit.rstrip("/")
+    return f"http://10.8.0.1:{WEB_UI_PORT}"
+
+
+def _pick_guild_and_player(bot, player_manager, guild_id: Optional[str] = None):
+    guilds = list(getattr(bot, "guilds", []) or [])
+    if not guilds:
+        return None, None
+    target = None
+    if guild_id:
+        for g in guilds:
+            if str(g.id) == str(guild_id):
+                target = g
+                break
+    if target is None:
+        # Preferisci un server in cui Franchino è connesso in vocale
+        for g in guilds:
+            vc = getattr(g, "voice_client", None)
+            if vc and vc.is_connected():
+                target = g
+                break
+    if target is None:
+        target = guilds[0]
+    player = player_manager.get_player(target)
+    return target, player
+
+
+def _serialize_song(song: Any) -> Optional[Dict[str, Any]]:
+    if song is None:
+        return None
+    cover = getattr(song, "cover_url", None) or getattr(song, "thumbnail", None)
+    return {
+        "title": getattr(song, "title", ""),
+        "url": getattr(song, "webpage_url", "") or "",
+        "duration": int(getattr(song, "duration", 0) or 0),
+        "cover": cover,
+        "uploader": getattr(song, "uploader", "") or "",
+        "source_type": getattr(song, "source_type", "youtube") or "youtube",
+        "requester": str(getattr(song, "requester", "") or "Console"),
+    }
+
+
+def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) -> Dict[str, Any]:
+    from player import DJ_EFFECTS
+
+    guild, player = _pick_guild_and_player(bot, player_manager, guild_id)
+    guilds_list = [{"id": str(g.id), "name": g.name} for g in (getattr(bot, "guilds", []) or [])]
+    if not guild or not player:
+        return {"connected": False, "guilds": guilds_list, "effects": []}
+
+    vc = getattr(player, "voice_client", None) or getattr(guild, "voice_client", None)
+    is_conn = bool(vc and vc.is_connected())
+    is_playing = bool(player.is_playing())
+    is_paused = bool(player.is_paused())
+    current = getattr(player, "current", None)
+    elapsed = 0.0
+    if current and (is_playing or is_paused):
+        elapsed = max(0.0, time.monotonic() - getattr(player, "_track_start_monotonic", time.monotonic()))
+        dur = int(getattr(current, "duration", 0) or 0)
+        if dur > 0 and elapsed > dur:
+            elapsed = float(dur)
+
+    queue_list = [_serialize_song(s) for s in list(getattr(player, "queue", []))[:30]]
+    effects = [
+        {"key": k, "label": v.get("label", k), "emoji": v.get("emoji", "🎛️")}
+        for k, v in DJ_EFFECTS.items()
+    ]
+
+    return {
+        "guild_id": str(guild.id),
+        "guild_name": guild.name,
+        "guilds": guilds_list,
+        "connected": is_conn,
+        "channel_name": getattr(getattr(vc, "channel", None), "name", "") if is_conn else "",
+        "is_playing": is_playing,
+        "is_paused": is_paused,
+        "volume": int(round(float(getattr(player, "volume", 0.5)) * 100)),
+        "loop_mode": getattr(player, "loop_mode", "off"),
+        "autoplay": bool(getattr(player, "autoplay", False)),
+        "effect": getattr(player, "audio_effect", "off"),
+        "effects": effects,
+        "current": _serialize_song(current),
+        "elapsed": round(elapsed, 1),
+        "queue": queue_list,
+        "favorites_count": len(player.get_favorites()) if hasattr(player, "get_favorites") else 0,
+    }
+
+
+def create_web_app(bot, player_manager) -> web.Application:
+    app = web.Application()
+
+    async def index(_request: web.Request):
+        idx = os.path.join(WEB_DIR, "index.html")
+        if os.path.isfile(idx):
+            return web.FileResponse(idx)
+        return web.Response(text="Franchino Web UI file missing", status=404)
+
+    async def api_state(request: web.Request):
+        gid = request.query.get("guild_id")
+        return web.json_response(_build_state_payload(bot, player_manager, gid))
+
+    async def api_play(request: web.Request):
+        data = await request.json()
+        query = (data.get("query") or "").strip()
+        if not query:
+            return web.json_response({"ok": False, "error": "Query vuota"}, status=400)
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not player:
+            return web.json_response({"ok": False, "error": "Nessun server disponibile"}, status=404)
+        if not player.voice_client or not player.voice_client.is_connected():
+            return web.json_response({"ok": False, "error": "Franchino non è in un canale vocale al momento"}, status=400)
+        try:
+            songs = await player.source_manager.resolve_url_or_query(query, requester="Web App")
+            if not songs:
+                return web.json_response({"ok": False, "error": "Nessun brano trovato"}, status=404)
+            await player.add_songs(songs, text_channel=getattr(player, "text_channel", None))
+            return web.json_response({"ok": True, "added": len(songs), "first": _serialize_song(songs[0])})
+        except Exception as e:
+            return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def api_control(request: web.Request):
+        data = await request.json()
+        action = (data.get("action") or "").strip().lower()
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not player:
+            return web.json_response({"ok": False, "error": "Nessun server"}, status=404)
+        vc = getattr(player, "voice_client", None)
+
+        if action == "toggle":
+            if player.is_playing() and vc:
+                vc.pause()
+            elif player.is_paused() and vc:
+                vc.resume()
+        elif action == "pause" and vc and player.is_playing():
+            vc.pause()
+        elif action == "resume" and vc and player.is_paused():
+            vc.resume()
+        elif action == "skip":
+            await player.skip()
+        elif action == "stop":
+            await player.stop()
+        elif action == "shuffle":
+            player.shuffle_queue()
+        elif action == "clear_queue":
+            player.queue.clear()
+        elif action == "remove_queue":
+            idx = int(data.get("index", -1))
+            if 0 <= idx < len(player.queue):
+                q = list(player.queue)
+                q.pop(idx)
+                player.queue.clear()
+                player.queue.extend(q)
+        elif action == "loop":
+            order = ["off", "song", "queue"]
+            cur = getattr(player, "loop_mode", "off")
+            player.loop_mode = data.get("value") or order[(order.index(cur) + 1) % len(order)]
+        elif action == "autoplay":
+            player.autoplay = not bool(getattr(player, "autoplay", False))
+        elif action == "volume":
+            vol = max(0, min(150, int(data.get("value", 50))))
+            await player.set_volume(vol / 100.0)
+        elif action == "effect":
+            eff = (data.get("value") or "off").strip().lower()
+            await player.set_effect(eff)
+        else:
+            return web.json_response({"ok": False, "error": f"Azione sconosciuta: {action}"}, status=400)
+
+        return web.json_response({"ok": True, "state": _build_state_payload(bot, player_manager, str(guild.id))})
+
+    async def api_perme(request: web.Request):
+        from personal_dj import play_personalized_music
+        data = await request.json()
+        mode = data.get("mode", "song")
+        if mode not in ("song", "genre", "playlist"):
+            mode = "song"
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not guild or not player:
+            return web.json_response({"ok": False, "error": "Nessun server"}, status=404)
+        res = await play_personalized_music(
+            player=player,
+            guild_id=guild.id,
+            user_id=0,
+            user_name="Web App",
+            mode=mode,
+            requester="Web App",
+            notify_coro=None,
+        )
+        return web.json_response({
+            "ok": bool(res.get("ok")),
+            "query": res.get("query", ""),
+            "explanation": res.get("explanation", ""),
+            "title": getattr(res["songs"][0], "title", "") if res.get("songs") else "",
+        })
+
+    async def api_radios(_request: web.Request):
+        from radio import RADIO_CATALOG
+        items = [
+            {"key": r.key, "name": r.name, "genre": r.genre, "emoji": r.emoji}
+            for r in RADIO_CATALOG
+        ]
+        return web.json_response({"radios": items})
+
+    async def api_radio_play(request: web.Request):
+        from radio import resolve_station
+        from sources import SongInfo
+        data = await request.json()
+        key = (data.get("key") or "").strip()
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not player or not player.voice_client or not player.voice_client.is_connected():
+            return web.json_response({"ok": False, "error": "Franchino non è in vocale"}, status=400)
+        resolved = await resolve_station(key)
+        if not resolved:
+            return web.json_response({"ok": False, "error": "Radio non trovata o offline"}, status=404)
+        station, stream_url = resolved
+        song = SongInfo(
+            title=f"📻 {station.name}",
+            webpage_url=station.homepage,
+            stream_url=stream_url,
+            duration=0,
+            uploader=station.genre,
+            requester="Web App",
+            source_type="radio",
+            is_direct_stream=True,
+        )
+        await player.add_songs([song], text_channel=getattr(player, "text_channel", None))
+        return web.json_response({"ok": True, "name": station.name})
+
+    async def api_sfx_list(_request: web.Request):
+        from sound_effects import soundboard_effects
+        items = [
+            {"key": k, "label": v.get("label", k), "emoji": v.get("emoji", "🔊"), "description": v.get("description", "")}
+            for k, v in soundboard_effects().items()
+        ]
+        return web.json_response({"effects": items})
+
+    async def api_sfx_play(request: web.Request):
+        data = await request.json()
+        key = (data.get("key") or "").strip()
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not player or not player.voice_client or not player.voice_client.is_connected():
+            return web.json_response({"ok": False, "error": "Franchino non è in vocale"}, status=400)
+        label = await player.play_sound_effect(key, resume=True)
+        return web.json_response({"ok": True, "label": label})
+
+    async def api_top(request: web.Request):
+        from central_hub import hub
+        from wrapped_utils import resolve_wrapped_year
+        guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
+        if not guild:
+            return web.json_response({"songs": [], "djs": [], "wrapped": None})
+        gid = str(guild.id)
+        year = resolve_wrapped_year(int(request.query["year"]) if request.query.get("year", "").isdigit() else None)
+        songs = await hub.get_top_songs(gid, limit=10)
+        djs = await hub.get_top_djs(gid, limit=5)
+        wrapped = await hub.get_wrapped_stats(gid, year=year, user_id=None)
+        return web.json_response({"songs": songs, "djs": djs, "wrapped": wrapped, "guild_name": guild.name})
+
+    async def api_sports(request: web.Request):
+        from community_features import match_tracker
+        from sports_scraper import sports_scraper
+        guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
+        followed = match_tracker.list_followed(guild.id) if guild else []
+        res = await sports_scraper.get_tonight_matches()
+        matches = [
+            {
+                "title": m.get("title", ""),
+                "league": m.get("league") or m.get("sport") or "",
+                "status": m.get("status") or m.get("time") or "",
+                "url": m.get("url") or "",
+            }
+            for m in (res.get("matches") or [])[:12]
+        ]
+        return web.json_response({"followed": followed, "matches": matches})
+
+    async def api_follow(request: web.Request):
+        from community_features import match_tracker
+        data = await request.json()
+        team = (data.get("team") or "").strip()
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not guild or not team:
+            return web.json_response({"ok": False}, status=400)
+        ch_id = getattr(getattr(player, "text_channel", None), "id", 0)
+        added, teams = match_tracker.follow_team(guild.id, ch_id, team)
+        return web.json_response({"ok": True, "added": added, "followed": teams})
+
+    async def api_unfollow(request: web.Request):
+        from community_features import match_tracker
+        data = await request.json()
+        team = (data.get("team") or "").strip()
+        guild, _ = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not guild or not team:
+            return web.json_response({"ok": False}, status=400)
+        removed, teams = match_tracker.unfollow_team(guild.id, team)
+        return web.json_response({"ok": True, "removed": removed, "followed": teams})
+
+    async def api_uo_alerts(request: web.Request):
+        from uo_guild_utils import guild_alerts
+        guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
+        if not guild:
+            return web.json_response({"alerts": []})
+        return web.json_response({"alerts": guild_alerts.list_alerts(guild.id)})
+
+    async def api_uo_add_alert(request: web.Request):
+        from uo_guild_utils import guild_alerts
+        data = await request.json()
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not guild:
+            return web.json_response({"ok": False}, status=404)
+        ch_id = getattr(getattr(player, "text_channel", None), "id", 0)
+        if data.get("society_reset"):
+            entry = guild_alerts.add_weekly_society_reset(guild.id, ch_id, created_by="Web App")
+        else:
+            mins = max(1, int(data.get("minutes", 30)))
+            label = (data.get("label") or "Evento Gilda").strip()
+            entry = guild_alerts.add_alert(guild.id, ch_id, label, delay_seconds=mins * 60, created_by="Web App")
+        return web.json_response({"ok": True, "alert": entry, "alerts": guild_alerts.list_alerts(guild.id)})
+
+    async def api_uo_del_alert(request: web.Request):
+        from uo_guild_utils import guild_alerts
+        data = await request.json()
+        guild, _ = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not guild:
+            return web.json_response({"ok": False}, status=404)
+        ok = guild_alerts.remove_alert(guild.id, int(data.get("id", 0)))
+        return web.json_response({"ok": ok, "alerts": guild_alerts.list_alerts(guild.id)})
+
+    async def api_uo_calc(request: web.Request):
+        from uo_guild_utils import calculate_aspect_upgrade, calculate_dps_estimate, calculate_echo_upgrade
+        data = await request.json()
+        kind = data.get("kind", "aspect")
+        if kind == "dps":
+            return web.json_response(calculate_dps_estimate(
+                base_dps=float(data.get("base_dps", 100)),
+                aspect_tier=int(data.get("aspect_tier", 0)),
+                link_count=int(data.get("links", 0)),
+                slayer_pct=float(data.get("slayer_pct", 0)),
+            ))
+        if kind == "echo":
+            return web.json_response(calculate_echo_upgrade(int(data.get("owned", 1))))
+        return web.json_response(calculate_aspect_upgrade(int(data.get("from_tier", 0)), int(data.get("to_tier", 10))))
+
+    async def api_holiday(request: web.Request):
+        from christmas_utils import play_holiday_response
+        data = await request.json()
+        kind = data.get("kind", "christmas")
+        if kind not in ("vigilia", "christmas", "newyear"):
+            kind = "christmas"
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        res = await play_holiday_response(player, user_name="Console Web", kind=kind, notify_coro=None)
+        return web.json_response({"ok": True, "greeting": res["greeting"], "title": res["title"]})
+
+    async def api_where(request: web.Request):
+        from user_tracker import user_tracker
+        name = (request.query.get("name") or "").strip()
+        guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
+        if not guild or not name:
+            return web.json_response({"found": False, "chat_reply": "Inserisci il nome di un utente."})
+        res = user_tracker.answer_where_is(guild.id, name, guild_members=getattr(guild, "members", None))
+        return web.json_response(res)
+
+    async def api_ask(request: web.Request):
+        from router import franchino_router
+        data = await request.json()
+        text = (data.get("text") or "").strip()
+        if not text:
+            return web.json_response({"ok": False, "error": "Scrivi una domanda"}, status=400)
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        res = await franchino_router.route(
+            text=text,
+            user_name="Web App",
+            user_id="web_ui",
+            source="chat",
+            guild_id=guild.id if guild else 0,
+            guild_members=getattr(guild, "members", None) if guild else None,
+            bot=bot,
+        )
+        reply = res.chat_reply or res.voice_reply or ""
+        if not reply and res.embed:
+            reply = f"{res.embed.title or ''}\n{res.embed.description or ''}".strip()
+        if data.get("speak") and player and player.voice_client and player.voice_client.is_connected() and res.voice_reply:
+            asyncio.create_task(player.speak_tts(res.voice_reply, wait=False, interrupt_music=True))
+        return web.json_response({"ok": True, "intent": res.intent, "reply": reply, "voice_reply": res.voice_reply})
+
+    async def api_capabilities(_request: web.Request):
+        from capabilities import CURATED_SECTIONS, discover_extra_commands
+        sections = [
+            {"title": t, "body": b}
+            for t, b, _ in CURATED_SECTIONS
+        ]
+        extras = discover_extra_commands(bot)
+        return web.json_response({"sections": sections, "extras": extras, "total": len(list(getattr(bot, "commands", []) or []))})
+
+    app.router.add_get("/", index)
+    app.router.add_get("/api/state", api_state)
+    app.router.add_post("/api/play", api_play)
+    app.router.add_post("/api/control", api_control)
+    app.router.add_post("/api/perme", api_perme)
+    app.router.add_get("/api/radios", api_radios)
+    app.router.add_post("/api/radio", api_radio_play)
+    app.router.add_get("/api/sfx", api_sfx_list)
+    app.router.add_post("/api/sfx", api_sfx_play)
+    app.router.add_get("/api/top", api_top)
+    app.router.add_get("/api/sports", api_sports)
+    app.router.add_post("/api/follow", api_follow)
+    app.router.add_post("/api/unfollow", api_unfollow)
+    app.router.add_get("/api/uo/alerts", api_uo_alerts)
+    app.router.add_post("/api/uo/alerts", api_uo_add_alert)
+    app.router.add_post("/api/uo/alerts/delete", api_uo_del_alert)
+    app.router.add_post("/api/uo/calc", api_uo_calc)
+    app.router.add_post("/api/holiday", api_holiday)
+    app.router.add_get("/api/where", api_where)
+    app.router.add_post("/api/ask", api_ask)
+    app.router.add_get("/api/capabilities", api_capabilities)
+    return app
+
+
+async def start_web_ui_server(bot, player_manager, host: str = WEB_UI_HOST, port: int = WEB_UI_PORT):
+    """Avvia il server aiohttp della Web UI in background nel loop del bot."""
+    app = create_web_app(bot, player_manager)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    site = web.TCPSite(runner, host, port)
+    await site.start()
+    logger.info(f"📱 Franchino Web App avviata su http://{host}:{port} (URL utente: {get_web_ui_url()})")
+    return runner

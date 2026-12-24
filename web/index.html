@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Franchino App • Console Spotify Style</title>
+<style>
+  :root {
+    --bg: #0a0a0c;
+    --surface: #141418;
+    --card: #1d1d24;
+    --card2: #26262f;
+    --text: #f5f5f7;
+    --muted: #9a9aa6;
+    --green: #1db954;
+    --green-dark: #169c46;
+    --purple: #9b59b6;
+    --orange: #ff7a18;
+    --red: #e74c3c;
+    --gold: #f1c40f;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(circle at 20% 10%, #1c1229 0%, #070709 55%, #06140c 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  /* Smartphone frame su desktop, edge-to-edge su mobile */
+  .phone {
+    position: relative;
+    width: 100vw; height: 100dvh;
+    background: linear-gradient(180deg, #16161c 0%, #0c0c10 100%);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  @media (min-width: 520px) {
+    .phone {
+      width: 410px; height: min(850px, 95vh);
+      border-radius: 44px;
+      border: 8px solid #1e1e26;
+      box-shadow: 0 30px 90px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.08);
+    }
+    .notch {
+      width: 120px; height: 22px; background: #000;
+      border-radius: 99px; margin: 8px auto 0; flex-shrink: 0;
+    }
+  }
+  .statusbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 18px 8px; flex-shrink: 0;
+    border-bottom: 1px solid rgba(255,255,255,.05);
+    backdrop-filter: blur(12px);
+  }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .dot.on { background: var(--green); box-shadow: 0 0 10px var(--green); }
+  .pill {
+    font-size: 11px; color: var(--muted); background: var(--card);
+    padding: 4px 10px; border-radius: 99px; max-width: 170px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .icon-btn {
+    border: none; background: var(--card); color: var(--text);
+    width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .icon-btn:active { transform: scale(.93); }
+
+  /* Schermo principale scrollabile */
+  .viewport {
+    flex: 1; overflow-y: auto; padding: 14px 16px 96px;
+    scrollbar-width: none;
+  }
+  .viewport::-webkit-scrollbar { display: none; }
+  .screen { display: none; animation: fadeIn .18s ease; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Home Screen App Grid (stile smartphone) */
+  .hero-now {
+    background: linear-gradient(135deg, rgba(29,185,84,.25), rgba(155,89,182,.22));
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 22px; padding: 14px; margin-bottom: 18px;
+    display: flex; align-items: center; gap: 12px; cursor: pointer;
+  }
+  .hero-art {
+    width: 56px; height: 56px; border-radius: 12px; object-fit: cover;
+    background: var(--card2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 26px;
+  }
+  .hero-meta { flex: 1; min-width: 0; }
+  .hero-meta h4 { margin: 0 0 3px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero-meta p { margin: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .app-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 12px;
+    padding: 4px 2px;
+  }
+  .app-tile {
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    cursor: pointer; background: none; border: none; color: var(--text); padding: 0;
+  }
+  .app-icon {
+    width: 68px; height: 68px; border-radius: 20px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 30px; box-shadow: 0 10px 24px rgba(0,0,0,.35);
+    transition: transform .12s ease;
+  }
+  .app-tile:active .app-icon { transform: scale(.9); }
+  .app-label { font-size: 11.5px; font-weight: 600; color: #e6e6eb; text-align: center; }
+  .g-music { background: linear-gradient(135deg, #1db954, #0f7a34); }
+  .g-radio { background: linear-gradient(135deg, #ff5f6d, #ff3b30); }
+  .g-sfx { background: linear-gradient(135deg, #ff9a44, #fc6076); }
+  .g-top { background: linear-gradient(135deg, #f7d358, #d48c00); }
+  .g-sport { background: linear-gradient(135deg, #11998e, #38ef7d); }
+  .g-uo { background: linear-gradient(135deg, #e67e22, #9b2d1f); }
+  .g-xmas { background: linear-gradient(135deg, #e74c3c, #8e1c14); }
+  .g-dove { background: linear-gradient(135deg, #3498db, #1d5fa7); }
+  .g-ai { background: linear-gradient(135deg, #a55eea, #5f27cd); }
+
+  /* Spotify-style Music Player */
+  .player-art-wrap {
+    width: 100%; aspect-ratio: 1/1; max-height: 290px; margin: 4px auto 16px;
+    border-radius: 18px; overflow: hidden; background: var(--card);
+    box-shadow: 0 18px 46px rgba(0,0,0,.6);
+    display: flex; align-items: center; justify-content: center; font-size: 72px;
+  }
+  .player-art-wrap img { width: 100%; height: 100%; object-fit: cover; }
+  .track-title { font-size: 20px; font-weight: 800; margin: 0 0 4px; line-height: 1.25; }
+  .track-sub { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
+  .progress-wrap { margin-bottom: 14px; }
+  .bar-bg {
+    height: 5px; border-radius: 99px; background: rgba(255,255,255,.16);
+    overflow: hidden; position: relative;
+  }
+  .bar-fill { height: 100%; background: var(--green); border-radius: 99px; width: 0%; transition: width .5s linear; }
+  .time-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .controls-row { display: flex; align-items: center; justify-content: space-around; margin: 12px 0 18px; }
+  .ctrl-btn {
+    border: none; background: transparent; color: var(--text); font-size: 22px;
+    cursor: pointer; padding: 8px; border-radius: 50%;
+  }
+  .ctrl-btn.active { color: var(--green); }
+  .play-fab {
+    width: 66px; height: 66px; border-radius: 50%; border: none;
+    background: var(--green); color: #000; font-size: 26px; font-weight: 900;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(29,185,84,.45);
+  }
+  .play-fab:active { transform: scale(.94); }
+  .vol-row { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .vol-row input[type=range] { flex: 1; accent-color: var(--green); }
+
+  /* Search / Inputs / Buttons */
+  .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
+  input[type=text], input[type=number], select {
+    flex: 1; background: var(--card); border: 1px solid rgba(255,255,255,.1);
+    color: var(--text); padding: 11px 13px; border-radius: 12px; font-size: 14px; outline: none; min-width: 0;
+  }
+  input:focus { border-color: var(--green); }
+  .btn {
+    border: none; background: var(--green); color: #04150a; font-weight: 700;
+    padding: 10px 14px; border-radius: 12px; font-size: 13px; cursor: pointer; white-space: nowrap;
+  }
+  .btn.sec { background: var(--card2); color: var(--text); }
+  .btn.red { background: var(--red); color: #fff; }
+  .btn.gold { background: var(--gold); color: #1b1600; }
+  .btn:active { transform: scale(.96); }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    background: var(--card); border: 1px solid rgba(255,255,255,.08);
+    color: var(--text); padding: 7px 12px; border-radius: 99px; font-size: 12px;
+    white-space: nowrap; cursor: pointer; flex-shrink: 0;
+  }
+  .chip.active { background: var(--green); color: #04150a; font-weight: 700; border-color: transparent; }
+
+  .card {
+    background: var(--card); border: 1px solid rgba(255,255,255,.06);
+    border-radius: 16px; padding: 13px; margin-bottom: 10px;
+  }
+  .card h3 { margin: 0 0 8px; font-size: 14px; }
+  .row-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px;
+  }
+  .row-item:last-child { border-bottom: none; padding-bottom: 2px; }
+  .list-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+  .pad {
+    background: var(--card); border: 1px solid rgba(255,255,255,.07);
+    border-radius: 16px; padding: 14px 10px; text-align: center; cursor: pointer; color: var(--text);
+  }
+  .pad:active { transform: scale(.94); background: var(--card2); }
+  .pad .em { font-size: 26px; display: block; margin-bottom: 6px; }
+  .pad .tx { font-size: 12px; font-weight: 600; }
+
+  /* Persistent Mini-Player + Bottom Nav */
+  .dock {
+    position: absolute; left: 10px; right: 10px; bottom: 10px;
+    background: rgba(24,24,30,.95); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 18px; padding: 8px 12px;
+    display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 12px 32px rgba(0,0,0,.6);
+  }
+  .mini-art { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; background: var(--card2); flex-shrink: 0; }
+  .mini-meta { flex: 1; min-width: 0; cursor: pointer; }
+  .mini-meta .t { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-meta .s { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini-btn { border: none; background: transparent; color: var(--text); font-size: 20px; cursor: pointer; padding: 6px; }
+
+  .sec-title { font-size: 18px; font-weight: 800; margin: 2px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .toast {
+    position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+    background: rgba(29,185,84,.95); color: #031509; font-weight: 700;
+    padding: 8px 16px; border-radius: 99px; font-size: 12px; z-index: 50;
+    opacity: 0; pointer-events: none; transition: opacity .2s ease; max-width: 90%; text-align: center;
+  }
+  .toast.show { opacity: 1; }
+  .muted { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="notch"></div>
+  <div class="statusbar">
+    <div class="brand">
+      <button class="icon-btn" id="homeBtn" title="Home" onclick="openApp('home')">🏠</button>
+      <span class="dot" id="connDot"></span>
+      <span>Franchino</span>
+    </div>
+    <span class="pill" id="roomPill">Non connesso</span>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <div class="viewport">
+    <!-- HOME SCREEN (Smartphone App Launcher) -->
+    <div class="screen active" id="screen-home">
+      <div class="hero-now" onclick="openApp('music')">
+        <img class="hero-art" id="heroArt" src="" alt="" onerror="this.style.visibility='hidden'">
+        <div class="hero-meta">
+          <h4 id="heroTitle">Apri il Lettore Musicale</h4>
+          <p id="heroSub">Spotify Style • Audio YouTube</p>
+        </div>
+        <span style="font-size:20px;color:var(--green)">▶</span>
+      </div>
+
+      <div class="app-grid">
+        <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
+        <button class="app-tile" onclick="openApp('radio')"><div class="app-icon g-radio">📻</div><span class="app-label">Radio Live</span></button>
+        <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
+        <button class="app-tile" onclick="openApp('top')"><div class="app-icon g-top">🏆</div><span class="app-label">Top & Wrapped</span></button>
+        <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
+        <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo">⚔️</div><span class="app-label">UO Outlands</span></button>
+        <button class="app-tile" onclick="openApp('feste')"><div class="app-icon g-xmas">🎄</div><span class="app-label">Feste</span></button>
+        <button class="app-tile" onclick="openApp('dove')"><div class="app-icon g-dove">🕵️</div><span class="app-label">Dove Sei?</span></button>
+        <button class="app-tile" onclick="openApp('ai')"><div class="app-icon g-ai">🧠</div><span class="app-label">AI & Info</span></button>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <h3>⚡ Azioni Rapide</h3>
+        <div class="chips">
+          <button class="chip" onclick="perMe('song')">🎵 Canzone per me</button>
+          <button class="chip" onclick="perMe('genre')">🎚️ Il mio genere</button>
+          <button class="chip" onclick="perMe('playlist')">📻 Playlist per me</button>
+          <button class="chip" onclick="holiday('newyear')">🍾 Spumante!</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- APP: MUSICA (Spotify Web Player Style) -->
+    <div class="screen" id="screen-music">
+      <div class="search-box">
+        <input type="text" id="playQuery" placeholder="Cerca su YouTube o incolla link..." onkeydown="if(event.key==='Enter')playSong()">
+        <button class="btn" onclick="playSong()">Play</button>
+      </div>
+
+      <div class="player-art-wrap" id="coverWrap">🎧</div>
+      <div class="track-title" id="trackTitle">Nessun brano in onda</div>
+      <div class="track-sub" id="trackSub">Cerca una canzone o usa Per Me</div>
+
+      <div class="progress-wrap">
+        <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+        <div class="time-row"><span id="tElapsed">00:00</span><span id="tTotal">00:00</span></div>
+      </div>
+
+      <div class="controls-row">
+        <button class="ctrl-btn" id="btnShuffle" onclick="ctrl('shuffle')" title="Shuffle">🔀</button>
+        <button class="ctrl-btn" onclick="ctrl('stop')" title="Stop">⏹</button>
+        <button class="play-fab" id="btnPlayPause" onclick="ctrl('toggle')">▶</button>
+        <button class="ctrl-btn" onclick="ctrl('skip')" title="Skip">⏭</button>
+        <button class="ctrl-btn" id="btnLoop" onclick="ctrl('loop')" title="Loop">🔁</button>
+      </div>
+
+      <div class="vol-row">
+        <span>🔉</span>
+        <input type="range" id="volRange" min="0" max="150" value="50" oninput="document.getElementById('volVal').textContent=this.value+'%'" onchange="ctrl('volume', parseInt(this.value))">
+        <span id="volVal" class="muted" style="width:38px;text-align:right">50%</span>
+      </div>
+
+      <div class="chips" style="margin-bottom:10px">
+        <button class="chip" id="btnAutoplay" onclick="ctrl('autoplay')">📻 AutoPlay</button>
+        <button class="chip" onclick="perMe('song')">✨ Per me</button>
+        <button class="chip" onclick="perMe('genre')">🎚️ Mio genere</button>
+        <button class="chip" onclick="perMe('playlist')">💿 Mia playlist</button>
+      </div>
+
+      <div class="card">
+        <h3>🎛️ Effetti DJ</h3>
+        <div class="chips" id="effectsRow"></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <h3 style="margin:0">📜 Coda (<span id="qCount">0</span>)</h3>
+          <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="ctrl('clear_queue')">Svuota</button>
+        </div>
+        <div id="queueList" class="muted">La coda è vuota.</div>
+      </div>
+    </div>
+
+    <!-- APP: RADIO LIVE -->
+    <div class="screen" id="screen-radio">
+      <div class="sec-title">📻 Radio Italiane Live</div>
+      <div class="list-grid" id="radioGrid"></div>
+    </div>
+
+    <!-- APP: SOUNDBOARD -->
+    <div class="screen" id="screen-sfx">
+      <div class="sec-title">🔊 Soundboard & Voci Vere</div>
+      <div class="list-grid" id="sfxGrid"></div>
+    </div>
+
+    <!-- APP: TOP & WRAPPED -->
+    <div class="screen" id="screen-top">
+      <div class="sec-title">🏆 Top Console & Wrapped</div>
+      <div class="card" id="wrappedCard"><h3>🎁 Franchino Wrapped</h3><div class="muted">Caricamento...</div></div>
+      <div class="card"><h3>🎵 Top 10 Brani</h3><div id="topSongs" class="muted">Caricamento...</div></div>
+      <div class="card"><h3>🎧 Top 5 DJ</h3><div id="topDjs" class="muted">Caricamento...</div></div>
+    </div>
+
+    <!-- APP: SPORT LIVE -->
+    <div class="screen" id="screen-sport">
+      <div class="sec-title">⚽ Sport Live & Avvisi Gol</div>
+      <div class="search-box">
+        <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)">
+        <button class="btn" onclick="followTeam()">Segui</button>
+      </div>
+      <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
+      <div class="card"><h3>📅 Palinsesto di Stasera</h3><div id="matchesList" class="muted">Caricamento...</div></div>
+    </div>
+
+    <!-- APP: UO OUTLANDS -->
+    <div class="screen" id="screen-uo">
+      <div class="sec-title">⚔️ UO Outlands • Gilda</div>
+      <div class="card">
+        <h3>📊 Calcolatore Aspect Tier</h3>
+        <div class="search-box">
+          <input type="number" id="aspFrom" value="0" min="0" max="14" placeholder="Da">
+          <input type="number" id="aspTo" value="10" min="1" max="15" placeholder="A">
+          <button class="btn" onclick="calcAspect()">Calcola</button>
+        </div>
+        <div id="aspOut" class="muted"></div>
+      </div>
+      <div class="card">
+        <h3>💥 Calcolatore DPS</h3>
+        <div class="search-box">
+          <input type="number" id="dpsBase" value="100" placeholder="DPS Base">
+          <input type="number" id="dpsTier" value="10" placeholder="Tier">
+          <input type="number" id="dpsLinks" value="5" placeholder="Links">
+          <button class="btn red" onclick="calcDps()">DPS</button>
+        </div>
+        <div id="dpsOut" class="muted"></div>
+      </div>
+      <div class="card">
+        <h3>⏰ Alert Boss & Society</h3>
+        <div class="search-box">
+          <input type="number" id="alertMin" value="30" style="max-width:74px" placeholder="Min">
+          <input type="text" id="alertLbl" placeholder="Nome evento (es. Omni)">
+          <button class="btn" onclick="addAlert()">+</button>
+        </div>
+        <button class="btn sec" style="width:100%;margin-bottom:8px" onclick="addSocietyReset()">🔁 Attiva Reset Settimanale Society</button>
+        <div id="alertsList" class="muted">Nessun alert attivo.</div>
+      </div>
+    </div>
+
+    <!-- APP: FESTE -->
+    <div class="screen" id="screen-feste">
+      <div class="sec-title">🎄 Auguri & Momenti di Festa</div>
+      <div class="list-grid">
+        <button class="pad" onclick="holiday('vigilia')"><span class="em">🌟</span><span class="tx">Buona Vigilia<br><small class="muted">Tu Scendi Dalle Stelle</small></span></button>
+        <button class="pad" onclick="holiday('christmas')"><span class="em">🎅</span><span class="tx">Buon Natale<br><small class="muted">Classici Natalizi</small></span></button>
+        <button class="pad" style="grid-column:span 2" onclick="holiday('newyear')"><span class="em">🍾🥂</span><span class="tx">Buon Anno / Capodanno<br><small class="muted">Tappo di Spumante + Medley Storico</small></span></button>
+      </div>
+    </div>
+
+    <!-- APP: DOVE SEI -->
+    <div class="screen" id="screen-dove">
+      <div class="sec-title">🕵️ Dov'è andato / Muto?</div>
+      <div class="search-box">
+        <input type="text" id="whereInput" placeholder="Nome utente (es. Marco)" onkeydown="if(event.key==='Enter')checkWhere()">
+        <button class="btn" onclick="checkWhere()">Cerca</button>
+      </div>
+      <div class="card" id="whereOut"><div class="muted">Scrivi il nome di un utente per vedere l'ultima cosa detta o da quanto è mutato.</div></div>
+    </div>
+
+    <!-- APP: AI & INFO -->
+    <div class="screen" id="screen-ai">
+      <div class="sec-title">🧠 Chiedi a Franchino</div>
+      <div class="search-box">
+        <input type="text" id="askInput" placeholder="Es: che ore sono? build tamer?..." onkeydown="if(event.key==='Enter')askFranchino()">
+        <button class="btn" onclick="askFranchino()">Invia</button>
+      </div>
+      <label class="muted" style="display:flex;align-items:center;gap:6px;margin-bottom:10px">
+        <input type="checkbox" id="askSpeak" checked> Leggi risposta anche in vocale
+      </label>
+      <div class="card" id="askOut"><div class="muted">Chiedimi qualsiasi cosa!</div></div>
+      <div class="card"><h3>📜 Funzionalità Attive</h3><div id="capsList" class="muted">Caricamento...</div></div>
+    </div>
+  </div>
+
+  <!-- MINI-PLAYER PERSISTENTE -->
+  <div class="dock" id="miniDock">
+    <img class="mini-art" id="miniArt" src="" alt="" onerror="this.style.opacity='.25'">
+    <div class="mini-meta" onclick="openApp('music')">
+      <div class="t" id="miniTitle">Nessun brano</div>
+      <div class="s" id="miniSub">Tocca per aprire il lettore</div>
+    </div>
+    <button class="mini-btn" id="miniPlayBtn" onclick="ctrl('toggle')">▶</button>
+    <button class="mini-btn" onclick="ctrl('skip')">⏭</button>
+  </div>
+</div>
+
+<script>
+let state = null;
+let localElapsed = 0;
+
+function toast(msg, isErr=false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.background = isErr ? 'rgba(231,76,60,.95)' : 'rgba(29,185,84,.95)';
+  el.style.color = isErr ? '#fff' : '#031509';
+  el.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function fmtTime(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function openApp(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const target = document.getElementById('screen-' + id);
+  if (target) target.classList.add('active');
+  document.getElementById('miniDock').style.display = (id === 'music') ? 'none' : 'flex';
+  if (id === 'radio') loadRadios();
+  if (id === 'sfx') loadSfx();
+  if (id === 'top') loadTop();
+  if (id === 'sport') loadSports();
+  if (id === 'uo') loadAlerts();
+  if (id === 'ai') loadCaps();
+}
+
+async function api(url, opts={}) {
+  const res = await fetch(url, opts);
+  return await res.json();
+}
+
+async function refreshState() {
+  try {
+    const s = await api('/api/state');
+    state = s;
+    localElapsed = s.elapsed || 0;
+    const dot = document.getElementById('connDot');
+    dot.className = 'dot' + (s.connected ? ' on' : '');
+    document.getElementById('roomPill').textContent = s.connected ? `${s.channel_name} • ${s.guild_name}` : (s.guild_name || 'Offline');
+
+    const cur = s.current;
+    const title = cur ? cur.title : 'Nessun brano in onda';
+    const sub = cur ? (cur.uploader || cur.source_type.toUpperCase()) : 'Cerca una canzone su YouTube';
+    const cover = cur && cur.cover ? cur.cover : '';
+
+    document.getElementById('trackTitle').textContent = title;
+    document.getElementById('trackSub').textContent = sub;
+    document.getElementById('miniTitle').textContent = cur ? cur.title : 'Nessun brano';
+    document.getElementById('miniSub').textContent = cur ? (s.is_paused ? 'In pausa' : sub) : 'Tocca per aprire';
+    document.getElementById('heroTitle').textContent = cur ? cur.title : 'Apri il Lettore Musicale';
+    document.getElementById('heroSub').textContent = cur ? `${sub} • ${s.is_paused ? 'In pausa' : 'In onda'}` : 'Spotify Style • Audio YouTube';
+
+    const wrap = document.getElementById('coverWrap');
+    if (cover) {
+      wrap.innerHTML = `<img src="${cover}" alt="cover">`;
+      document.getElementById('miniArt').src = cover;
+      document.getElementById('miniArt').style.opacity = '1';
+      document.getElementById('heroArt').src = cover;
+      document.getElementById('heroArt').style.visibility = 'visible';
+    } else {
+      wrap.innerHTML = '🎧';
+    }
+
+    const playIcon = (s.is_playing && !s.is_paused) ? '⏸' : '▶';
+    document.getElementById('btnPlayPause').textContent = playIcon;
+    document.getElementById('miniPlayBtn').textContent = playIcon;
+    document.getElementById('volRange').value = s.volume ?? 50;
+    document.getElementById('volVal').textContent = (s.volume ?? 50) + '%';
+    document.getElementById('btnLoop').classList.toggle('active', s.loop_mode && s.loop_mode !== 'off');
+    document.getElementById('btnAutoplay').classList.toggle('active', !!s.autoplay);
+
+    // Effetti DJ
+    const er = document.getElementById('effectsRow');
+    if (s.effects && er.children.length === 0) {
+      er.innerHTML = s.effects.map(e => `<button class="chip" data-eff="${e.key}" onclick="ctrl('effect','${e.key}')">${e.emoji} ${e.label.split(' ')[0]}</button>`).join('');
+    }
+    er.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.eff === s.effect));
+
+    // Coda
+    const q = s.queue || [];
+    document.getElementById('qCount').textContent = q.length;
+    document.getElementById('queueList').innerHTML = q.length
+      ? q.map((item, i) => `<div class="row-item"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${item.title}</span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="ctrl('remove_queue',${i})">✕</button></div>`).join('')
+      : 'La coda è vuota.';
+
+    renderProgress();
+  } catch (e) {}
+}
+
+function renderProgress() {
+  if (!state || !state.current) {
+    document.getElementById('barFill').style.width = '0%';
+    document.getElementById('tElapsed').textContent = '00:00';
+    document.getElementById('tTotal').textContent = '00:00';
+    return;
+  }
+  const dur = state.current.duration || 0;
+  document.getElementById('tElapsed').textContent = fmtTime(localElapsed);
+  document.getElementById('tTotal').textContent = dur > 0 ? fmtTime(dur) : 'LIVE';
+  const pct = dur > 0 ? Math.min(100, (localElapsed / dur) * 100) : 100;
+  document.getElementById('barFill').style.width = pct + '%';
+}
+
+setInterval(() => {
+  if (state && state.is_playing && !state.is_paused && state.current) {
+    localElapsed += 1;
+    renderProgress();
+  }
+}, 1000);
+setInterval(refreshState, 2500);
+refreshState();
+
+async function playSong() {
+  const inp = document.getElementById('playQuery');
+  const query = inp.value.trim();
+  if (!query) return;
+  toast('🔎 Ricerca su YouTube...');
+  const r = await api('/api/play', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query}) });
+  if (r.ok) { toast('▶️ ' + (r.first?.title || 'Aggiunto!')); inp.value=''; refreshState(); }
+  else toast(r.error || 'Errore', true);
+}
+
+async function ctrl(action, value) {
+  const body = { action };
+  if (action === 'remove_queue') body.index = value;
+  else if (value !== undefined) body.value = value;
+  await api('/api/control', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  refreshState();
+}
+
+async function perMe(mode) {
+  toast('✨ Scelgo dai tuoi ascolti...');
+  const r = await api('/api/perme', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode}) });
+  if (r.ok) { toast('🎵 ' + r.title); openApp('music'); refreshState(); }
+  else toast(r.explanation || 'Errore', true);
+}
+
+async function loadRadios() {
+  const r = await api('/api/radios');
+  document.getElementById('radioGrid').innerHTML = (r.radios||[]).map(st =>
+    `<button class="pad" onclick="playRadio('${st.key}')"><span class="em">${st.emoji}</span><span class="tx">${st.name}</span><div class="muted">${st.genre}</div></button>`
+  ).join('');
+}
+async function playRadio(key) {
+  const r = await api('/api/radio', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });
+  toast(r.ok ? '📻 ' + r.name : (r.error||'Errore'), !r.ok);
+  refreshState();
+}
+
+async function loadSfx() {
+  const r = await api('/api/sfx');
+  document.getElementById('sfxGrid').innerHTML = (r.effects||[]).map(e =>
+    `<button class="pad" onclick="playSfx('${e.key}')"><span class="em">${e.emoji}</span><span class="tx">${e.label}</span></button>`
+  ).join('');
+}
+async function playSfx(key) {
+  const r = await api('/api/sfx', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });
+  toast(r.ok ? '🔊 ' + r.label : (r.error||'Errore'), !r.ok);
+}
+
+async function loadTop() {
+  const r = await api('/api/top');
+  const w = r.wrapped;
+  document.getElementById('wrappedCard').innerHTML = w && w.total_plays > 0
+    ? `<h3>🎁 Wrapped ${w.year} • ${r.guild_name}</h3><div class="muted"><b>${w.total_plays}</b> ascolti • <b>${Math.floor((w.total_seconds||0)/60)} min</b> di musica</div>`
+    : `<h3>🎁 Wrapped ${w ? w.year : new Date().getFullYear()}</h3><div class="muted">Il conteggio parte dal 1° gennaio!</div>`;
+  document.getElementById('topSongs').innerHTML = (r.songs||[]).length
+    ? r.songs.map((s,i) => `<div class="row-item"><span>${i+1}. ${s.title}</span><b>${s.plays}x</b></div>`).join('')
+    : 'Nessun brano registrato ancora.';
+  document.getElementById('topDjs').innerHTML = (r.djs||[]).length
+    ? r.djs.map((d,i) => `<div class="row-item"><span>${i+1}. ${d.user_name}</span><b>${d.plays}</b></div>`).join('')
+    : 'Nessun dato DJ.';
+}
+
+async function loadSports() {
+  const r = await api('/api/sports');
+  document.getElementById('followedList').innerHTML = (r.followed||[]).length
+    ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
+    : 'Nessuna squadra seguita.';
+  document.getElementById('matchesList').innerHTML = (r.matches||[]).length
+    ? r.matches.map(m => `<div class="row-item"><span style="flex:1">${m.title}<br><small class="muted">${m.league}</small></span><span class="muted">${m.status}</span></div>`).join('')
+    : 'Nessuna partita oggi.';
+}
+async function followTeam() {
+  const inp = document.getElementById('teamInput');
+  if (!inp.value.trim()) return;
+  await api('/api/follow', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({team:inp.value.trim()}) });
+  inp.value = ''; toast('⚽ Squadra aggiunta!'); loadSports();
+}
+async function unfollowTeam(team) {
+  await api('/api/unfollow', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({team}) });
+  loadSports();
+}
+
+async function calcAspect() {
+  const r = await api('/api/uo/calc', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'aspect', from_tier:+document.getElementById('aspFrom').value, to_tier:+document.getElementById('aspTo').value}) });
+  document.getElementById('aspOut').innerHTML = `📦 <b>${r.total_cores}</b> Core • 🧪 <b>${r.total_distillates}</b> Distillati • ✨ <b>${r.total_xp.toLocaleString()}</b> XP`;
+}
+async function calcDps() {
+  const r = await api('/api/uo/calc', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'dps', base_dps:+document.getElementById('dpsBase').value, aspect_tier:+document.getElementById('dpsTier').value, links:+document.getElementById('dpsLinks').value}) });
+  document.getElementById('dpsOut').innerHTML = `Moltiplicatore <b>x${r.total_multiplier.toFixed(2)}</b> → <b>${r.final_dps.toFixed(1)} DPS</b>`;
+}
+async function loadAlerts() {
+  const r = await api('/api/uo/alerts');
+  document.getElementById('alertsList').innerHTML = (r.alerts||[]).length
+    ? r.alerts.map(a => `<div class="row-item"><span>#${a.id} ${a.label}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="delAlert(${a.id})">✕</button></div>`).join('')
+    : 'Nessun alert attivo.';
+}
+async function addAlert() {
+  await api('/api/uo/alerts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({minutes:+document.getElementById('alertMin').value, label:document.getElementById('alertLbl').value||'Evento Gilda'}) });
+  document.getElementById('alertLbl').value=''; toast('⏰ Alert impostato!'); loadAlerts();
+}
+async function addSocietyReset() {
+  await api('/api/uo/alerts', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({society_reset:true}) });
+  toast('🔁 Reset Society attivato!'); loadAlerts();
+}
+async function delAlert(id) {
+  await api('/api/uo/alerts/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  loadAlerts();
+}
+
+async function holiday(kind) {
+  const r = await api('/api/holiday', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind}) });
+  toast(r.ok ? '🎉 ' + (r.title||'Buone feste!') : 'Errore', !r.ok);
+}
+
+async function checkWhere() {
+  const name = document.getElementById('whereInput').value.trim();
+  if (!name) return;
+  const r = await api('/api/where?name=' + encodeURIComponent(name));
+  document.getElementById('whereOut').innerHTML = (r.chat_reply||'').replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<b>$1</b>');
+}
+
+async function askFranchino() {
+  const text = document.getElementById('askInput').value.trim();
+  if (!text) return;
+  const speak = document.getElementById('askSpeak').checked;
+  const r = await api('/api/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, speak}) });
+  document.getElementById('askOut').innerHTML = (r.reply||r.error||'').replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<b>$1</b>');
+}
+async function loadCaps() {
+  const r = await api('/api/capabilities');
+  document.getElementById('capsList').innerHTML = (r.sections||[]).map(s => `<div style="margin-bottom:8px"><b>${s.title}</b><br>${s.body.replace(/\n/g,'<br>')}</div>`).join('');
+}
+</script>
+</body>
+</html>
