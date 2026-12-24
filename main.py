@@ -3000,8 +3000,17 @@ async def cosasaifare_cmd(ctx: commands.Context):
             asyncio.create_task(player.speak_tts(voice, wait=False, interrupt_music=True))
 
 
-@bot.hybrid_command(name="app", aliases=["web", "ui", "dashboard", "sito"], description="Fornisce il pulsante per aprire l'interfaccia web smartphone (Spotify Style) di Franchino")
+@bot.hybrid_command(name="app", aliases=["ui", "dashboard", "sito"], description="Fornisce il pulsante per aprire l'interfaccia web smartphone (Spotify Style) di Franchino")
 async def app_cmd(ctx: commands.Context):
+    await _send_web_dashboard(ctx)
+
+
+@bot.hybrid_command(name="web", description="Apri la dashboard web di Franchino (lettore Spotify Style e tutte le app)")
+async def web_cmd(ctx: commands.Context):
+    await _send_web_dashboard(ctx)
+
+
+async def _send_web_dashboard(ctx: commands.Context):
     from web_ui import get_web_ui_url
     url = get_web_ui_url()
     embed = discord.Embed(

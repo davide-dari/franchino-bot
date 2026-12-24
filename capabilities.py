@@ -50,11 +50,11 @@ CURATED_SECTIONS: Tuple[Tuple[str, str, Set[str]], ...] = (
             "• **Intro personalizzate (`/intro`)**: frase TTS o file audio (`.mp3`/`.wav`/`.ogg`/`.m4a`)\n"
             "• Ora (`/ora`), meteo, calcoli, timer/sveglie, barzellette, favole live (`Gemma 2 2B`)\n"
             "• Soundboard ed effetti sonori + auguri **Vigilia (`/vigilia`)**, **Natale (`/natale`)** e **Capodanno (`/capodanno`)** con spumante!\n"
-            "• **`/app`** — Pulsante per aprire l'**App Web smartphone (Spotify Style)** di Franchino"
+            "• **`/web`** / **`/app`** — Pulsante per aprire l'**App Web smartphone (Spotify Style)** di Franchino"
         ),
         {
             "intro", "ora", "meteo", "timer", "favola_live", "natale", "vigilia", "capodanno", "cisei",
-            "riavvia", "hub_stats", "hub_recent", "novita", "cosasaifare", "app", "help",
+            "riavvia", "hub_stats", "hub_recent", "novita", "cosasaifare", "app", "web", "help",
         },
     ),
     (
