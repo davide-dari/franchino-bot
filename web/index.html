@@ -398,16 +398,18 @@
     </div>
   </div>
 
-  <!-- MODALE STREAMING LIVE CON TUTTO SCHERMO -->
+  <!-- MODALE STREAMING LIVE CON TUTTO SCHERMO E CAMBIO FONTE -->
   <div class="stream-modal" id="streamModal">
     <div class="stream-modal-bar">
       <div class="stream-modal-title" id="streamModalTitle">🔴 Streaming Live</div>
+      <button class="btn sec" onclick="reloadStreamIframe()" title="Ricarica stream">↻</button>
       <button class="btn" id="streamFsBtn" onclick="toggleStreamFullscreen()">⛶ Tutto schermo</button>
       <a class="btn sec" id="streamExtLink" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none">↗ Scheda</a>
       <button class="btn red" onclick="closeStreamModal()">✕</button>
     </div>
+    <div class="chips" id="streamSourcesBar" style="flex-shrink:0;padding-bottom:2px"></div>
     <div class="stream-frame-wrap" id="streamFrameWrap">
-      <iframe id="streamIframe" src="" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen></iframe>
+      <iframe id="streamIframe" src="" referrerpolicy="no-referrer" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen></iframe>
     </div>
   </div>
 
@@ -1002,11 +1004,39 @@ async function loadTop() {
     : 'Nessun dato DJ.';
 }
 
-function openStreamModal(url, title) {
-  document.getElementById('streamModalTitle').textContent = '🔴 ' + (title || 'Streaming Live');
+let _currentStreamUrl = '';
+function selectStreamSource(url, btnEl) {
+  _currentStreamUrl = url;
   document.getElementById('streamExtLink').href = url;
   document.getElementById('streamIframe').src = url;
+  document.querySelectorAll('#streamSourcesBar .chip').forEach(c => c.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+}
+function reloadStreamIframe() {
+  if (!_currentStreamUrl) return;
+  const ifr = document.getElementById('streamIframe');
+  ifr.src = '';
+  setTimeout(() => { ifr.src = _currentStreamUrl; }, 80);
+}
+async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='') {
+  document.getElementById('streamModalTitle').textContent = '🔴 ' + (title || 'Streaming Live');
+  const bar = document.getElementById('streamSourcesBar');
+  bar.innerHTML = `<button class="chip active" onclick="selectStreamSource('${escAttr(url)}', this)">📡 Player 1 (Diretto)</button>`;
+  selectStreamSource(url, bar.children[0]);
   document.getElementById('streamModal').classList.add('open');
+
+  if (matchId) {
+    try {
+      const qs = `match_id=${encodeURIComponent(matchId)}&sport_type=${encodeURIComponent(sportType)}&match_url=${encodeURIComponent(matchUrl || '')}`;
+      const r = await api('/api/sports/sources?' + qs);
+      const list = r.sources || [];
+      if (list.length > 0) {
+        bar.innerHTML = list.map((s, idx) =>
+          `<button class="chip ${idx===0?'active':''}" onclick="selectStreamSource('${escAttr(s.url)}', this)">${s.label}</button>`
+        ).join('');
+      }
+    } catch (e) {}
+  }
 }
 function closeStreamModal() {
   if (document.fullscreenElement) {
@@ -1042,7 +1072,7 @@ async function loadSports() {
     ? r.matches.map(m => {
         let rightEl = '';
         if (m.is_live && m.url) {
-          rightEl = `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}')">🔴 Live</button>`;
+          rightEl = `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>`;
         } else {
           rightEl = `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
         }

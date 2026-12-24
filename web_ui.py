@@ -618,6 +618,8 @@ def create_web_app(bot, player_manager) -> web.Application:
             else:
                 direct_url = ""
             matches.append({
+                "id": str(match_id or ""),
+                "sport_type": sport_type,
                 "title": m.get("title", ""),
                 "league": m.get("league") or m.get("sport") or "",
                 "status": m.get("status") or m.get("time") or "",
@@ -631,6 +633,16 @@ def create_web_app(bot, player_manager) -> web.Application:
             "matches": matches,
             "stream_page": MADPLAY_FOOTBALL_PAGE,
         })
+
+    async def api_sports_sources(request: web.Request):
+        from sports_scraper import sports_scraper
+        match_id = (request.query.get("match_id") or "").strip()
+        sport_type = request.query.get("sport_type") or "1"
+        match_url = (request.query.get("match_url") or "").strip()
+        if not match_id:
+            return web.json_response({"sources": []})
+        sources = await sports_scraper.get_match_sources(match_id, sport_type=int(sport_type) if sport_type.isdigit() else 1, match_url=match_url)
+        return web.json_response({"sources": sources})
 
     async def api_follow(request: web.Request):
         from community_features import match_tracker
@@ -780,6 +792,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_post("/api/sfx", api_sfx_play)
     app.router.add_get("/api/top", api_top)
     app.router.add_get("/api/sports", api_sports)
+    app.router.add_get("/api/sports/sources", api_sports_sources)
     app.router.add_post("/api/follow", api_follow)
     app.router.add_post("/api/unfollow", api_unfollow)
     app.router.add_get("/api/uo/alerts", api_uo_alerts)

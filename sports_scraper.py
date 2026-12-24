@@ -1718,6 +1718,82 @@ class SportsScraper:
             "match_page_url": portal_url,
         }
 
+    async def get_match_sources(self, match_id: Any, sport_type: int = 1, match_url: str = "") -> List[Dict[str, Any]]:
+        """Restituisce tutte le fonti video/streaming disponibili su MadPlay77 per la singola partita."""
+        clean_id = re.sub(r"^mp_", "", str(match_id or "").strip())
+        try:
+            st_int = int(sport_type)
+        except (ValueError, TypeError):
+            st_int = 1
+
+        headers = {
+            "Referer": "https://web01.madplay77.ru/it",
+            "Origin": "https://web01.madplay77.ru",
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
+            "Accept": "application/json, text/plain, */*",
+        }
+
+        token = "7011c2a84af83d5d939f3b5d8a8768eb"
+        sources: List[Dict[str, Any]] = []
+        base_iframe = _build_madplay_iframe_url(clean_id, st_int)
+        sources.append({
+            "id": "primary_iframe",
+            "label": "📡 Player 1 (Diretto)",
+            "kind": "iframe",
+            "url": base_iframe,
+        })
+
+        if clean_id:
+            try:
+                async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4.5)) as session:
+                    bs_url = f"https://apis-data-defra10.tcpwe138stya.ru/api/common/bs?code=102&matchId={clean_id}&sportType={st_int}&stream=true"
+                    async with session.get(bs_url, headers=headers) as r:
+                        if r.status == 200:
+                            proto = _parse_protobuf_wire(await r.read())
+                            if 10 in proto and proto[10]:
+                                f10 = _parse_protobuf_wire(proto[10][0])
+                                for item in f10.get(1, []):
+                                    sub = _parse_protobuf_wire(item)
+                                    if 2 in sub and sub[2]:
+                                        token = sub[2][0].decode("utf-8", errors="ignore")
+
+                    det_url = f"https://apis-data-defra10.tcpwe138stya.ru/sfver{token}/api/match/detail?language=8&matchId={clean_id}&sportType={st_int}&stream=true"
+                    async with session.get(det_url, headers=headers) as r:
+                        if r.status == 200:
+                            proto = _parse_protobuf_wire(await r.read())
+                            f10 = _parse_protobuf_wire(proto.get(10, [b""])[0]) if 10 in proto else {}
+                            stream_items = f10.get(2, [])
+                            for idx, raw_sp in enumerate(stream_items[:8]):
+                                sp = _parse_protobuf_wire(raw_sp)
+                                sid = sp.get(1, [None])[0]
+                                ch_bytes = sp.get(3, [b""])[0]
+                                ch_name = ch_bytes.decode("utf-8", errors="ignore").strip() if ch_bytes else f"Canale {idx + 1}"
+                                stype = sp.get(8, [None])[0]
+                                if sid is None:
+                                    continue
+                                extra = f"&streamId={sid}" + (f"&siteType={stype}" if stype else "")
+                                sources.append({
+                                    "id": f"ch_{sid}",
+                                    "label": f"📺 {ch_name}",
+                                    "kind": "iframe",
+                                    "url": f"{base_iframe}{extra}",
+                                    "stream_id": sid,
+                                    "site_type": stype,
+                                })
+            except Exception as e:
+                logger.debug(f"Errore get_match_sources per {clean_id}: {e}")
+
+        # Aggiungi sempre la pagina della singola partita su MadPlay77 come fonte di riserva
+        if match_url and match_url.startswith("http"):
+            sources.append({
+                "id": "match_page",
+                "label": "🌐 Pagina Partita (Multi-fonte)",
+                "kind": "page",
+                "url": match_url,
+            })
+
+        return sources
+
     async def resolve_match_for_streaming(self, query: str) -> Optional[Dict[str, Any]]:
         """
         Cerca una partita in base alla query dell'utente (squadra, evento, sport)
