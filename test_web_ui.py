@@ -5,7 +5,7 @@ test_web_ui.py - Test Suite per la Web App Smartphone (Spotify Style) di Franchi
 from collections import deque
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -52,6 +52,7 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             text_channel=SimpleNamespace(id=111, send=AsyncMock()),
             source_manager=SimpleNamespace(resolve_url_or_query=AsyncMock(return_value=[fake_song])),
             add_songs=AsyncMock(),
+            play_now=AsyncMock(),
             speak_tts=AsyncMock(),
         )
         guild = SimpleNamespace(id=123, name="Solo Noi", voice_client=vc, members=[])
@@ -114,6 +115,19 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r_ctrl.status, 200)
             player.set_volume.assert_awaited_once_with(0.8)
             player.text_channel.send.assert_awaited()
+
+            fake_stream = SimpleNamespace(
+                station="Radio m2o",
+                homepage="https://www.m2o.it/",
+                url="https://example.com/m2o.m3u8",
+                favicon="",
+                quality="128kbps",
+            )
+            with patch("radio.resolve_stream", new=AsyncMock(return_value=fake_stream)):
+                r_rplay = await client.post("/api/radio", json={"key": "m2o", "user_name": "Davide"})
+                self.assertEqual(r_rplay.status, 200)
+                self.assertTrue((await r_rplay.json())["ok"])
+                player.play_now.assert_awaited_once()
 
     async def test_voice_command_opens_app_button(self):
         player = SimpleNamespace(

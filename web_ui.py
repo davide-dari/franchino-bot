@@ -466,29 +466,37 @@ def create_web_app(bot, player_manager) -> web.Application:
         return web.json_response({"radios": items})
 
     async def api_radio_play(request: web.Request):
-        from radio import resolve_station
+        from radio import CATALOG_BY_KEY, find_radio, resolve_stream
         from sources import SongInfo
         data = await request.json()
         key = (data.get("key") or "").strip()
         guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         if not player or not player.voice_client or not player.voice_client.is_connected():
             return web.json_response({"ok": False, "error": "Franchino non è in vocale"}, status=400)
-        resolved = await resolve_station(key)
-        if not resolved:
+        station = CATALOG_BY_KEY.get(key) or find_radio(key)
+        stream = await resolve_stream(station=station, name=None if station else key)
+        if not stream:
             return web.json_response({"ok": False, "error": "Radio non trovata o offline"}, status=404)
-        station, stream_url = resolved
+        req_user = _make_requester(data)
         song = SongInfo(
-            title=f"📻 {station.name}",
-            webpage_url=station.homepage,
-            stream_url=stream_url,
+            title=f"📻 {stream.station} — Live",
+            webpage_url=stream.homepage or "",
+            stream_url=stream.url,
             duration=0,
-            uploader=station.genre,
-            requester="Web App",
+            thumbnail=stream.favicon or None,
+            uploader=f"Radio Live • {stream.quality}",
+            requester=req_user,
             source_type="radio",
+            search_query=station.key if station else key,
             is_direct_stream=True,
         )
-        await player.add_songs([song], text_channel=getattr(player, "text_channel", None))
-        return web.json_response({"ok": True, "name": station.name})
+        player._manual_stop = False
+        text_ch = getattr(player, "text_channel", None)
+        if hasattr(player, "play_now"):
+            await player.play_now([song], text_channel=text_ch)
+        else:
+            await player.add_songs([song], text_channel=text_ch)
+        return web.json_response({"ok": True, "name": stream.station})
 
     async def api_sfx_list(_request: web.Request):
         from sound_effects import soundboard_effects
@@ -529,16 +537,16 @@ def create_web_app(bot, player_manager) -> web.Application:
         res = await sports_scraper.get_tonight_matches()
         matches = []
         for m in (res.get("matches") or [])[:16]:
-            stream_link = (m.get("stream_url") or m.get("url") or "").strip()
-            if not stream_link or not stream_link.startswith("http"):
-                stream_link = MADPLAY_FOOTBALL_PAGE
+            raw_link = (m.get("stream_url") or m.get("url") or "").strip()
+            is_generic = (not raw_link) or (raw_link.rstrip("/") == MADPLAY_FOOTBALL_PAGE.rstrip("/"))
+            direct_url = "" if is_generic else raw_link
             matches.append({
                 "title": m.get("title", ""),
                 "league": m.get("league") or m.get("sport") or "",
                 "status": m.get("status") or m.get("time") or "",
                 "is_live": bool(m.get("is_live", False)),
-                "url": stream_link,
-                "is_madplay": "madplay" in stream_link.lower(),
+                "url": direct_url,
+                "is_madplay": "madplay" in direct_url.lower(),
             })
         return web.json_response({
             "followed": followed,

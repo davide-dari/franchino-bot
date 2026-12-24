@@ -914,9 +914,15 @@ async function loadRadios() {
   ).join('');
 }
 async function playRadio(key) {
-  const r = await api('/api/radio', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });
-  toast(r.ok ? '📻 ' + r.name : (r.error||'Errore'), !r.ok);
-  refreshState();
+  const u = getCurrentUser();
+  toast('📻 Avvio radio in diretta...');
+  const r = await api('/api/radio', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({key, user_id: u.user_id, user_name: u.user_name || 'Web App'})
+  });
+  toast(r.ok ? '📻 ' + r.name + ' in onda!' : (r.error||'Errore'), !r.ok);
+  if (r.ok) refreshState();
 }
 
 async function loadSfx() {
@@ -954,12 +960,15 @@ async function loadSports() {
     : 'Nessuna squadra seguita.';
   document.getElementById('matchesList').innerHTML = (r.matches||[]).length
     ? r.matches.map(m => {
-        const href = m.url || r.stream_page || 'https://web01.madplay77.ru/it/football.html';
-        const btnCls = m.is_live ? 'stream-btn live' : 'stream-btn';
-        const btnTxt = m.is_live ? '🔴 Live' : '📺 Streaming';
+        let rightEl = '';
+        if (m.is_live && m.url) {
+          rightEl = `<a class="stream-btn live" href="${m.url}" target="_blank" rel="noopener noreferrer">🔴 Live</a>`;
+        } else {
+          rightEl = `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
+        }
         return `<div class="row-item">
-          <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.status ? ' • ' + m.status : ''}</small></span>
-          <a class="${btnCls}" href="${href}" target="_blank" rel="noopener noreferrer">${btnTxt}</a>
+          <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.is_live && m.status ? ' • ' + m.status : ''}</small></span>
+          ${rightEl}
         </div>`;
       }).join('')
     : 'Nessuna partita oggi.';
