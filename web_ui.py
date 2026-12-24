@@ -1419,10 +1419,19 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def api_ask(request: web.Request):
         from router import franchino_router
+        import re as _re
         data = await request.json()
         text = (data.get("text") or "").strip()
         if not text:
             return web.json_response({"ok": False, "error": "Scrivi una domanda"}, status=400)
+        if _re.search(r"\b(?:sondaggi|sondaggio|votazione|votazioni|apri\s+un\s+voto|fai\s+votare|crea\s+.*voto)\b", text, _re.IGNORECASE):
+            return web.json_response({
+                "ok": True,
+                "intent": "poll_ui",
+                "action": "open_poll_composer",
+                "reply": "Perfetto! Compila qui sotto il **sondaggio**: appena lo pubblichi lo annuncio subito **in chat e vocalmente** nel canale Discord! 🗳️",
+                "voice_reply": "",
+            })
         guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         res = await franchino_router.route(
             text=text,

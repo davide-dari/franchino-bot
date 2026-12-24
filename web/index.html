@@ -630,7 +630,7 @@
   }
   @media (min-width: 900px) {
     #screen-home .app-grid {
-      grid-template-columns: repeat(7, 1fr); gap: 16px 12px;
+      grid-template-columns: repeat(6, 1fr); gap: 16px 12px;
     }
   }
   #screen-home .app-tile {
@@ -811,7 +811,6 @@
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
     <button class="side-nav" data-app="quiz" onclick="openApp('quiz')"><span class="ni">🎮</span>Quiz Live</button>
-    <button class="side-nav" data-app="polls" onclick="openApp('polls')"><span class="ni">🗳️</span>Sondaggi</button>
     <button class="side-nav" data-app="intro" onclick="openApp('intro')"><span class="ni">🎙️</span>Intro Vocali</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
   </aside>
@@ -917,7 +916,6 @@
           <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
           <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
           <button class="app-tile" onclick="openApp('quiz')"><div class="app-icon g-quiz">🎮</div><span class="app-label">Quiz Live</span></button>
-          <button class="app-tile" onclick="openApp('polls')"><div class="app-icon g-poll">🗳️</div><span class="app-label">Sondaggi</span></button>
           <button class="app-tile" onclick="openApp('intro')"><div class="app-icon g-intro">🎙️</div><span class="app-label">Intro Vocali</span></button>
           <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo" style="background:linear-gradient(135deg,#2a2117,#14110c);padding:10px"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:100%;height:100%;object-fit:contain"></div><span class="app-label">UO Outlands</span></button>
         </div>
@@ -961,6 +959,7 @@
             <div class="muted" style="margin-bottom:14px">Scrivimi o premi il microfono 🎤 per parlare con me.</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
               <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
+              <button class="chip" onclick="sendAiPrompt('Crea un sondaggio')">🗳️ Crea sondaggio</button>
               <button class="chip" onclick="sendAiPrompt('Che partite ci sono stasera?')">⚽ Partite stasera</button>
               <button class="chip" onclick="sendAiPrompt('Consigliami una build taming su Outlands')">⚔️ Build Taming</button>
               <button class="chip" onclick="holiday('vigilia')">🌟 Buona Vigilia</button>
@@ -1305,9 +1304,15 @@
         <button class="chip" onclick="loadQuizQuestion('outlands', this)">⚔️ Outlands</button>
       </div>
       <div class="card" id="quizCard">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <span class="pill" id="quizCatBadge">Quiz</span>
-          <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="loadQuizQuestion(_quizCat)">↻ Nuova domanda</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span class="pill" id="quizCatBadge">Quiz</span>
+            <span class="pill" id="quizVoiceBadge" style="display:none;color:var(--green)">🎤 Risposta vocale attiva</span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn" style="padding:5px 10px;font-size:11px" onclick="speakQuizQuestion()">🔊 Leggi in vocale</button>
+            <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="loadQuizQuestion(_quizCat)">↻ Nuova domanda</button>
+          </div>
         </div>
         <h3 id="quizQuestion" style="margin:4px 0 12px;font-size:16px">Caricamento domanda...</h3>
         <div id="quizOptions"></div>
@@ -1317,23 +1322,6 @@
         <h3>🏆 Classifica Quiz del Server</h3>
         <div id="quizLeaderboard" class="muted">Caricamento classifica...</div>
       </div>
-    </div>
-
-    <!-- APP: SONDAGGI LIVE -->
-    <div class="screen" id="screen-polls">
-      <div class="sec-title">🗳️ Sondaggi Live</div>
-      <div class="card" style="margin-bottom:12px">
-        <h3>➕ Nuovo Sondaggio</h3>
-        <div class="search-box" style="margin-bottom:8px">
-          <input type="text" id="pollQuestion" placeholder="Domanda (es. Che gioco facciamo stasera?)">
-        </div>
-        <div class="search-box" style="margin-bottom:8px">
-          <input type="text" id="pollOptions" placeholder="Opzioni separate da virgola (es. UO, LoL, CS2)">
-          <button class="btn" onclick="createPoll()">Crea</button>
-        </div>
-        <div class="muted" style="font-size:11px">Quando crei o chiudi un sondaggio, Franchino invia un riepilogo su Discord.</div>
-      </div>
-      <div id="pollsList" class="muted">Caricamento sondaggi...</div>
     </div>
 
     <!-- APP: INTRO VOCALI -->
@@ -1476,7 +1464,7 @@ function openApp(id) {
   if (id === 'sfx') loadSfx();
   if (id === 'sport') loadSports();
   if (id === 'quiz') { loadQuizQuestion(_quizCat); loadQuizLeaderboard(); }
-  if (id === 'polls') loadPolls();
+  else { stopQuizPoll(); }
   if (id === 'intro') loadIntro();
   if (id === 'uo') { loadAlerts(); loadMarketAlerts(); }
   // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
@@ -2244,6 +2232,7 @@ function clearAiChat() {
     <div class="muted" style="margin-bottom:14px">Scrivimi o premi il microfono 🎤 per parlare con me.</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
       <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
+      <button class="chip" onclick="sendAiPrompt('Crea un sondaggio')">🗳️ Crea sondaggio</button>
       <button class="chip" onclick="sendAiPrompt('Che partite ci sono stasera?')">⚽ Partite stasera</button>
       <button class="chip" onclick="sendAiPrompt('Consigliami una build taming su Outlands')">⚔️ Build Taming</button>
       <button class="chip" onclick="sendAiPrompt('Raccontami una barzelletta')">😂 Barzelletta</button>
@@ -2267,6 +2256,9 @@ async function askFranchino() {
   try {
     const r = await api('/api/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({text, speak}) });
     pending.querySelector('.chat-bubble').innerHTML = _formatChatText(r.reply || r.error || 'Non ho capito bene, riprova!');
+    if (r.action === 'open_poll_composer') {
+      appendPollComposerInAi();
+    }
   } catch (e) {
     pending.querySelector('.chat-bubble').innerHTML = '<span class="muted">Errore di connessione.</span>';
   }
@@ -2312,30 +2304,76 @@ function _esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-// ---------- 1. 🎮 QUIZ LIVE ----------
+// ---------- 1. 🎮 QUIZ LIVE (con interazione vocale nel canale) ----------
 let _quizCat = '';
 let _quizId = null;
+let _quizPollTimer = null;
+function stopQuizPoll() {
+  if (_quizPollTimer) { clearInterval(_quizPollTimer); _quizPollTimer = null; }
+}
+function startQuizPoll() {
+  stopQuizPoll();
+  if (!_quizId) return;
+  _quizPollTimer = setInterval(async () => {
+    const scr = document.getElementById('screen-quiz');
+    if (!scr || !scr.classList.contains('active') || !_quizId) { stopQuizPoll(); return; }
+    try {
+      const r = await api('/api/quiz/status?id=' + encodeURIComponent(_quizId));
+      if (!r.ok) return;
+      const vBadge = document.getElementById('quizVoiceBadge');
+      if (vBadge) vBadge.style.display = r.voice_active ? 'inline-flex' : 'none';
+      const fEl = document.getElementById('quizFeedback');
+      if (r.last_feedback && fEl && !r.solved) fEl.innerHTML = _esc(r.last_feedback);
+      if (r.solved) {
+        stopQuizPoll();
+        const btns = document.querySelectorAll('#quizOptions .quiz-opt-btn');
+        btns.forEach(b => b.disabled = true);
+        if (r.answer_index !== null && btns[r.answer_index]) btns[r.answer_index].classList.add('ok');
+        if (fEl) fEl.innerHTML = `🎉 <b>${_esc(r.winner || 'Qualcuno')}</b> ha indovinato a voce! Risposta: <b>${_esc(r.answer_text || '')}</b>`;
+        loadQuizLeaderboard();
+      }
+    } catch (e) {}
+  }, 2000);
+}
 async function loadQuizQuestion(cat, btnEl) {
   if (cat !== undefined) _quizCat = cat;
   if (btnEl) {
     document.querySelectorAll('#quizCats .chip').forEach(c => c.classList.remove('active'));
     btnEl.classList.add('active');
   }
+  stopQuizPoll();
   const qEl = document.getElementById('quizQuestion');
   const oEl = document.getElementById('quizOptions');
   const fEl = document.getElementById('quizFeedback');
+  const vBadge = document.getElementById('quizVoiceBadge');
   qEl.textContent = 'Caricamento domanda...';
   oEl.innerHTML = '';
   fEl.textContent = '';
-  const url = '/api/quiz/question' + (_quizCat ? '?category=' + encodeURIComponent(_quizCat) : '');
+  if (vBadge) vBadge.style.display = 'none';
+  const url = '/api/quiz/question?speak=1' + (_quizCat ? '&category=' + encodeURIComponent(_quizCat) : '');
   const r = await api(url);
   if (!r.ok) { qEl.textContent = r.error || 'Errore quiz'; return; }
   _quizId = r.id;
   document.getElementById('quizCatBadge').textContent = (r.category || 'quiz').toUpperCase();
+  if (vBadge) vBadge.style.display = r.voice_active ? 'inline-flex' : 'none';
   qEl.textContent = r.question;
   oEl.innerHTML = (r.options || []).map((opt, idx) =>
-    `<button class="quiz-opt-btn" onclick="answerQuiz(${idx}, this)">${_esc(opt)}</button>`
+    `<button class="quiz-opt-btn" onclick="answerQuiz(${idx}, this)"><b>${String.fromCharCode(65+idx)})</b> ${_esc(opt)}</button>`
   ).join('');
+  if (r.voice_active) {
+    fEl.innerHTML = '🎤 Franchino sta leggendo la domanda in vocale: rispondete pure a voce nel canale!';
+  }
+  startQuizPoll();
+}
+async function speakQuizQuestion() {
+  if (!_quizId) return;
+  const r = await api('/api/quiz/speak', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id: _quizId}) });
+  toast(r.ok ? '🔊 Domanda letta nel canale vocale!' : (r.error || 'Errore'), !r.ok);
+  if (r.ok) {
+    const vBadge = document.getElementById('quizVoiceBadge');
+    if (vBadge) vBadge.style.display = 'inline-flex';
+    startQuizPoll();
+  }
 }
 async function answerQuiz(choice, btnEl) {
   if (!_quizId) return;
@@ -2364,15 +2402,45 @@ async function loadQuizLeaderboard() {
     : 'Ancora nessun punteggio. Rispondi al primo quiz!';
 }
 
-// ---------- 2. 🗳️ SONDAGGI LIVE ----------
+// ---------- 2. 🗳️ SONDAGGI LIVE (integrati in Franchino AI) ----------
+function appendPollComposerInAi() {
+  const box = document.getElementById('aiMessages');
+  if (!box) return;
+  const old = document.getElementById('aiPollComposerCard');
+  if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'aiPollComposerCard';
+  wrap.className = 'card';
+  wrap.style.margin = '4px 0';
+  wrap.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0">🗳️ Nuovo Sondaggio</h3>
+      <button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="this.closest('#aiPollComposerCard').remove()">✕</button>
+    </div>
+    <div class="search-box" style="margin-bottom:8px">
+      <input type="text" id="pollQuestion" placeholder="Domanda (es. Che gioco facciamo stasera?)">
+    </div>
+    <div class="search-box" style="margin-bottom:8px">
+      <input type="text" id="pollOptions" placeholder="Opzioni separate da virgola (es. UO, LoL, CS2)">
+      <button class="btn" onclick="createPoll()">📣 Pubblica</button>
+    </div>
+    <div class="muted" style="font-size:11px;margin-bottom:10px">Franchino annuncerà il sondaggio sia in chat Discord che a voce nel canale!</div>
+    <div id="pollsList" class="muted">Caricamento sondaggi...</div>
+  `;
+  box.appendChild(wrap);
+  box.scrollTop = box.scrollHeight;
+  loadPolls();
+}
 async function loadPolls() {
   const el = document.getElementById('pollsList');
+  if (!el) return;
   const r = await api('/api/polls');
   renderPolls(r.polls || []);
 }
 function renderPolls(polls) {
   const el = document.getElementById('pollsList');
-  if (!polls.length) { el.innerHTML = '<div class="card"><div class="muted">Nessun sondaggio attivo. Creane uno qui sopra!</div></div>'; return; }
+  if (!el) return;
+  if (!polls.length) { el.innerHTML = '<div class="muted">Nessun sondaggio attivo.</div>'; return; }
   el.innerHTML = polls.map(p => {
     const total = (p.options || []).reduce((acc, o) => acc + (o.votes || []).length, 0);
     const optsHtml = (p.options || []).map((o, idx) => {

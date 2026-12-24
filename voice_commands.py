@@ -1154,6 +1154,15 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                 logger.debug(f"🔇 Audio da {key} ignorato: Franchino sta parlando in TTS (anti-feedback loop)")
                 return
 
+        # Se c'è una domanda di Quiz Live attiva nel server (e Franchino ha finito di leggerla),
+        # ascolta subito le risposte vocali senza richiedere "Hey Franchino"
+        try:
+            from web_extras import try_handle_voice_quiz_answer
+            if await try_handle_voice_quiz_answer(self.player.guild, self.player, user, all_candidates, self._notify_channel):
+                return
+        except Exception as _qe:
+            logger.debug(f"Errore controllo risposta quiz vocale: {_qe}")
+
         selected_text = None
         detected_cmd = None
         matched_wake = None

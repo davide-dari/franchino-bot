@@ -26,7 +26,151 @@ PLAYLISTS_FILE = os.path.join(DATA_DIR, "server_playlists.json")
 MARKET_ALERTS_FILE = os.path.join(DATA_DIR, "vendor_alerts.json")
 POLLS_FILE = os.path.join(DATA_DIR, "polls.json")
 
+import re
+import unicodedata
+
 _ACTIVE_QUIZ: Dict[str, Dict[str, Any]] = {}
+_GUILD_ACTIVE_QUIZ: Dict[str, str] = {}
+
+
+def _norm_text(s: str) -> str:
+    s = unicodedata.normalize("NFKD", str(s or "").lower())
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _format_quiz_speech(entry: Dict[str, Any]) -> str:
+    letters = ["A", "B", "C", "D", "E", "F"]
+    opts = entry.get("options") or []
+    opt_str = ". ".join(f"{letters[i]}, {opt}" for i, opt in enumerate(opts[:6]))
+    cat = entry.get("category") or "quiz"
+    return f"Domanda di {cat}! {entry['question']} Le opzioni sono: {opt_str}. Rispondete pure a voce!"
+
+
+def _match_quiz_option(text: str, options: List[str]) -> int:
+    norm = _norm_text(text)
+    if not norm:
+        return -1
+    words = set(norm.split())
+    letter_map = {
+        "a": 0, "opzione a": 0, "risposta a": 0, "prima": 0, "uno": 0, "1": 0,
+        "b": 1, "opzione b": 1, "risposta b": 1, "seconda": 1, "due": 1, "2": 1,
+        "c": 2, "opzione c": 2, "risposta c": 2, "terza": 2, "tre": 2, "3": 2,
+        "d": 3, "opzione d": 3, "risposta d": 3, "quarta": 3, "quattro": 3, "4": 3,
+    }
+    if norm in letter_map and letter_map[norm] < len(options):
+        return letter_map[norm]
+
+    # Match esatto o sottostringa dell'opzione nel parlato
+    best_idx = -1
+    best_score = 0
+    for idx, opt in enumerate(options):
+        no = _norm_text(opt)
+        if not no:
+            continue
+        if no in norm or (len(norm) >= 3 and norm in no):
+            score = len(no) + 10
+            if score > best_score:
+                best_score = score
+                best_idx = idx
+            continue
+        owords = [w for w in no.split() if len(w) >= 3]
+        hits = sum(1 for w in owords if w in words)
+        if hits > 0 and hits > best_score:
+            best_score = hits
+            best_idx = idx
+    if best_idx >= 0:
+        return best_idx
+
+    # Singola parola lettera/numero finale (es. "dico italia" / "secondo me è la b")
+    m = re.search(r"\b(?:la|opzione|risposta|numero)\s+([abcd1234])\b", norm)
+    if m:
+        key = m.group(1)
+        idx = letter_map.get(key, -1)
+        if 0 <= idx < len(options):
+            return idx
+    return -1
+
+
+async def try_handle_voice_quiz_answer(
+    guild: Any,
+    player: Any,
+    user: Any,
+    candidates: List[str],
+    notify_cb: Any = None,
+) -> bool:
+    """Intercetta una risposta vocale nel canale se c'è una domanda di quiz attiva."""
+    if not guild or not player:
+        return False
+    gid = str(guild.id)
+    qid = _GUILD_ACTIVE_QUIZ.get(gid)
+    if not qid:
+        return False
+    entry = _ACTIVE_QUIZ.get(qid)
+    if not entry or entry.get("solved") or (time.time() - entry.get("created_at", 0) > 180):
+        _GUILD_ACTIVE_QUIZ.pop(gid, None)
+        return False
+
+    choice = -1
+    for cand in candidates:
+        choice = _match_quiz_option(cand, entry["options"])
+        if choice >= 0:
+            break
+    if choice < 0:
+        return False
+
+    uid = str(getattr(user, "id", "0") or "0")
+    uname = getattr(user, "display_name", None) or getattr(user, "name", None) or "Utente"
+    if uid in entry.get("answered_by", []):
+        return False
+
+    entry.setdefault("answered_by", []).append(uid)
+    answer_idx = int(entry["answer"])
+    answer_text = entry["options"][answer_idx]
+    chosen_text = entry["options"][choice]
+
+    if choice == answer_idx:
+        entry["solved"] = True
+        entry["winner"] = uname
+        entry["winner_id"] = uid
+        entry["last_feedback"] = f"🎉 {uname} ha indovinato a voce: {answer_text}!"
+        _GUILD_ACTIVE_QUIZ.pop(gid, None)
+        try:
+            from central_hub import hub
+            await hub.record_quiz_win(gid, uid, uname, points=1)
+        except Exception as e:
+            logger.warning(f"Errore salvataggio punto quiz vocale: {e}")
+        msg = f"🎉 **{uname}** ha indovinato il Quiz a voce! Risposta giusta: **{answer_text}** (+1 pt)"
+        if notify_cb:
+            try:
+                await notify_cb(msg)
+            except Exception:
+                pass
+        elif getattr(player, "text_channel", None):
+            try:
+                await player.text_channel.send(msg)
+            except Exception:
+                pass
+        if getattr(player, "voice_client", None) and player.voice_client.is_connected():
+            asyncio.create_task(
+                player.speak_tts(
+                    f"Bravissimo {uname}! Hai detto la risposta giusta, {answer_text}! Punto in classifica!",
+                    wait=False,
+                    interrupt_music=True,
+                )
+            )
+    else:
+        entry["last_feedback"] = f"❌ {uname} ha detto \"{chosen_text}\" (sbagliato)"
+        if getattr(player, "voice_client", None) and player.voice_client.is_connected():
+            asyncio.create_task(
+                player.speak_tts(
+                    f"No {uname}, non è {chosen_text}. Riprovi qualcun altro!",
+                    wait=False,
+                    interrupt_music=True,
+                )
+            )
+    return True
 
 
 def _load_json(path: str, default: Any) -> Any:
@@ -59,27 +203,77 @@ def register_extra_routes(
     async def api_quiz_question(request: web.Request):
         from community_features import pick_quiz_question
         cat = (request.query.get("category") or "").strip().lower() or None
+        speak_param = request.query.get("speak", "0").strip().lower() in ("1", "true", "yes")
+        guild, player = pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
         q = pick_quiz_question(cat)
         qid = uuid.uuid4().hex[:8]
-        _ACTIVE_QUIZ[qid] = {
+        entry = {
             "question": q["question"],
             "options": q["options"],
             "answer": int(q.get("answer_idx", q.get("answer", 0))),
             "category": q.get("category", "generale"),
             "created_at": time.time(),
             "answered_by": [],
+            "solved": False,
+            "winner": None,
+            "last_feedback": "",
+            "voice_active": False,
         }
+        _ACTIVE_QUIZ[qid] = entry
+        if guild:
+            _GUILD_ACTIVE_QUIZ[str(guild.id)] = qid
+            entry["voice_active"] = bool(player and player.voice_client and player.voice_client.is_connected())
         # Pulisci vecchie domande > 20 min
         now = time.time()
         for k in list(_ACTIVE_QUIZ.keys()):
             if now - _ACTIVE_QUIZ[k]["created_at"] > 1200:
                 _ACTIVE_QUIZ.pop(k, None)
+        if speak_param and player and player.voice_client and player.voice_client.is_connected():
+            spoken = _format_quiz_speech(entry)
+            asyncio.create_task(player.speak_tts(spoken, wait=False, interrupt_music=True))
+            await notify_discord(
+                player,
+                f"🎮 **Quiz Live ({entry['category']})** — rispondete a voce!\n**{entry['question']}**\n"
+                + "\n".join(f"• {chr(65+i)}) {o}" for i, o in enumerate(entry["options"])),
+            )
         return web.json_response({
             "ok": True,
             "id": qid,
-            "category": q.get("category", "generale"),
-            "question": q["question"],
-            "options": q["options"],
+            "category": entry["category"],
+            "question": entry["question"],
+            "options": entry["options"],
+            "voice_active": entry["voice_active"],
+        })
+
+    async def api_quiz_speak(request: web.Request):
+        data = await request.json()
+        qid = (data.get("id") or "").strip()
+        entry = _ACTIVE_QUIZ.get(qid)
+        if not entry:
+            return web.json_response({"ok": False, "error": "Nessuna domanda attiva"}, status=404)
+        guild, player = pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not player or not player.voice_client or not player.voice_client.is_connected():
+            return web.json_response({"ok": False, "error": "Franchino non è in vocale!"}, status=400)
+        if guild:
+            _GUILD_ACTIVE_QUIZ[str(guild.id)] = qid
+        entry["created_at"] = time.time()
+        entry["voice_active"] = True
+        asyncio.create_task(player.speak_tts(_format_quiz_speech(entry), wait=False, interrupt_music=True))
+        return web.json_response({"ok": True})
+
+    async def api_quiz_status(request: web.Request):
+        qid = (request.query.get("id") or "").strip()
+        entry = _ACTIVE_QUIZ.get(qid)
+        if not entry:
+            return web.json_response({"ok": False, "error": "Domanda scaduta"}, status=404)
+        return web.json_response({
+            "ok": True,
+            "solved": bool(entry.get("solved")),
+            "winner": entry.get("winner"),
+            "last_feedback": entry.get("last_feedback", ""),
+            "answer_index": int(entry["answer"]) if entry.get("solved") else None,
+            "answer_text": entry["options"][int(entry["answer"])] if entry.get("solved") else None,
+            "voice_active": bool(entry.get("voice_active")),
         })
 
     async def api_quiz_answer(request: web.Request):
@@ -450,8 +644,11 @@ def register_extra_routes(
         polls.insert(0, poll)
         _save_guild_polls(gid, polls)
         lines = "\n".join(f"• {o}" for o in opts)
-        emb = discord.Embed(title=f"🗳️ Nuovo Sondaggio: {question}", description=f"{lines}\n\nAperto da **{creator}** dalla Web App!", color=0x3498DB)
+        emb = discord.Embed(title=f"🗳️ Nuovo Sondaggio: {question}", description=f"{lines}\n\nAperto da **{creator}** tramite Franchino AI!", color=0x3498DB)
         await notify_discord(player, embed=emb)
+        if player and player.voice_client and player.voice_client.is_connected():
+            spoken = f"Attenzione ragazzi! Nuovo sondaggio da {creator}: {question} Le opzioni sono: {', '.join(opts)}. Andate a votare!"
+            asyncio.create_task(player.speak_tts(spoken, wait=False, interrupt_music=True))
         return web.json_response({"ok": True, "poll": poll, "polls": polls})
 
     async def api_polls_vote(request: web.Request):
@@ -490,6 +687,15 @@ def register_extra_routes(
                 summary = "\n".join(f"• **{o['text']}**: {len(o['votes'])} voti" for o in p["options"])
                 emb = discord.Embed(title=f"🏁 Sondaggio chiuso: {p['question']}", description=summary, color=0x1DB954)
                 await notify_discord(player, embed=emb)
+                if player and player.voice_client and player.voice_client.is_connected() and p["options"]:
+                    top = max(p["options"], key=lambda x: len(x["votes"]))
+                    vcnt = len(top["votes"])
+                    spoken = (
+                        f"Sondaggio chiuso: {p['question']} Vince {top['text']} con {vcnt} voti!"
+                        if vcnt > 0
+                        else f"Sondaggio chiuso: {p['question']} Nessun voto registrato."
+                    )
+                    asyncio.create_task(player.speak_tts(spoken, wait=False, interrupt_music=True))
                 return web.json_response({"ok": True, "polls": polls})
         return web.json_response({"ok": False, "error": "Sondaggio non trovato"}, status=404)
 
@@ -504,6 +710,8 @@ def register_extra_routes(
 
     # Registra tutte le route
     app.router.add_get("/api/quiz/question", api_quiz_question)
+    app.router.add_post("/api/quiz/speak", api_quiz_speak)
+    app.router.add_get("/api/quiz/status", api_quiz_status)
     app.router.add_post("/api/quiz/answer", api_quiz_answer)
     app.router.add_get("/api/quiz/leaderboard", api_quiz_leaderboard)
 

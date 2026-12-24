@@ -322,6 +322,7 @@ class TestWebExtras(unittest.IsolatedAsyncioTestCase):
             text_channel=SimpleNamespace(id=111, send=AsyncMock()),
             source_manager=SimpleNamespace(resolve_url_or_query=AsyncMock(return_value=[])),
             add_songs=AsyncMock(),
+            speak_tts=AsyncMock(),
         )
         guild = SimpleNamespace(id=777, name="Solo Noi", voice_client=vc, members=[member])
         bot = SimpleNamespace(guilds=[guild], commands=[])
@@ -397,7 +398,34 @@ class TestWebExtras(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(rpdel.status, 200)
                     self.assertEqual(len((await rpdel.json())["polls"]), 0)
 
-                    # 6. HTML contiene tutte le nuove sezioni
+                    # 6. HTML contiene le nuove sezioni (Sondaggi integrato in Franchino AI, non standalone)
                     html = await (await client.get("/")).text()
-                    for marker in ("voiceMembersBar", "screen-quiz", "screen-polls", "screen-intro", "serverPlaylistsOut", "mktAlertsOut"):
+                    for marker in ("voiceMembersBar", "screen-quiz", "screen-intro", "serverPlaylistsOut", "mktAlertsOut", "quizVoiceBadge", "appendPollComposerInAi"):
                         self.assertIn(marker, html)
+                    self.assertNotIn('id="screen-polls"', html)
+
+                    # 7. Richiesta sondaggio via Franchino AI apre il composer inline
+                    r_ask = await client.post("/api/ask", json={"text": "Crea un sondaggio per stasera", "speak": False})
+                    self.assertEqual(r_ask.status, 200)
+                    ask_data = await r_ask.json()
+                    self.assertEqual(ask_data.get("action"), "open_poll_composer")
+
+                    # 8. Interazione vocale Quiz (sbagliata + giusta)
+                    player_mock = pm.get_player(None)
+                    player_mock.speak_tts = AsyncMock()
+                    q_live = await (await client.get("/api/quiz/question?category=calcio&speak=0")).json()
+                    entry = web_extras._ACTIVE_QUIZ[q_live["id"]]
+                    right_opt = entry["options"][entry["answer"]]
+                    wrong_opt = next(o for i, o in enumerate(entry["options"]) if i != entry["answer"])
+                    u_wrong = SimpleNamespace(id=501, display_name="Luca")
+                    u_right = SimpleNamespace(id=502, display_name="Davide")
+                    with patch("central_hub.hub.record_quiz_win", new=AsyncMock()) as mock_win:
+                        hit_w = await web_extras.try_handle_voice_quiz_answer(bot.guilds[0], player_mock, u_wrong, [wrong_opt])
+                        self.assertTrue(hit_w)
+                        mock_win.assert_not_awaited()
+                        hit_r = await web_extras.try_handle_voice_quiz_answer(bot.guilds[0], player_mock, u_right, [right_opt])
+                        self.assertTrue(hit_r)
+                        mock_win.assert_awaited_once()
+                    st_q = await (await client.get(f"/api/quiz/status?id={q_live['id']}")).json()
+                    self.assertTrue(st_q["solved"])
+                    self.assertEqual(st_q["winner"], "Davide")
