@@ -1077,7 +1077,21 @@ class GuildPlayer:
     ) -> discord.PCMVolumeTransformer:
         """Crea la sorgente FFmpeg applicando probe ultra-veloce, intestazioni HTTP e filtri DJ."""
         effect_info = DJ_EFFECTS.get(self.audio_effect, DJ_EFFECTS["off"])
-        af_filter = effect_info["filter"]
+        af_parts = []
+        if effect_info["filter"]:
+            af_parts.append(effect_info["filter"])
+        # Equalizzatore personalizzato live (bass / mid / treble)
+        eq_gains = getattr(self, "eq_gains", None) or {}
+        bass_g = float(eq_gains.get("bass", 0) or 0)
+        mid_g = float(eq_gains.get("mid", 0) or 0)
+        treble_g = float(eq_gains.get("treble", 0) or 0)
+        if abs(bass_g) >= 0.5:
+            af_parts.append(f"equalizer=f=100:t=q:w=1.0:g={bass_g:.1f}")
+        if abs(mid_g) >= 0.5:
+            af_parts.append(f"equalizer=f=1000:t=q:w=1.0:g={mid_g:.1f}")
+        if abs(treble_g) >= 0.5:
+            af_parts.append(f"equalizer=f=8000:t=q:w=1.0:g={treble_g:.1f}")
+        af_filter = ",".join(af_parts)
 
         before_parts = []
         if stream_url.startswith("http://") or stream_url.startswith("https://"):
@@ -1130,6 +1144,46 @@ class GuildPlayer:
                 logger.warning(f"Errore applicazione effetto DJ live: {e}")
 
         return f"{effect_meta['emoji']} {effect_meta['label']}"
+
+    async def set_eq(self, preset: str = "normal", bass: float = 0, mid: float = 0, treble: float = 0) -> Dict[str, Any]:
+        """Applica preset/bande Equalizzatore in tempo reale (FFmpeg hot-swap)."""
+        presets = {
+            "normal": (0.0, 0.0, 0.0),
+            "bass": (8.0, -1.0, 1.0),
+            "vocal": (-2.0, 5.0, 3.0),
+            "club": (6.0, 1.0, 4.0),
+            "cinema": (5.0, -1.0, 5.0),
+        }
+        p_key = (preset or "custom").strip().lower()
+        if p_key in presets:
+            b, m, t = presets[p_key]
+        else:
+            p_key = "custom"
+            b = max(-12.0, min(12.0, float(bass or 0)))
+            m = max(-12.0, min(12.0, float(mid or 0)))
+            t = max(-12.0, min(12.0, float(treble or 0)))
+        self.eq_preset = p_key
+        self.eq_gains = {"bass": b, "mid": m, "treble": t}
+
+        if self.is_playing() and self.current and self.current.stream_url and self.voice_client:
+            try:
+                elapsed = max(0, int(time.monotonic() - self._track_start_monotonic))
+                old_source = self.voice_client.source
+                new_source = self._build_ffmpeg_audio_source(
+                    self.current.stream_url,
+                    seek_seconds=elapsed,
+                    http_headers=getattr(self.current, "http_headers", None),
+                )
+                self.voice_client.source = new_source
+                if old_source and hasattr(old_source, "cleanup"):
+                    try:
+                        old_source.cleanup()
+                    except Exception:
+                        pass
+            except Exception as e:
+                logger.warning(f"Errore applicazione EQ live: {e}")
+
+        return {"preset": self.eq_preset, "gains": self.eq_gains}
 
     async def play_sound_effect(self, sfx_key: str, resume: bool = True) -> str:
         """

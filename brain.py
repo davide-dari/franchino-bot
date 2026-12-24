@@ -43,9 +43,13 @@ DEFAULT_FABLES = [
     "Viaggiatori dello spazio e del tempo, tenetevi per mano. La musica è l'unico linguaggio che non conosce confini... Respira forte... E si decolla! Magia!",
 ]
 
-# Configurazione Ollama
+# Configurazione Ollama & Cervello Ibrido (API cloud opzionale -> fallback Ollama locale)
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://ollama:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "gemma2:2b")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
 
 # =============================================================================
 # Budget di inferenza (allineati al target Oracle Ampere A1: 2 vCPU / 12 GB)
@@ -106,10 +110,10 @@ class FranchinoBrain:
         self._session_loop: Optional[asyncio.AbstractEventLoop] = None
         self._status_ok_at: float = 0.0
         self._warmed: bool = False
-        # Memoria conversazionale breve per utente (max 3 turni, TTL 3 minuti)
+        # Memoria conversazionale per utente (10 turni, TTL 30 minuti)
         self._user_history: Dict[str, Deque[Tuple[float, str, str]]] = {}
-        self._history_max_turns: int = 3
-        self._history_ttl: float = 180.0
+        self._history_max_turns: int = 10
+        self._history_ttl: float = 1800.0
 
     def get_user_history_messages(self, user_id: str) -> List[Dict[str, str]]:
         """Restituisce i turni conversazionali recenti non scaduti per `user_id`."""
@@ -319,10 +323,44 @@ class FranchinoBrain:
         except Exception as e:
             logger.debug(f"Nota memoria non applicata: {e}")
 
+        # Memoria persistente preferenze utente & contesto live del server
+        try:
+            from smart_features import format_user_notes_prompt, get_cached_live_context
+            u_notes = format_user_notes_prompt(user_id)
+            if u_notes:
+                prompt += f"\n{u_notes}"
+            live_ctx = get_cached_live_context()
+            if live_ctx:
+                prompt += f"\n[STATO LIVE DEL SERVER]: {live_ctx}"
+        except Exception as se:
+            logger.debug(f"Contesto live non applicato: {se}")
+
         try:
             messages = [{"role": "system", "content": FRANCHINO_SYSTEM_PROMPT}]
             messages.extend(self.get_user_history_messages(user_id))
             messages.append({"role": "user", "content": prompt})
+
+            # Cervello Ibrido: prova prima API cloud veloce (Groq / Gemini) se configurata
+            cloud_decision, cloud_engine = await self._try_cloud_decision(messages, text, user_name)
+            if cloud_decision is not None:
+                latency.mark("llm")
+                latency.note("engine", cloud_engine)
+                latency.set_intent(cloud_decision.get("intent") or "")
+                self.record_user_turn(user_id, text, cloud_decision.get("voice_reply") or cloud_decision.get("chat_reply") or "")
+                asyncio.create_task(
+                    hub.archive_interaction(
+                        user_id=user_id,
+                        user_name=user_name,
+                        raw_query=text,
+                        intent=cloud_decision.get("intent"),
+                        ai_response=cloud_decision.get("chat_reply"),
+                        voice_summary=cloud_decision.get("voice_reply"),
+                        channel_name=channel_name,
+                        metadata={"engine": cloud_engine},
+                    )
+                )
+                return cloud_decision
+
             payload = {
                 "model": self.model,
                 "messages": messages,
@@ -400,6 +438,71 @@ class FranchinoBrain:
             return isinstance(json.loads(clean), dict)
         except Exception:
             return False
+
+    async def _try_cloud_decision(
+        self, messages: List[Dict[str, str]], original_text: str, user_name: str
+    ) -> Tuple[Optional[Dict[str, Any]], str]:
+        """Cervello ibrido opzionale: usa Groq o Gemini Flash se configurati via env."""
+        if not GROQ_API_KEY and not GEMINI_API_KEY:
+            return None, ""
+        session = self._get_session()
+
+        if GROQ_API_KEY:
+            try:
+                async with session.post(
+                    "https://api.groq.com/openai/v1/chat/completions",
+                    headers={"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+                    json={
+                        "model": GROQ_MODEL,
+                        "messages": messages,
+                        "temperature": 0.4,
+                        "max_tokens": 350,
+                        "response_format": {"type": "json_object"},
+                    },
+                    timeout=aiohttp.ClientTimeout(total=6.0),
+                ) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        raw = data["choices"][0]["message"]["content"]
+                        parsed = self._parse_json_decision(raw, original_text, user_name)
+                        if parsed is not None:
+                            return parsed, f"groq:{GROQ_MODEL}"
+            except Exception as e:
+                logger.debug(f"Groq fallback a locale: {e}")
+
+        if GEMINI_API_KEY:
+            try:
+                sys_txt = messages[0]["content"] if messages and messages[0]["role"] == "system" else ""
+                contents = []
+                for m in messages:
+                    if m["role"] == "system":
+                        continue
+                    contents.append({
+                        "role": "model" if m["role"] == "assistant" else "user",
+                        "parts": [{"text": m["content"]}],
+                    })
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+                body: Dict[str, Any] = {
+                    "contents": contents,
+                    "generationConfig": {
+                        "temperature": 0.4,
+                        "maxOutputTokens": 380,
+                        "responseMimeType": "application/json",
+                    },
+                }
+                if sys_txt:
+                    body["systemInstruction"] = {"parts": [{"text": sys_txt}]}
+                async with session.post(url, json=body, timeout=aiohttp.ClientTimeout(total=6.0)) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        raw = data["candidates"][0]["content"]["parts"][0]["text"]
+                        parsed = self._parse_json_decision(raw, original_text, user_name)
+                        if parsed is not None:
+                            return parsed, f"gemini:{GEMINI_MODEL}"
+            except Exception as e:
+                logger.debug(f"Gemini fallback a locale: {e}")
+
+        return None, ""
 
     async def _stream_decision(
         self,

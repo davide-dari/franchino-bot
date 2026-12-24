@@ -1154,6 +1154,14 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                 logger.debug(f"🔇 Audio da {key} ignorato: Franchino sta parlando in TTS (anti-feedback loop)")
                 return
 
+        # Registra la frase nel buffer transcript stanza vocale (per "cosa mi sono perso?")
+        try:
+            from smart_features import record_transcript_line
+            if all_candidates and getattr(self.player, "guild", None):
+                record_transcript_line(self.player.guild.id, getattr(user, "display_name", "Utente"), all_candidates[0])
+        except Exception:
+            pass
+
         # Se c'è una domanda di Quiz Live attiva nel server (e Franchino ha finito di leggerla),
         # ascolta subito le risposte vocali senza richiedere "Hey Franchino"
         try:

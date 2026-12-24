@@ -424,6 +424,12 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
                 "deafened": bool(getattr(vs, "deaf", False) or getattr(vs, "self_deaf", False)) if vs else False,
             })
 
+    try:
+        from smart_features import update_live_context
+        update_live_context(guild, player)
+    except Exception:
+        pass
+
     return {
         "guild_id": str(guild.id),
         "guild_name": guild.name,
@@ -1419,11 +1425,33 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def api_ask(request: web.Request):
         from router import franchino_router
+        from smart_features import (
+            build_transcript_digest,
+            create_timer_entry,
+            get_transcript_lines,
+            maybe_auto_remember,
+            update_live_context,
+        )
         import re as _re
         data = await request.json()
         text = (data.get("text") or "").strip()
         if not text:
             return web.json_response({"ok": False, "error": "Scrivi una domanda"}, status=400)
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        uid = str(data.get("user_id") or "web_ui").strip() or "web_ui"
+        uname = str(data.get("user_name") or "Web App").strip()[:48] or "Web App"
+        gid = str(guild.id) if guild else "default"
+        update_live_context(guild, player)
+
+        # Auto-memoria preferenze utente ("ricordati che ...", "tifo Milan")
+        saved_note = maybe_auto_remember(uid, text)
+        if saved_note and _re.search(r"\b(?:ricordati|ricorda|segna|memorizza)\b", text, _re.IGNORECASE):
+            reply = f"🧠 Memorizzato per **{uname}**: *\"{saved_note}\"*. Me ne ricorderò nelle prossime conversazioni!"
+            if data.get("speak") and player and player.voice_client and player.voice_client.is_connected():
+                asyncio.create_task(player.speak_tts(f"Perfetto {uname}, me lo ricordo!", wait=False, interrupt_music=True))
+            return web.json_response({"ok": True, "intent": "memory_save", "reply": reply, "voice_reply": ""})
+
+        # Action-calling 1: Sondaggi inline
         if _re.search(r"\b(?:sondaggi|sondaggio|votazione|votazioni|apri\s+un\s+voto|fai\s+votare|crea\s+.*voto)\b", text, _re.IGNORECASE):
             return web.json_response({
                 "ok": True,
@@ -1432,11 +1460,59 @@ def create_web_app(bot, player_manager) -> web.Application:
                 "reply": "Perfetto! Compila qui sotto il **sondaggio**: appena lo pubblichi lo annuncio subito **in chat e vocalmente** nel canale Discord! 🗳️",
                 "voice_reply": "",
             })
-        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+
+        # Action-calling 2: Riepilogo / Transcript stanza vocale
+        if _re.search(r"\b(?:cosa\s+mi\s+sono\s+perso|riassumi\s+la\s+stanza|riepilogo\s+vocale|di\s+cosa\s+si\s+parlava|transcript)\b", text, _re.IGNORECASE):
+            lines = get_transcript_lines(gid, limit=30)
+            digest = build_transcript_digest(lines)
+            return web.json_response({"ok": True, "intent": "transcript_summary", "reply": digest, "voice_reply": ""})
+
+        # Action-calling 3: Timer / Promemoria rapido ("metti un timer di 10 minuti pasta")
+        m_timer = _re.search(r"\b(?:timer|promemoria|ricordami)\s+(?:di|tra|fra)?\s*(\d+(?:[.,]\d+)?)\s*(?:min|minuti|minuto)\b(?:\s+(?:per|di|:)?\s*(.+))?", text, _re.IGNORECASE)
+        if m_timer:
+            mins = float(m_timer.group(1).replace(",", "."))
+            lbl = (m_timer.group(2) or "Promemoria").strip().rstrip(".!?")
+            entry = create_timer_entry(gid, mins, lbl, uname, player=player, notify_cb=_notify_discord)
+            reply = f"⏰ Timer impostato da **{uname}**: **{entry['minutes']} min** — *{entry['label']}*! Ti avviserò in chat e a voce."
+            await _notify_discord(player, reply)
+            return web.json_response({"ok": True, "intent": "timer_set", "action": "refresh_timers", "reply": reply, "voice_reply": ""})
+
+        # Action-calling 4: Lancia un Quiz vocale
+        if _re.search(r"\b(?:lancia|avvia|fai|apri|inizia)\s+(?:un\s+)?quiz\b", text, _re.IGNORECASE):
+            return web.json_response({
+                "ok": True,
+                "intent": "open_quiz",
+                "action": "open_app_quiz",
+                "reply": "Subito! Ti apro il **Quiz Live vocale** così lo leggo a tutti nel canale! 🎮",
+                "voice_reply": "",
+            })
+
+        # Action-calling 5: Dado rapido
+        if _re.search(r"\b(?:tira|lancia)\s+(?:un\s+)?dado(?:\s+da\s+(\d+))?\b", text, _re.IGNORECASE):
+            import random as _rnd
+            m_d = _re.search(r"da\s+(\d+)", text, _re.IGNORECASE)
+            sides = max(2, min(1000, int(m_d.group(1)))) if m_d else 6
+            val = _rnd.randint(1, sides)
+            reply = f"🎲 **{uname}** ha tirato un d{sides} → **`{val}`**!"
+            await _notify_discord(player, reply)
+            if data.get("speak") and player and player.voice_client and player.voice_client.is_connected():
+                asyncio.create_task(player.speak_tts(f"{uname} ha tirato un dado da {sides}: è uscito {val}!", wait=False, interrupt_music=True))
+            return web.json_response({"ok": True, "intent": "dice", "reply": reply, "voice_reply": ""})
+
+        # Action-calling 6: Spara effetto soundboard ("spara airhorn", "suona applausi")
+        m_sfx = _re.search(r"\b(?:spara|lancia\s+effetto|suona\s+effetto)\s+(.+)", text, _re.IGNORECASE)
+        if m_sfx and player and player.voice_client and player.voice_client.is_connected():
+            sfx_name = m_sfx.group(1).strip()
+            played = await find_and_play_sfx(player, sfx_name)
+            if played:
+                reply = f"🔊 Effetto **{played}** lanciato in vocale!"
+                await _notify_discord(player, reply)
+                return web.json_response({"ok": True, "intent": "sfx_play", "reply": reply, "voice_reply": ""})
+
         res = await franchino_router.route(
             text=text,
-            user_name="Web App",
-            user_id="web_ui",
+            user_name=uname,
+            user_id=uid,
             source="chat",
             guild_id=guild.id if guild else 0,
             guild_members=getattr(guild, "members", None) if guild else None,
@@ -1446,9 +1522,9 @@ def create_web_app(bot, player_manager) -> web.Application:
         if not reply and res.embed:
             reply = f"{res.embed.title or ''}\n{res.embed.description or ''}".strip()
         if reply:
-            await _notify_discord(player, f"🧠 **Web App:** {text}\n{reply[:1600]}")
+            await _notify_discord(player, f"🧠 **{uname}:** {text}\n{reply[:1600]}")
         elif res.embed:
-            await _notify_discord(player, content=f"🧠 **Web App:** {text}", embed=res.embed)
+            await _notify_discord(player, content=f"🧠 **{uname}:** {text}", embed=res.embed)
         if data.get("speak") and player and player.voice_client and player.voice_client.is_connected() and res.voice_reply:
             asyncio.create_task(player.speak_tts(res.voice_reply, wait=False, interrupt_music=True))
         return web.json_response({"ok": True, "intent": res.intent, "reply": reply, "voice_reply": res.voice_reply})
@@ -1504,6 +1580,8 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     from web_extras import register_extra_routes
     register_extra_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
+    from smart_features import register_smart_routes
+    register_smart_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
     return app
 
 

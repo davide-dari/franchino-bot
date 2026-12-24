@@ -596,6 +596,11 @@ def register_extra_routes(
                     a["last_checked"] = int(time.time())
                     if best.price <= int(a["max_price"]):
                         hits.append({"item": a["item"], "price": best.price, "max_price": a["max_price"], "vendor": best.vendor_name})
+                        try:
+                            from smart_features import push_notification
+                            push_notification("💰 Allarme Market UO", f"{best.item_name} a {best.price:,} gp su {best.vendor_name}", kind="market")
+                        except Exception:
+                            pass
                         await notify_discord(
                             player,
                             f"💰 **Allarme Market UO Outlands!**\n**{best.item_name}** a **`{best.price:,} gp`** (soglia `{a['max_price']:,} gp`) su **{best.vendor_name}**!",
@@ -646,6 +651,11 @@ def register_extra_routes(
         lines = "\n".join(f"• {o}" for o in opts)
         emb = discord.Embed(title=f"🗳️ Nuovo Sondaggio: {question}", description=f"{lines}\n\nAperto da **{creator}** tramite Franchino AI!", color=0x3498DB)
         await notify_discord(player, embed=emb)
+        try:
+            from smart_features import push_notification
+            push_notification("🗳️ Nuovo Sondaggio", f"{creator}: {question}", kind="poll")
+        except Exception:
+            pass
         if player and player.voice_client and player.voice_client.is_connected():
             spoken = f"Attenzione ragazzi! Nuovo sondaggio da {creator}: {question} Le opzioni sono: {', '.join(opts)}. Andate a votare!"
             asyncio.create_task(player.speak_tts(spoken, wait=False, interrupt_music=True))
