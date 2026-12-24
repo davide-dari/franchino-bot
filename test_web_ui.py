@@ -49,7 +49,7 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             stop=AsyncMock(),
             shuffle_queue=lambda: None,
             play_sound_effect=AsyncMock(return_value="Airhorn"),
-            text_channel=SimpleNamespace(id=111),
+            text_channel=SimpleNamespace(id=111, send=AsyncMock()),
             source_manager=SimpleNamespace(resolve_url_or_query=AsyncMock(return_value=[fake_song])),
             add_songs=AsyncMock(),
             speak_tts=AsyncMock(),
@@ -68,6 +68,9 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             html = await r_idx.text()
             self.assertIn("Franchino", html)
             self.assertIn("app-grid", html)
+            self.assertIn("sidebar", html)
+            self.assertIn("music-layout", html)
+            self.assertIn("stream-btn", html)
 
             r_state = await client.get("/api/state")
             self.assertEqual(r_state.status, 200)
@@ -95,6 +98,7 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             r_ctrl = await client.post("/api/control", json={"action": "volume", "value": 80})
             self.assertEqual(r_ctrl.status, 200)
             player.set_volume.assert_awaited_once_with(0.8)
+            player.text_channel.send.assert_awaited()
 
     async def test_voice_command_opens_app_button(self):
         player = SimpleNamespace(

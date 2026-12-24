@@ -80,6 +80,25 @@ def get_web_ui_url() -> str:
     return f"http://10.8.0.1:{WEB_UI_PORT}"
 
 
+async def _notify_discord(player, content: Optional[str] = None, embed: Any = None, view: Any = None) -> None:
+    """Inoltra un feedback al canale testuale Discord di Franchino senza bloccare le API Web."""
+    ch = getattr(player, "text_channel", None) if player else None
+    if not ch or not hasattr(ch, "send"):
+        return
+    try:
+        kwargs: Dict[str, Any] = {}
+        if content:
+            kwargs["content"] = content
+        if embed is not None:
+            kwargs["embed"] = embed
+        if view is not None:
+            kwargs["view"] = view
+        if kwargs:
+            await ch.send(**kwargs)
+    except Exception as exc:
+        logger.debug("Impossibile inviare notifica Discord dalla Web UI: %s", exc)
+
+
 def _pick_guild_and_player(bot, player_manager, guild_id: Optional[str] = None):
     guilds = list(getattr(bot, "guilds", []) or [])
     if not guilds:
@@ -207,20 +226,28 @@ def create_web_app(bot, player_manager) -> web.Application:
         if action == "toggle":
             if player.is_playing() and vc:
                 vc.pause()
+                await _notify_discord(player, "⏸️ Playback messo in pausa dalla **Web App**.")
             elif player.is_paused() and vc:
                 vc.resume()
+                await _notify_discord(player, "▶️ Playback ripreso dalla **Web App**.")
         elif action == "pause" and vc and player.is_playing():
             vc.pause()
+            await _notify_discord(player, "⏸️ Playback messo in pausa dalla **Web App**.")
         elif action == "resume" and vc and player.is_paused():
             vc.resume()
+            await _notify_discord(player, "▶️ Playback ripreso dalla **Web App**.")
         elif action == "skip":
             await player.skip()
+            await _notify_discord(player, "⏭️ Brano saltato dalla **Web App**.")
         elif action == "stop":
             await player.stop()
+            await _notify_discord(player, "⏹️ Riproduzione fermata e coda svuotata dalla **Web App**.")
         elif action == "shuffle":
             player.shuffle_queue()
+            await _notify_discord(player, "🔀 Coda mescolata dalla **Web App**.")
         elif action == "clear_queue":
             player.queue.clear()
+            await _notify_discord(player, "🗑️ Coda svuotata dalla **Web App**.")
         elif action == "remove_queue":
             idx = int(data.get("index", -1))
             if 0 <= idx < len(player.queue):
@@ -232,14 +259,18 @@ def create_web_app(bot, player_manager) -> web.Application:
             order = ["off", "song", "queue"]
             cur = getattr(player, "loop_mode", "off")
             player.loop_mode = data.get("value") or order[(order.index(cur) + 1) % len(order)]
+            await _notify_discord(player, f"🔁 Modalità loop impostata su **`{player.loop_mode}`** dalla **Web App**.")
         elif action == "autoplay":
             player.autoplay = not bool(getattr(player, "autoplay", False))
+            await _notify_discord(player, f"📻 AutoPlay **{'attivo' if player.autoplay else 'disattivo'}** (Web App).")
         elif action == "volume":
             vol = max(0, min(150, int(data.get("value", 50))))
             await player.set_volume(vol / 100.0)
+            await _notify_discord(player, f"🔊 Volume impostato a **{vol}%** dalla **Web App**.")
         elif action == "effect":
             eff = (data.get("value") or "off").strip().lower()
             await player.set_effect(eff)
+            await _notify_discord(player, f"🎛️ Effetto DJ impostato su **`{eff}`** dalla **Web App**.")
         else:
             return web.json_response({"ok": False, "error": f"Azione sconosciuta: {action}"}, status=400)
 
@@ -254,6 +285,9 @@ def create_web_app(bot, player_manager) -> web.Application:
         guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         if not guild or not player:
             return web.json_response({"ok": False, "error": "Nessun server"}, status=404)
+        async def _notify_perme(content=None, embed=None, view=None):
+            await _notify_discord(player, content=content, embed=embed, view=view)
+
         res = await play_personalized_music(
             player=player,
             guild_id=guild.id,
@@ -261,7 +295,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             user_name="Web App",
             mode=mode,
             requester="Web App",
-            notify_coro=None,
+            notify_coro=_notify_perme,
         )
         return web.json_response({
             "ok": bool(res.get("ok")),
@@ -318,6 +352,7 @@ def create_web_app(bot, player_manager) -> web.Application:
         if not player or not player.voice_client or not player.voice_client.is_connected():
             return web.json_response({"ok": False, "error": "Franchino non è in vocale"}, status=400)
         label = await player.play_sound_effect(key, resume=True)
+        await _notify_discord(player, f"🔊 Effetto **{label}** lanciato dalla **Web App**!")
         return web.json_response({"ok": True, "label": label})
 
     async def api_top(request: web.Request):
@@ -335,20 +370,28 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def api_sports(request: web.Request):
         from community_features import match_tracker
-        from sports_scraper import sports_scraper
+        from sports_scraper import MADPLAY_FOOTBALL_PAGE, sports_scraper
         guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
         followed = match_tracker.list_followed(guild.id) if guild else []
         res = await sports_scraper.get_tonight_matches()
-        matches = [
-            {
+        matches = []
+        for m in (res.get("matches") or [])[:16]:
+            stream_link = (m.get("stream_url") or m.get("url") or "").strip()
+            if not stream_link or not stream_link.startswith("http"):
+                stream_link = MADPLAY_FOOTBALL_PAGE
+            matches.append({
                 "title": m.get("title", ""),
                 "league": m.get("league") or m.get("sport") or "",
                 "status": m.get("status") or m.get("time") or "",
-                "url": m.get("url") or "",
-            }
-            for m in (res.get("matches") or [])[:12]
-        ]
-        return web.json_response({"followed": followed, "matches": matches})
+                "is_live": bool(m.get("is_live", False)),
+                "url": stream_link,
+                "is_madplay": "madplay" in stream_link.lower(),
+            })
+        return web.json_response({
+            "followed": followed,
+            "matches": matches,
+            "stream_page": MADPLAY_FOOTBALL_PAGE,
+        })
 
     async def api_follow(request: web.Request):
         from community_features import match_tracker
@@ -359,16 +402,20 @@ def create_web_app(bot, player_manager) -> web.Application:
             return web.json_response({"ok": False}, status=400)
         ch_id = getattr(getattr(player, "text_channel", None), "id", 0)
         added, teams = match_tracker.follow_team(guild.id, ch_id, team)
+        if added:
+            await _notify_discord(player, f"🔔 Dalla **Web App**: ora seguo i gol di **{team}**!")
         return web.json_response({"ok": True, "added": added, "followed": teams})
 
     async def api_unfollow(request: web.Request):
         from community_features import match_tracker
         data = await request.json()
         team = (data.get("team") or "").strip()
-        guild, _ = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         if not guild or not team:
             return web.json_response({"ok": False}, status=400)
         removed, teams = match_tracker.unfollow_team(guild.id, team)
+        if removed:
+            await _notify_discord(player, f"🔕 Dalla **Web App**: non seguo più **{team}**.")
         return web.json_response({"ok": True, "removed": removed, "followed": teams})
 
     async def api_uo_alerts(request: web.Request):
@@ -387,19 +434,23 @@ def create_web_app(bot, player_manager) -> web.Application:
         ch_id = getattr(getattr(player, "text_channel", None), "id", 0)
         if data.get("society_reset"):
             entry = guild_alerts.add_weekly_society_reset(guild.id, ch_id, created_by="Web App")
+            await _notify_discord(player, "🔁 Dalla **Web App**: attivato alert **Reset Settimanale Society**!")
         else:
             mins = max(1, int(data.get("minutes", 30)))
             label = (data.get("label") or "Evento Gilda").strip()
             entry = guild_alerts.add_alert(guild.id, ch_id, label, delay_seconds=mins * 60, created_by="Web App")
+            await _notify_discord(player, f"⏰ Dalla **Web App**: nuovo alert gilda **{label}** tra **{mins} min**.")
         return web.json_response({"ok": True, "alert": entry, "alerts": guild_alerts.list_alerts(guild.id)})
 
     async def api_uo_del_alert(request: web.Request):
         from uo_guild_utils import guild_alerts
         data = await request.json()
-        guild, _ = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         if not guild:
             return web.json_response({"ok": False}, status=404)
         ok = guild_alerts.remove_alert(guild.id, int(data.get("id", 0)))
+        if ok:
+            await _notify_discord(player, f"🗑️ Dalla **Web App**: rimosso alert gilda `#{data.get('id')}`.")
         return web.json_response({"ok": ok, "alerts": guild_alerts.list_alerts(guild.id)})
 
     async def api_uo_calc(request: web.Request):
@@ -424,16 +475,21 @@ def create_web_app(bot, player_manager) -> web.Application:
         if kind not in ("vigilia", "christmas", "newyear"):
             kind = "christmas"
         guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
-        res = await play_holiday_response(player, user_name="Console Web", kind=kind, notify_coro=None)
+        async def _notify_holiday(content=None, embed=None, view=None):
+            await _notify_discord(player, content=content, embed=embed, view=view)
+
+        res = await play_holiday_response(player, user_name="Console Web", kind=kind, notify_coro=_notify_holiday)
         return web.json_response({"ok": True, "greeting": res["greeting"], "title": res["title"]})
 
     async def api_where(request: web.Request):
         from user_tracker import user_tracker
         name = (request.query.get("name") or "").strip()
-        guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
+        guild, player = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
         if not guild or not name:
             return web.json_response({"found": False, "chat_reply": "Inserisci il nome di un utente."})
         res = user_tracker.answer_where_is(guild.id, name, guild_members=getattr(guild, "members", None))
+        if res.get("chat_reply"):
+            await _notify_discord(player, f"🕵️ *Ricerca dalla Web App — {name}:*\n{res['chat_reply']}")
         return web.json_response(res)
 
     async def api_ask(request: web.Request):
@@ -455,6 +511,10 @@ def create_web_app(bot, player_manager) -> web.Application:
         reply = res.chat_reply or res.voice_reply or ""
         if not reply and res.embed:
             reply = f"{res.embed.title or ''}\n{res.embed.description or ''}".strip()
+        if reply:
+            await _notify_discord(player, f"🧠 **Web App:** {text}\n{reply[:1600]}")
+        elif res.embed:
+            await _notify_discord(player, content=f"🧠 **Web App:** {text}", embed=res.embed)
         if data.get("speak") and player and player.voice_client and player.voice_client.is_connected() and res.voice_reply:
             asyncio.create_task(player.speak_tts(res.voice_reply, wait=False, interrupt_music=True))
         return web.json_response({"ok": True, "intent": res.intent, "reply": reply, "voice_reply": res.voice_reply})

@@ -31,7 +31,7 @@
     display: flex; align-items: center; justify-content: center;
     overflow: hidden;
   }
-  /* Smartphone frame su desktop, edge-to-edge su mobile */
+  /* Frame mobile default, espansione desktop orizzontale Spotify-style su schermi >= 900px */
   .phone {
     position: relative;
     width: 100vw; height: 100dvh;
@@ -39,7 +39,20 @@
     display: flex; flex-direction: column;
     overflow: hidden;
   }
-  @media (min-width: 520px) {
+  .sidebar { display: none; }
+  .main-col { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; position: relative; }
+  .music-layout { display: block; }
+  .stream-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--green); color: #04150a; font-weight: 700;
+    padding: 6px 10px; border-radius: 10px; font-size: 11px;
+    text-decoration: none; white-space: nowrap; flex-shrink: 0;
+  }
+  .stream-btn:hover { background: #22d05f; }
+  .stream-btn.live { background: var(--red); color: #fff; }
+  .stream-btn.live:hover { background: #ff5b4b; }
+
+  @media (min-width: 520px) and (max-width: 899px) {
     .phone {
       width: 410px; height: min(850px, 95vh);
       border-radius: 44px;
@@ -50,6 +63,71 @@
       width: 120px; height: 22px; background: #000;
       border-radius: 99px; margin: 8px auto 0; flex-shrink: 0;
     }
+  }
+
+  /* Layout DESKTOP orizzontale (Spotify Web Player style) */
+  @media (min-width: 900px) {
+    .phone {
+      width: 100vw; height: 100dvh;
+      border-radius: 0; border: none; box-shadow: none;
+      flex-direction: row;
+      background: #09090b;
+    }
+    .notch { display: none; }
+    .sidebar {
+      display: flex; flex-direction: column;
+      width: 236px; flex-shrink: 0;
+      background: #0e0e12;
+      border-right: 1px solid rgba(255,255,255,.07);
+      padding: 18px 12px 92px;
+      gap: 4px;
+      overflow-y: auto;
+    }
+    .side-brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: 18px; font-weight: 800; padding: 6px 10px 18px;
+      color: var(--text);
+    }
+    .side-nav {
+      display: flex; align-items: center; gap: 12px;
+      background: transparent; border: none; color: var(--muted);
+      font-size: 13.5px; font-weight: 600;
+      padding: 10px 12px; border-radius: 12px; cursor: pointer;
+      text-align: left; width: 100%;
+      transition: background .12s ease, color .12s ease;
+    }
+    .side-nav:hover { background: rgba(255,255,255,.06); color: var(--text); }
+    .side-nav.active { background: rgba(29,185,84,.16); color: var(--green); }
+    .side-nav .ni { font-size: 18px; width: 22px; text-align: center; }
+
+    .statusbar { padding: 14px 28px; background: rgba(14,14,18,.88); }
+    .statusbar #homeBtn { display: none; }
+    .viewport { padding: 22px 28px 108px; }
+    .app-grid { grid-template-columns: repeat(5, 1fr); gap: 18px; }
+    .app-icon { width: 82px; height: 82px; font-size: 36px; border-radius: 22px; }
+    .list-grid { grid-template-columns: repeat(4, 1fr); gap: 12px; }
+
+    .music-layout {
+      display: grid; grid-template-columns: minmax(320px, 420px) 1fr;
+      gap: 28px; align-items: start;
+    }
+    .player-art-wrap { max-height: 360px; }
+    .sport-grid {
+      display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start;
+    }
+    .top-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
+    }
+    .uo-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;
+    }
+    .uo-grid .card:last-child { grid-column: span 2; }
+    .dock {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      border-radius: 0; border-left: none; border-right: none; border-bottom: none;
+      padding: 12px 28px; background: rgba(16,16,20,.98); z-index: 40;
+    }
+    .toast { top: 72px; }
   }
   .statusbar {
     display: flex; align-items: center; justify-content: space-between;
@@ -228,6 +306,20 @@
 </head>
 <body>
 <div class="phone">
+  <aside class="sidebar">
+    <div class="side-brand"><span>🎧</span><span>Franchino</span></div>
+    <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni">🏠</span>Home</button>
+    <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni">🎵</span>Musica</button>
+    <button class="side-nav" data-app="radio" onclick="openApp('radio')"><span class="ni">📻</span>Radio Live</button>
+    <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
+    <button class="side-nav" data-app="top" onclick="openApp('top')"><span class="ni">🏆</span>Top &amp; Wrapped</button>
+    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
+    <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni">⚔️</span>UO Outlands</button>
+    <button class="side-nav" data-app="feste" onclick="openApp('feste')"><span class="ni">🎄</span>Feste</button>
+    <button class="side-nav" data-app="dove" onclick="openApp('dove')"><span class="ni">🕵️</span>Dove Sei?</button>
+    <button class="side-nav" data-app="ai" onclick="openApp('ai')"><span class="ni">🧠</span>AI &amp; Info</button>
+  </aside>
+  <div class="main-col">
   <div class="notch"></div>
   <div class="statusbar">
     <div class="brand">
@@ -282,47 +374,53 @@
         <button class="btn" onclick="playSong()">Play</button>
       </div>
 
-      <div class="player-art-wrap" id="coverWrap">🎧</div>
-      <div class="track-title" id="trackTitle">Nessun brano in onda</div>
-      <div class="track-sub" id="trackSub">Cerca una canzone o usa Per Me</div>
+      <div class="music-layout">
+        <div class="music-left">
+          <div class="player-art-wrap" id="coverWrap">🎧</div>
+          <div class="track-title" id="trackTitle">Nessun brano in onda</div>
+          <div class="track-sub" id="trackSub">Cerca una canzone o usa Per Me</div>
 
-      <div class="progress-wrap">
-        <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
-        <div class="time-row"><span id="tElapsed">00:00</span><span id="tTotal">00:00</span></div>
-      </div>
+          <div class="progress-wrap">
+            <div class="bar-bg"><div class="bar-fill" id="barFill"></div></div>
+            <div class="time-row"><span id="tElapsed">00:00</span><span id="tTotal">00:00</span></div>
+          </div>
 
-      <div class="controls-row">
-        <button class="ctrl-btn" id="btnShuffle" onclick="ctrl('shuffle')" title="Shuffle">🔀</button>
-        <button class="ctrl-btn" onclick="ctrl('stop')" title="Stop">⏹</button>
-        <button class="play-fab" id="btnPlayPause" onclick="ctrl('toggle')">▶</button>
-        <button class="ctrl-btn" onclick="ctrl('skip')" title="Skip">⏭</button>
-        <button class="ctrl-btn" id="btnLoop" onclick="ctrl('loop')" title="Loop">🔁</button>
-      </div>
+          <div class="controls-row">
+            <button class="ctrl-btn" id="btnShuffle" onclick="ctrl('shuffle')" title="Shuffle">🔀</button>
+            <button class="ctrl-btn" onclick="ctrl('stop')" title="Stop">⏹</button>
+            <button class="play-fab" id="btnPlayPause" onclick="ctrl('toggle')">▶</button>
+            <button class="ctrl-btn" onclick="ctrl('skip')" title="Skip">⏭</button>
+            <button class="ctrl-btn" id="btnLoop" onclick="ctrl('loop')" title="Loop">🔁</button>
+          </div>
 
-      <div class="vol-row">
-        <span>🔉</span>
-        <input type="range" id="volRange" min="0" max="150" value="50" oninput="document.getElementById('volVal').textContent=this.value+'%'" onchange="ctrl('volume', parseInt(this.value))">
-        <span id="volVal" class="muted" style="width:38px;text-align:right">50%</span>
-      </div>
+          <div class="vol-row">
+            <span>🔉</span>
+            <input type="range" id="volRange" min="0" max="150" value="50" oninput="document.getElementById('volVal').textContent=this.value+'%'" onchange="ctrl('volume', parseInt(this.value))">
+            <span id="volVal" class="muted" style="width:38px;text-align:right">50%</span>
+          </div>
 
-      <div class="chips" style="margin-bottom:10px">
-        <button class="chip" id="btnAutoplay" onclick="ctrl('autoplay')">📻 AutoPlay</button>
-        <button class="chip" onclick="perMe('song')">✨ Per me</button>
-        <button class="chip" onclick="perMe('genre')">🎚️ Mio genere</button>
-        <button class="chip" onclick="perMe('playlist')">💿 Mia playlist</button>
-      </div>
-
-      <div class="card">
-        <h3>🎛️ Effetti DJ</h3>
-        <div class="chips" id="effectsRow"></div>
-      </div>
-
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <h3 style="margin:0">📜 Coda (<span id="qCount">0</span>)</h3>
-          <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="ctrl('clear_queue')">Svuota</button>
+          <div class="chips" style="margin-bottom:10px">
+            <button class="chip" id="btnAutoplay" onclick="ctrl('autoplay')">📻 AutoPlay</button>
+            <button class="chip" onclick="perMe('song')">✨ Per me</button>
+            <button class="chip" onclick="perMe('genre')">🎚️ Mio genere</button>
+            <button class="chip" onclick="perMe('playlist')">💿 Mia playlist</button>
+          </div>
         </div>
-        <div id="queueList" class="muted">La coda è vuota.</div>
+
+        <div class="music-right">
+          <div class="card">
+            <h3>🎛️ Effetti DJ</h3>
+            <div class="chips" id="effectsRow"></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <h3 style="margin:0">📜 Coda (<span id="qCount">0</span>)</h3>
+              <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="ctrl('clear_queue')">Svuota</button>
+            </div>
+            <div id="queueList" class="muted">La coda è vuota.</div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -340,54 +438,61 @@
 
     <!-- APP: TOP & WRAPPED -->
     <div class="screen" id="screen-top">
-      <div class="sec-title">🏆 Top Console & Wrapped</div>
+      <div class="sec-title">🏆 Top Console &amp; Wrapped</div>
       <div class="card" id="wrappedCard"><h3>🎁 Franchino Wrapped</h3><div class="muted">Caricamento...</div></div>
-      <div class="card"><h3>🎵 Top 10 Brani</h3><div id="topSongs" class="muted">Caricamento...</div></div>
-      <div class="card"><h3>🎧 Top 5 DJ</h3><div id="topDjs" class="muted">Caricamento...</div></div>
+      <div class="top-grid">
+        <div class="card"><h3>🎵 Top 10 Brani</h3><div id="topSongs" class="muted">Caricamento...</div></div>
+        <div class="card"><h3>🎧 Top 5 DJ</h3><div id="topDjs" class="muted">Caricamento...</div></div>
+      </div>
     </div>
 
     <!-- APP: SPORT LIVE -->
     <div class="screen" id="screen-sport">
-      <div class="sec-title">⚽ Sport Live & Avvisi Gol</div>
+      <div class="sec-title">⚽ Sport Live &amp; Streaming</div>
       <div class="search-box">
-        <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)">
+        <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
         <button class="btn" onclick="followTeam()">Segui</button>
+        <a class="btn sec" id="allStreamLink" href="https://web01.madplay77.ru/it/football.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center">📺 Portale Live</a>
       </div>
-      <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
-      <div class="card"><h3>📅 Palinsesto di Stasera</h3><div id="matchesList" class="muted">Caricamento...</div></div>
+      <div class="sport-grid">
+        <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
+        <div class="card"><h3>📅 Palinsesto di Stasera</h3><div id="matchesList" class="muted">Caricamento...</div></div>
+      </div>
     </div>
 
     <!-- APP: UO OUTLANDS -->
     <div class="screen" id="screen-uo">
       <div class="sec-title">⚔️ UO Outlands • Gilda</div>
-      <div class="card">
-        <h3>📊 Calcolatore Aspect Tier</h3>
-        <div class="search-box">
-          <input type="number" id="aspFrom" value="0" min="0" max="14" placeholder="Da">
-          <input type="number" id="aspTo" value="10" min="1" max="15" placeholder="A">
-          <button class="btn" onclick="calcAspect()">Calcola</button>
+      <div class="uo-grid">
+        <div class="card">
+          <h3>📊 Calcolatore Aspect Tier</h3>
+          <div class="search-box">
+            <input type="number" id="aspFrom" value="0" min="0" max="14" placeholder="Da">
+            <input type="number" id="aspTo" value="10" min="1" max="15" placeholder="A">
+            <button class="btn" onclick="calcAspect()">Calcola</button>
+          </div>
+          <div id="aspOut" class="muted"></div>
         </div>
-        <div id="aspOut" class="muted"></div>
-      </div>
-      <div class="card">
-        <h3>💥 Calcolatore DPS</h3>
-        <div class="search-box">
-          <input type="number" id="dpsBase" value="100" placeholder="DPS Base">
-          <input type="number" id="dpsTier" value="10" placeholder="Tier">
-          <input type="number" id="dpsLinks" value="5" placeholder="Links">
-          <button class="btn red" onclick="calcDps()">DPS</button>
+        <div class="card">
+          <h3>💥 Calcolatore DPS</h3>
+          <div class="search-box">
+            <input type="number" id="dpsBase" value="100" placeholder="DPS Base">
+            <input type="number" id="dpsTier" value="10" placeholder="Tier">
+            <input type="number" id="dpsLinks" value="5" placeholder="Links">
+            <button class="btn red" onclick="calcDps()">DPS</button>
+          </div>
+          <div id="dpsOut" class="muted"></div>
         </div>
-        <div id="dpsOut" class="muted"></div>
-      </div>
-      <div class="card">
-        <h3>⏰ Alert Boss & Society</h3>
-        <div class="search-box">
-          <input type="number" id="alertMin" value="30" style="max-width:74px" placeholder="Min">
-          <input type="text" id="alertLbl" placeholder="Nome evento (es. Omni)">
-          <button class="btn" onclick="addAlert()">+</button>
+        <div class="card">
+          <h3>⏰ Alert Boss &amp; Society</h3>
+          <div class="search-box">
+            <input type="number" id="alertMin" value="30" style="max-width:74px" placeholder="Min">
+            <input type="text" id="alertLbl" placeholder="Nome evento (es. Omni)">
+            <button class="btn" onclick="addAlert()">+</button>
+          </div>
+          <button class="btn sec" style="width:100%;margin-bottom:8px" onclick="addSocietyReset()">🔁 Attiva Reset Settimanale Society</button>
+          <div id="alertsList" class="muted">Nessun alert attivo.</div>
         </div>
-        <button class="btn sec" style="width:100%;margin-bottom:8px" onclick="addSocietyReset()">🔁 Attiva Reset Settimanale Society</button>
-        <div id="alertsList" class="muted">Nessun alert attivo.</div>
       </div>
     </div>
 
@@ -425,6 +530,7 @@
       <div class="card"><h3>📜 Funzionalità Attive</h3><div id="capsList" class="muted">Caricamento...</div></div>
     </div>
   </div>
+  </div><!-- /.main-col -->
 
   <!-- MINI-PLAYER PERSISTENTE -->
   <div class="dock" id="miniDock">
@@ -462,7 +568,9 @@ function openApp(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-' + id);
   if (target) target.classList.add('active');
-  document.getElementById('miniDock').style.display = (id === 'music') ? 'none' : 'flex';
+  document.querySelectorAll('.side-nav').forEach(b => b.classList.toggle('active', b.dataset.app === id));
+  const isDesktop = window.innerWidth >= 900;
+  document.getElementById('miniDock').style.display = (!isDesktop && id === 'music') ? 'none' : 'flex';
   if (id === 'radio') loadRadios();
   if (id === 'sfx') loadSfx();
   if (id === 'top') loadTop();
@@ -621,11 +729,22 @@ async function loadTop() {
 
 async function loadSports() {
   const r = await api('/api/sports');
+  if (r.stream_page) {
+    document.getElementById('allStreamLink').href = r.stream_page;
+  }
   document.getElementById('followedList').innerHTML = (r.followed||[]).length
     ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
     : 'Nessuna squadra seguita.';
   document.getElementById('matchesList').innerHTML = (r.matches||[]).length
-    ? r.matches.map(m => `<div class="row-item"><span style="flex:1">${m.title}<br><small class="muted">${m.league}</small></span><span class="muted">${m.status}</span></div>`).join('')
+    ? r.matches.map(m => {
+        const href = m.url || r.stream_page || 'https://web01.madplay77.ru/it/football.html';
+        const btnCls = m.is_live ? 'stream-btn live' : 'stream-btn';
+        const btnTxt = m.is_live ? '🔴 Live' : '📺 Streaming';
+        return `<div class="row-item">
+          <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.status ? ' • ' + m.status : ''}</small></span>
+          <a class="${btnCls}" href="${href}" target="_blank" rel="noopener noreferrer">${btnTxt}</a>
+        </div>`;
+      }).join('')
     : 'Nessuna partita oggi.';
 }
 async function followTeam() {
