@@ -208,12 +208,77 @@ class TestFilmsSection(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r.status, 200)
             html = await r.text()
             for marker in (
-                "screen-films", "filmChips", "filmsGrid", "filmsArchive",
+                "screen-films", "filmChips", "filmsRows", "filmsGrid", "filmsArchive",
                 "filmDetailModal", "filmPlayerModal", 'data-app="films"',
                 "openApp('films')", "loadFilmsHome()", "watchArchive(",
-                "filmsKeyInput", "saveTmdbKey()",
+                "filmsKeyInput", "saveTmdbKey()", 'data-film="home"',
+                "loadFilmHome()", "showFilmEpisodes(",
             ):
                 self.assertIn(marker, html)
+
+    async def test_films_list_rows_come_from_tmdb(self):
+        app = self._make_app()
+        payload = {"results": [
+            {"id": 1, "media_type": "movie", "title": "Ultimo Film", "release_date": "2026-01-01",
+             "poster_path": "/x.jpg", "vote_average": 7.5},
+        ]}
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": "fake"}, clear=False):
+                with patch.object(self._films, "_tmdb", new=AsyncMock(return_value=payload)) as mocked:
+                    for name in ("trending", "now_playing", "popular_movies", "on_the_air", "popular_tv"):
+                        r = await client.get(f"/api/films/list?name={name}")
+                        self.assertEqual(r.status, 200)
+                        data = await r.json()
+                        self.assertTrue(data["ok"], name)
+                        self.assertEqual(data["name"], name)
+                        self.assertEqual(data["items"][0]["title"], "Ultimo Film")
+                    self.assertEqual(mocked.await_count, 5)
+
+    async def test_films_list_unknown_name_is_400(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": "fake"}, clear=False):
+                r = await client.get("/api/films/list?name=inesistente")
+                self.assertEqual(r.status, 400)
+                data = await r.json()
+                self.assertFalse(data["ok"])
+
+    async def test_films_seasons_and_episodes(self):
+        app = self._make_app()
+        tv_payload = {"seasons": [
+            {"season_number": 0, "name": "Speciali", "episode_count": 2},
+            {"season_number": 1, "name": "Stagione 1", "episode_count": 8, "air_date": "2008-01-20"},
+            {"season_number": 2, "name": "Stagione 2", "episode_count": 13, "air_date": "2009-03-08"},
+        ]}
+        season_payload = {"episodes": [
+            {"episode_number": 1, "name": "Pilota", "overview": "Inizio", "runtime": 58, "air_date": "2008-01-20"},
+            {"episode_number": 2, "name": "Il gatto", "overview": "", "runtime": 48, "air_date": "2008-01-27"},
+        ]}
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": "fake"}, clear=False):
+                with patch.object(self._films, "_tmdb", new=AsyncMock(side_effect=[tv_payload, season_payload])):
+                    r = await client.get("/api/films/seasons?id=1396")
+                    data = await r.json()
+                    self.assertTrue(data["ok"])
+                    seasons = data["items"]
+                    self.assertEqual(len(seasons), 2)  # la stagione 0 (speciali) viene scartata
+                    self.assertEqual(seasons[0]["season"], 1)
+                    self.assertEqual(seasons[0]["year"], "2008")
+
+                    r2 = await client.get("/api/films/episodes?id=1396&season=1")
+                    data2 = await r2.json()
+                    self.assertTrue(data2["ok"])
+                    self.assertEqual(data2["items"][0]["name"], "Pilota")
+                    self.assertEqual(data2["items"][0]["runtime"], 58)
+
+    async def test_films_episodes_invalid_season_is_400(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": "fake"}, clear=False):
+                r = await client.get("/api/films/episodes?id=1396&season=abc")
+                self.assertEqual(r.status, 400)
+                data = await r.json()
+                self.assertFalse(data["ok"])
 
     async def test_films_status_without_key(self):
         app = self._make_app()

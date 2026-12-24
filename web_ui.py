@@ -1472,6 +1472,55 @@ def create_web_app(bot, player_manager) -> web.Application:
             logger.warning("Errore /api/films/detail: %s", exc)
             return web.json_response({"ok": False, "error": str(exc)}, status=502)
 
+    async def api_films_list(request: web.Request):
+        import films_service
+        name = (request.query.get("name") or "trending").lower()
+        try:
+            limit = int(request.query.get("limit", "20"))
+        except ValueError:
+            limit = 20
+        try:
+            items = await films_service.fetch_list(name, limit)
+            return web.json_response({"ok": True, "name": name, "items": items})
+        except ValueError as exc:
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=400)
+        except films_service.TmdbNotConfigured as exc:
+            return web.json_response({
+                "ok": False, "configured": False, "items": [], "error": str(exc)
+            })
+        except Exception as exc:
+            logger.warning("Errore /api/films/list: %s", exc)
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=502)
+
+    async def api_films_seasons(request: web.Request):
+        import films_service
+        tv_id = request.query.get("id")
+        try:
+            data = await films_service.seasons(tv_id)
+            return web.json_response({"ok": True, "items": data})
+        except ValueError as exc:
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=400)
+        except films_service.TmdbNotConfigured as exc:
+            return web.json_response({"ok": False, "configured": False, "items": [], "error": str(exc)})
+        except Exception as exc:
+            logger.warning("Errore /api/films/seasons: %s", exc)
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=502)
+
+    async def api_films_episodes(request: web.Request):
+        import films_service
+        tv_id = request.query.get("id")
+        season = request.query.get("season")
+        try:
+            data = await films_service.episodes(tv_id, season)
+            return web.json_response({"ok": True, "items": data})
+        except ValueError as exc:
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=400)
+        except films_service.TmdbNotConfigured as exc:
+            return web.json_response({"ok": False, "configured": False, "items": [], "error": str(exc)})
+        except Exception as exc:
+            logger.warning("Errore /api/films/episodes: %s", exc)
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=502)
+
     async def api_films_archive(request: web.Request):
         import films_service
         query = (request.query.get("q") or "").strip()
@@ -1559,6 +1608,9 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/films/search", api_films_search)
     app.router.add_get("/api/films/detail", api_films_detail)
     app.router.add_get("/api/films/archive", api_films_archive)
+    app.router.add_get("/api/films/list", api_films_list)
+    app.router.add_get("/api/films/seasons", api_films_seasons)
+    app.router.add_get("/api/films/episodes", api_films_episodes)
     app.router.add_get("/api/films/archive/stream", api_films_archive_stream)
     app.router.add_post("/api/films/config", api_films_config)
     return app

@@ -573,6 +573,18 @@
   .film-archive-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
   .film-archive-row:last-child { border-bottom: none; }
   .film-archive-row img { width: 84px; height: 56px; object-fit: cover; border-radius: 8px; background: var(--card2); flex-shrink: 0; }
+  /* Righe stile Netflix + stagioni/episodi */
+  .film-row-block { margin-bottom: 18px; }
+  .film-row-title { font-size: 15px; font-weight: 800; margin: 0 0 8px 2px; }
+  .film-row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+  .film-row::-webkit-scrollbar { display: none; }
+  .film-row .film-card { flex: 0 0 118px; width: 118px; }
+  .season-select {
+    width: 100%; padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18);
+    background: var(--card2); color: var(--text); margin-bottom: 8px; font-size: 13px;
+  }
+  .film-episodes { max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+  .film-ep { font-size: 12px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.05); }
 </style>
 </head>
 <body>
@@ -964,13 +976,14 @@
       </div>
 
       <div class="chips" id="filmChips" style="margin-bottom:12px">
-        <button class="chip active" data-film="all" onclick="setFilmTab('all')">🔥 Di tendenza</button>
+        <button class="chip active" data-film="home" onclick="setFilmTab('home')">🏠 Home</button>
         <button class="chip" data-film="movie" onclick="setFilmTab('movie')">🎥 Film</button>
         <button class="chip" data-film="tv" onclick="setFilmTab('tv')">📺 Serie TV</button>
         <button class="chip" data-film="archive" onclick="setFilmTab('archive')">🏛️ Pubblico dominio</button>
       </div>
 
-      <div id="filmsGrid" class="films-grid"><div class="muted">Caricamento...</div></div>
+      <div id="filmsRows"></div>
+      <div id="filmsGrid" class="films-grid" style="display:none"></div>
       <div id="filmsArchive" style="display:none"></div>
     </div>
 
@@ -1213,7 +1226,7 @@ function fmtTime(sec) {
 }
 
 /* ===================== FILM & SERIE TV (TMDB + Internet Archive) ===================== */
-let _filmTab = 'all';
+let _filmTab = 'home';
 let _filmQuery = '';
 
 function filmEsc(s) {
@@ -1241,7 +1254,7 @@ async function saveTmdbKey() {
     document.getElementById('filmsTmdbHint').style.display = 'none';
     toast('✅ Chiave TMDB salvata!');
     _filmQuery = '';
-    setFilmTab(_filmTab === 'archive' ? 'all' : _filmTab);
+    setFilmTab(_filmTab === 'archive' ? 'home' : _filmTab);
   } catch (e) {
     toast('Errore di rete', true);
   }
@@ -1255,21 +1268,33 @@ async function loadFilmsHome() {
   setFilmTab(_filmTab);
 }
 
+const FILM_ROWS = [
+  { name: 'trending', title: '🔥 Di tendenza' },
+  { name: 'now_playing', title: '🎬 Ultimi Film' },
+  { name: 'popular_movies', title: '⭐ Film Popolari' },
+  { name: 'on_the_air', title: '📺 Ultime Serie' },
+  { name: 'popular_tv', title: '🏆 Serie Popolari' },
+];
+
+function filmShowPane(which) {
+  document.getElementById('filmsRows').style.display = which === 'rows' ? 'block' : 'none';
+  document.getElementById('filmsGrid').style.display = which === 'grid' ? 'grid' : 'none';
+  document.getElementById('filmsArchive').style.display = which === 'archive' ? 'block' : 'none';
+}
+
 function setFilmTab(tab) {
   _filmTab = tab;
   document.querySelectorAll('#filmChips .chip').forEach(c => c.classList.toggle('active', c.dataset.film === tab));
-  const grid = document.getElementById('filmsGrid');
-  const archive = document.getElementById('filmsArchive');
-  grid.style.display = tab === 'archive' ? 'none' : 'grid';
-  archive.style.display = tab === 'archive' ? 'block' : 'none';
-  if (tab === 'archive') loadFilmsArchive(_filmQuery);
-  else loadFilmsList(tab);
+  if (tab === 'archive') { filmShowPane('archive'); loadFilmsArchive(_filmQuery); return; }
+  if (_filmQuery) { loadFilmsSearch(tab === 'home' ? 'all' : tab); return; }
+  if (tab === 'home') loadFilmHome(); else loadFilmsList(tab);
 }
 
 function searchFilms() {
   _filmQuery = (document.getElementById('filmQuery').value || '').trim();
-  if (_filmTab === 'archive') loadFilmsArchive(_filmQuery);
-  else loadFilmsList(_filmTab);
+  if (_filmTab === 'archive') { loadFilmsArchive(_filmQuery); return; }
+  if (_filmQuery) { loadFilmsSearch(_filmTab === 'home' ? 'all' : _filmTab); return; }
+  if (_filmTab === 'home') loadFilmHome(); else loadFilmsList(_filmTab);
 }
 
 function filmRowHtml(it) {
@@ -1282,23 +1307,65 @@ function filmRowHtml(it) {
   </button>`;
 }
 
-async function loadFilmsList(kind) {
+function filmGridHtml(items) {
+  return items.map(filmRowHtml).join('');
+}
+
+async function loadFilmHome() {
+  filmShowPane('rows');
+  const box = document.getElementById('filmsRows');
+  box.innerHTML = '<div class="muted">Caricamento…</div>';
+  const results = await Promise.all(
+    FILM_ROWS.map(row => api(`/api/films/list?name=${row.name}&limit=18`).catch(() => ({ ok: false, items: [] })))
+  );
+  if (results.some(r => r && r.configured === false)) {
+    document.getElementById('filmsTmdbHint').style.display = 'block';
+    box.innerHTML = '<div class="muted">Incolla la chiave TMDB qui sopra per vedere film e serie, oppure scegli 🏛️ Pubblico dominio.</div>';
+    return;
+  }
+  const html = FILM_ROWS.map((row, i) => {
+    const items = (results[i] && results[i].items) || [];
+    if (!items.length) return '';
+    return `<div class="film-row-block">
+      <div class="film-row-title">${row.title}</div>
+      <div class="film-row">${filmGridHtml(items)}</div>
+    </div>`;
+  }).join('');
+  box.innerHTML = html || '<div class="muted">Nessun contenuto disponibile.</div>';
+}
+
+async function loadFilmsSearch(kind) {
+  filmShowPane('grid');
   const grid = document.getElementById('filmsGrid');
   grid.innerHTML = '<div class="muted">Caricamento…</div>';
-  const useSearch = !!_filmQuery;
-  const url = useSearch
-    ? `/api/films/search?q=${encodeURIComponent(_filmQuery)}&kind=${encodeURIComponent(kind)}`
-    : `/api/films/trending?kind=${encodeURIComponent(kind)}`;
   try {
-    const r = await api(url);
+    const r = await api(`/api/films/search?q=${encodeURIComponent(_filmQuery)}&kind=${encodeURIComponent(kind)}`);
     if (!r.ok && r.error) {
       document.getElementById('filmsTmdbHint').style.display = r.configured === false ? 'block' : 'none';
       grid.innerHTML = `<div class="muted">${filmEsc(r.error)}</div>`;
       return;
     }
     const items = r.items || [];
-    if (!items.length) { grid.innerHTML = '<div class="muted">Nessun risultato.</div>'; return; }
-    grid.innerHTML = items.map(filmRowHtml).join('');
+    grid.innerHTML = items.length ? filmGridHtml(items) : '<div class="muted">Nessun risultato.</div>';
+  } catch (e) {
+    grid.innerHTML = '<div class="muted">Rete non disponibile.</div>';
+  }
+}
+
+async function loadFilmsList(kind) {
+  filmShowPane('grid');
+  const grid = document.getElementById('filmsGrid');
+  grid.innerHTML = '<div class="muted">Caricamento…</div>';
+  const name = kind === 'tv' ? 'popular_tv' : 'popular_movies';
+  try {
+    const r = await api(`/api/films/list?name=${name}&limit=24`);
+    if (!r.ok && r.error) {
+      document.getElementById('filmsTmdbHint').style.display = r.configured === false ? 'block' : 'none';
+      grid.innerHTML = `<div class="muted">${filmEsc(r.error)}</div>`;
+      return;
+    }
+    const items = r.items || [];
+    grid.innerHTML = items.length ? filmGridHtml(items) : '<div class="muted">Nessun risultato.</div>';
   } catch (e) {
     grid.innerHTML = '<div class="muted">Rete non disponibile.</div>';
   }
@@ -1343,11 +1410,46 @@ async function openFilmDetail(kind, id) {
       ${trailerBtn}
       ${cast ? `<div style="margin-top:12px">${cast}</div>` : ''}
       ${providersHtml}
+      ${r.kind === 'tv' ? `<div style="margin-top:12px"><button class="btn sec" onclick="showFilmEpisodes('${filmJs(String(r.id))}')">📺 Stagioni ed episodi</button><div id="filmEpisodesBox" style="margin-top:10px"></div></div>` : ''}
       ${p.link ? `<a class="btn sec" style="margin-top:12px;display:inline-block;text-decoration:none" href="${filmEsc(p.link)}" target="_blank" rel="noreferrer noopener">🔗 Dove vederlo legalmente</a>` : ''}
       ${r.tmdb_url ? `<a class="muted" style="display:inline-block;margin-top:10px" href="${filmEsc(r.tmdb_url)}" target="_blank" rel="noreferrer noopener">Scheda su TMDB ↗</a>` : ''}
     `;
   } catch (e) {
     body.innerHTML = '<div class="muted">Errore nel caricamento del dettaglio.</div>';
+  }
+}
+
+async function showFilmEpisodes(tvId) {
+  const box = document.getElementById('filmEpisodesBox');
+  if (!box) return;
+  box.innerHTML = '<div class="muted">Caricamento stagioni…</div>';
+  try {
+    const r = await api(`/api/films/seasons?id=${encodeURIComponent(tvId)}`);
+    if (!r.ok) { box.innerHTML = `<div class="muted">${filmEsc(r.error || 'Errore nel caricamento')}</div>`; return; }
+    const seasons = r.items || [];
+    if (!seasons.length) { box.innerHTML = '<div class="muted">Nessuna stagione disponibile.</div>'; return; }
+    box.innerHTML = `<select id="filmSeasonSelect" class="season-select">${seasons.map(s =>
+      `<option value="${s.season}">${filmEsc(s.name)} — ${s.episodes} ep.</option>`).join('')}</select>
+      <div id="filmEpisodesList" class="film-episodes"><div class="muted">Caricamento episodi…</div></div>`;
+    document.getElementById('filmSeasonSelect').onchange = (e) => loadFilmEpisodes(tvId, e.target.value);
+    loadFilmEpisodes(tvId, seasons[0].season);
+  } catch (e) {
+    box.innerHTML = '<div class="muted">Rete non disponibile.</div>';
+  }
+}
+
+async function loadFilmEpisodes(tvId, season) {
+  const box = document.getElementById('filmEpisodesList');
+  if (!box) return;
+  box.innerHTML = '<div class="muted">Caricamento episodi…</div>';
+  try {
+    const r = await api(`/api/films/episodes?id=${encodeURIComponent(tvId)}&season=${encodeURIComponent(season)}`);
+    const items = r.items || [];
+    box.innerHTML = items.length
+      ? items.map(ep => `<div class="film-ep"><b>Ep. ${ep.episode}</b> — ${filmEsc(ep.name)}${ep.runtime ? ` <span class="muted">(${ep.runtime} min)</span>` : ''}</div>`).join('')
+      : '<div class="muted">Nessun episodio.</div>';
+  } catch (e) {
+    box.innerHTML = '<div class="muted">Rete non disponibile.</div>';
   }
 }
 

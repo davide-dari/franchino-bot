@@ -277,6 +277,98 @@ async def search(query: str, kind: str = "all", limit: int = 24) -> List[Dict[st
     return items
 
 
+# Elenchi "stile Netflix" della home (tutti da TMDB, nessuna chiave in più)
+LISTS: Dict[str, Tuple[str, Optional[str]]] = {
+    "trending": ("trending/all/week", None),
+    "now_playing": ("movie/now_playing", "movie"),
+    "popular_movies": ("movie/popular", "movie"),
+    "on_the_air": ("tv/on_the_air", "tv"),
+    "popular_tv": ("tv/popular", "tv"),
+}
+
+
+async def fetch_list(name: str, limit: int = 20) -> List[Dict[str, Any]]:
+    """Una delle righe della home: trending, now_playing, popular_movies, on_the_air, popular_tv."""
+    name = (name or "trending").strip().lower()
+    if name not in LISTS:
+        raise ValueError(f"Elenco sconosciuto: {name}")
+    path, kind = LISTS[name]
+    key = f"list:{name}:{limit}"
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+
+    data = await _tmdb(path)
+    items: List[Dict[str, Any]] = []
+    for raw in data.get("results") or []:
+        norm = _norm_tmdb(raw, kind)
+        if norm:
+            items.append(norm)
+        if len(items) >= limit:
+            break
+    _cache_put(key, items)
+    return items
+
+
+async def seasons(tv_id: Any) -> List[Dict[str, Any]]:
+    """Stagioni di una serie (dati TMDB)."""
+    tv_id = str(tv_id or "").strip()
+    if not tv_id:
+        raise ValueError("id serie mancante")
+    key = f"seasons:{tv_id}"
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+
+    data = await _tmdb(f"tv/{tv_id}")
+    out: List[Dict[str, Any]] = []
+    for season in data.get("seasons") or []:
+        if not isinstance(season, dict):
+            continue
+        number = season.get("season_number")
+        if number is None or int(number) <= 0:
+            continue
+        out.append({
+            "season": int(number),
+            "name": season.get("name") or f"Stagione {number}",
+            "episodes": season.get("episode_count") or 0,
+            "year": (season.get("air_date") or "")[:4],
+            "poster": _img(season.get("poster_path"), "w185"),
+        })
+    _cache_put(key, out)
+    return out
+
+
+async def episodes(tv_id: Any, season: Any) -> List[Dict[str, Any]]:
+    """Episodi di una stagione (dati TMDB, solo informazioni)."""
+    tv_id = str(tv_id or "").strip()
+    if not tv_id:
+        raise ValueError("id serie mancante")
+    try:
+        season_number = int(season)
+    except (TypeError, ValueError):
+        raise ValueError("stagione non valida")
+    key = f"episodes:{tv_id}:{season_number}"
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+
+    data = await _tmdb(f"tv/{tv_id}/season/{season_number}")
+    out: List[Dict[str, Any]] = []
+    for ep in data.get("episodes") or []:
+        if not isinstance(ep, dict):
+            continue
+        out.append({
+            "episode": ep.get("episode_number"),
+            "name": ep.get("name") or f"Episodio {ep.get('episode_number')}",
+            "overview": (ep.get("overview") or "").strip(),
+            "runtime": ep.get("runtime"),
+            "air_date": ep.get("air_date") or "",
+        })
+    _cache_put(key, out)
+    return out
+
+
 def _providers(bucket: Any) -> List[Dict[str, Any]]:
     if not isinstance(bucket, list):
         return []
