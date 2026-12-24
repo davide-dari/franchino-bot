@@ -105,7 +105,9 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
         sink = SimpleNamespace(player=player, _notify_channel=AsyncMock())
         user = SimpleNamespace(id=3, display_name="Davide")
 
-        self.assertTrue(await try_handle_new_voice_command(sink, user, "apri l'app", "apri l'app"))
-        kwargs = sink._notify_channel.call_args.kwargs
-        self.assertIn("view", kwargs)
-        self.assertEqual(kwargs["view"].children[0].url, get_web_ui_url())
+        for phrase in ("apri l'app", "web", "dashboard", "apri web", "dammi la dashboard", "sito"):
+            sink._notify_channel.reset_mock()
+            self.assertTrue(await try_handle_new_voice_command(sink, user, phrase, phrase), f"Failed for: {phrase}")
+            kwargs = sink._notify_channel.call_args.kwargs
+            self.assertIn("view", kwargs)
+            self.assertEqual(kwargs["view"].children[0].url, get_web_ui_url())

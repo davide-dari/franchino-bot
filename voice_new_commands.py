@@ -43,9 +43,18 @@ async def try_handle_new_voice_command(
             asyncio.create_task(player.speak_tts(text, wait=False, interrupt_music=True))
 
     # ------------------------------------------------------------------
-    # -1.5 APRI FRANCHINO APP / SITO WEB ("apri l'app", "dammi il sito", "dashboard")
+    # -1.5 APRI FRANCHINO APP / SITO WEB ("web", "dashboard", "app", "sito", "apri l'app")
     # ------------------------------------------------------------------
-    if re.search(r"\b(?:apri\s+(?:l['’])?app|dammi\s+(?:il\s+link\s+del(?:la)?\s+)?(?:sito|app|dashboard|web|interfaccia)|link\s+(?:del(?:la)?\s+)?(?:app|sito|dashboard)|lettore\s+web|interfaccia\s+web)\b", cmd_lower):
+    if (
+        cmd_lower in ("web", "app", "dashboard", "sito", "ui", "pannello", "console web")
+        or re.search(
+            r"\b(?:apri\s+(?:l['’]?\s*)?(?:app|web|sito|dashboard|interfaccia|pannello)|"
+            r"dammi\s+(?:il\s+link\s+(?:del(?:la)?\s+)?|la\s+|il\s+)?(?:sito|app|dashboard|web|interfaccia|pannello)|"
+            r"link\s+(?:del(?:la)?\s+)?(?:app|sito|dashboard|web|pannello)|"
+            r"lettore\s+web|interfaccia\s+web|pagina\s+web|pannello\s+web|dashboard\s+web)\b",
+            cmd_lower,
+        )
+    ):
         from web_ui import get_web_ui_url
         url = get_web_ui_url()
         embed = discord.Embed(
