@@ -582,6 +582,7 @@
         <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
         <button class="btn" onclick="followTeam()">Segui</button>
       </div>
+      <div class="chips" id="sportCatChips" style="margin-bottom:10px"></div>
       <div class="sport-grid">
         <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
         <div class="card"><h3>📅 Palinsesto di Stasera</h3><div id="matchesList" class="muted">Caricamento...</div></div>
@@ -1024,25 +1025,77 @@ async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='')
   }
 }
 
+let _allSportMatches = [];
+let _selectedSportCat = 'ALL';
+
+function _sportCategoryLabel(m) {
+  const raw = (m.sport_name || '').trim();
+  if (raw) return raw;
+  const st = Number(m.sport_type || 0);
+  if (st === 1) return '⚽ Calcio';
+  if (st === 2) return '🏀 Basket';
+  if (st === 3) return '🎾 Tennis';
+  if (st === 4) return '🏎️ Motori';
+  if (st === 5) return '🏈 Football';
+  if (st === 6) return '🏒 Hockey';
+  if (st === 7) return '⚾ Baseball';
+  if (st === 8) return '🏐 Volley';
+  return '🏆 Altro';
+}
+
+function selectSportCategory(cat) {
+  _selectedSportCat = cat;
+  renderSportsList();
+}
+
+function renderSportsList() {
+  const chipBar = document.getElementById('sportCatChips');
+  const box = document.getElementById('matchesList');
+  if (!_allSportMatches.length) {
+    chipBar.innerHTML = '';
+    box.innerHTML = 'Nessuna partita oggi.';
+    return;
+  }
+  const counts = {};
+  const groups = {};
+  for (const m of _allSportMatches) {
+    const cat = _sportCategoryLabel(m);
+    counts[cat] = (counts[cat] || 0) + 1;
+    if (!groups[cat]) groups[cat] = [];
+    groups[cat].push(m);
+  }
+  const cats = Object.keys(groups);
+  if (_selectedSportCat !== 'ALL' && !groups[_selectedSportCat]) _selectedSportCat = 'ALL';
+
+  chipBar.innerHTML = `<button class="chip ${_selectedSportCat==='ALL'?'active':''}" onclick="selectSportCategory('ALL')">Tutti (${_allSportMatches.length})</button>` +
+    cats.map(c => `<button class="chip ${_selectedSportCat===c?'active':''}" onclick="selectSportCategory('${escAttr(c)}')">${c} (${counts[c]})</button>`).join('');
+
+  const renderRow = (m) => {
+    const rightEl = (m.is_live && m.url)
+      ? `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>`
+      : `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
+    return `<div class="row-item">
+      <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.is_live && m.status ? ' • ' + m.status : ''}</small></span>
+      ${rightEl}
+    </div>`;
+  };
+
+  const visibleCats = _selectedSportCat === 'ALL' ? cats : [_selectedSportCat];
+  box.innerHTML = visibleCats.map(c => `
+    <div style="margin-bottom:14px">
+      <div style="font-size:12.5px;font-weight:800;color:var(--green);margin:4px 0 6px;padding-bottom:4px;border-bottom:1px solid rgba(255,255,255,.08)">${c} <span class="muted" style="font-weight:500">(${groups[c].length})</span></div>
+      ${groups[c].map(renderRow).join('')}
+    </div>
+  `).join('');
+}
+
 async function loadSports() {
   const r = await api('/api/sports');
   document.getElementById('followedList').innerHTML = (r.followed||[]).length
     ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
     : 'Nessuna squadra seguita.';
-  document.getElementById('matchesList').innerHTML = (r.matches||[]).length
-    ? r.matches.map(m => {
-        let rightEl = '';
-        if (m.is_live && m.url) {
-          rightEl = `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>`;
-        } else {
-          rightEl = `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
-        }
-        return `<div class="row-item">
-          <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.is_live && m.status ? ' • ' + m.status : ''}</small></span>
-          ${rightEl}
-        </div>`;
-      }).join('')
-    : 'Nessuna partita oggi.';
+  _allSportMatches = r.matches || [];
+  renderSportsList();
 }
 async function followTeam() {
   const inp = document.getElementById('teamInput');

@@ -604,7 +604,7 @@ def create_web_app(bot, player_manager) -> web.Application:
         followed = match_tracker.list_followed(guild.id) if guild else []
         res = await sports_scraper.get_tonight_matches()
         matches = []
-        for m in (res.get("matches") or [])[:16]:
+        for m in (res.get("matches") or [])[:60]:
             is_live = bool(m.get("is_live", False))
             raw_link = (m.get("url") or "").strip()
             is_generic = (not raw_link) or (raw_link.rstrip("/") == MADPLAY_FOOTBALL_PAGE.rstrip("/"))
@@ -617,11 +617,13 @@ def create_web_app(bot, player_manager) -> web.Application:
                 direct_url = raw_link
             else:
                 direct_url = ""
+            sport_label = (m.get("sport_name") or m.get("sport") or "🏆 Sport").strip()
             matches.append({
                 "id": str(match_id or ""),
                 "sport_type": sport_type,
+                "sport_name": sport_label,
                 "title": m.get("title", ""),
-                "league": m.get("league") or m.get("sport") or "",
+                "league": m.get("league") or sport_label,
                 "status": m.get("status") or m.get("time") or "",
                 "is_live": is_live,
                 "url": direct_url,
