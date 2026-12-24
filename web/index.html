@@ -571,6 +571,33 @@
     </div>
   </div>
 
+  <!-- MODALE WATCH PARTY / STANZA DI GRUPPO SPORT -->
+  <div class="modal-bg" id="partyModal" onclick="if(event.target===this)closePartyModal()">
+    <div class="modal-card" style="max-width:460px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+        <h3 style="margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="partyTitle">👥 Watch Party</h3>
+        <button class="btn sec" style="padding:4px 9px" onclick="closePartyModal()">✕</button>
+      </div>
+      <div class="muted" id="partyViewers" style="margin-bottom:10px">👥 Connessi: —</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <a class="btn" id="partyOpenBtn" href="#" target="_blank" rel="noreferrer noopener" style="text-decoration:none;flex:1;text-align:center">🔴 Apri la Partita</a>
+        <button class="btn sec" onclick="copyPartyLink()">📋 Copia link</button>
+      </div>
+      <div class="chips" style="margin-bottom:8px">
+        <button class="chip" onclick="sendPartyMsg('⚽ GOOOOL!')">⚽ GOOOOL!</button>
+        <button class="chip" onclick="sendPartyMsg('🔥 Che azione!')">🔥</button>
+        <button class="chip" onclick="sendPartyMsg('😱 Noooo!')">😱</button>
+        <button class="chip" onclick="sendPartyMsg('😂 Haha!')">😂</button>
+        <button class="chip" onclick="sendPartyMsg('👏 Applausi!')">👏</button>
+      </div>
+      <div id="partyChatBox" style="background:#0f0f15;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;height:180px;overflow-y:auto;margin-bottom:8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px"></div>
+      <div class="search-box" style="margin-bottom:0">
+        <input type="text" id="partyInput" placeholder="Scrivi nella chat della partita..." onkeydown="if(event.key==='Enter')sendPartyMsg()">
+        <button class="btn" onclick="sendPartyMsg()">➤</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODALE SCELTA FONTE STREAMING (apre il player originale con tutto schermo nativo) -->
   <div class="modal-bg" id="streamModal" onclick="if(event.target===this)closeStreamModal()">
     <div class="modal-card" style="max-width:420px">
@@ -1613,7 +1640,10 @@ function renderSportsList() {
 
   const renderRow = (m) => {
     const rightEl = (m.is_live && m.url)
-      ? `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>`
+      ? `<div style="display:flex;gap:6px;flex-shrink:0">
+           <button class="btn sec" style="padding:5px 9px;font-size:11px;border-radius:10px" title="Apri Watch Party condiviso" onclick="startSportParty('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}')">👥</button>
+           <button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>
+         </div>`
       : `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
     return `<div class="row-item">
       <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.is_live && m.status ? ' • ' + m.status : ''}</small></span>
@@ -1629,6 +1659,75 @@ function renderSportsList() {
     </div>
   `).join('');
 }
+
+let _partyCode = '';
+let _partyTimer = null;
+async function startSportParty(url, title, matchId='', sportType=1) {
+  const u = getCurrentUser();
+  toast('👥 Creazione stanza Watch Party...');
+  const r = await api('/api/party/create', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ kind:'sport', url, title, match_id: matchId, sport_type: sportType, user_name: u.user_name || 'Ospite', notify_discord: true })
+  });
+  if (!r.ok) { toast(r.error || 'Errore', true); return; }
+  openPartyRoom(r.code);
+  toast('📣 Invito Watch Party inviato su Discord!');
+}
+async function openPartyRoom(code) {
+  _partyCode = code;
+  document.getElementById('partyModal').classList.add('open');
+  await refreshPartyRoom();
+  clearInterval(_partyTimer);
+  _partyTimer = setInterval(refreshPartyRoom, 2500);
+}
+function closePartyModal() {
+  clearInterval(_partyTimer);
+  _partyTimer = null;
+  _partyCode = '';
+  document.getElementById('partyModal').classList.remove('open');
+}
+async function refreshPartyRoom() {
+  if (!_partyCode) return;
+  const u = getCurrentUser();
+  const r = await api('/api/party/' + encodeURIComponent(_partyCode) + '?u=' + encodeURIComponent(u.user_name || 'Ospite'));
+  if (!r.ok) {
+    toast('Stanza scaduta', true);
+    closePartyModal();
+    return;
+  }
+  document.getElementById('partyTitle').textContent = '👥 ' + r.title;
+  document.getElementById('partyOpenBtn').href = r.url;
+  document.getElementById('partyViewers').textContent = `👥 Online (${(r.viewers||[]).length}): ${(r.viewers||[]).join(', ')}`;
+  const box = document.getElementById('partyChatBox');
+  box.innerHTML = (r.messages||[]).map(m =>
+    `<div><b style="color:var(--green)">${String(m.user||'').replace(/</g,'&lt;')}:</b> ${String(m.text||'').replace(/</g,'&lt;')}</div>`
+  ).join('');
+  box.scrollTop = box.scrollHeight;
+}
+async function sendPartyMsg(preset) {
+  if (!_partyCode) return;
+  const inp = document.getElementById('partyInput');
+  const text = (preset !== undefined ? preset : inp.value).trim();
+  if (!text) return;
+  if (preset === undefined) inp.value = '';
+  const u = getCurrentUser();
+  await api('/api/party/' + encodeURIComponent(_partyCode) + '/chat', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({ user_name: u.user_name || 'Ospite', text })
+  });
+  refreshPartyRoom();
+}
+function copyPartyLink() {
+  if (!_partyCode) return;
+  const link = window.location.origin + '/?party=' + _partyCode;
+  navigator.clipboard?.writeText(link).then(() => toast('📋 Link Watch Party copiato!')).catch(() => toast(link));
+}
+(function checkPartyUrlParam() {
+  const p = new URLSearchParams(window.location.search).get('party');
+  if (p) setTimeout(() => openPartyRoom(p.toUpperCase()), 400);
+})();
 
 async function loadSports() {
   const r = await api('/api/sports');
