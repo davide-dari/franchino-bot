@@ -302,6 +302,43 @@
   }
   .toast.show { opacity: 1; }
   .muted { color: var(--muted); font-size: 12px; }
+  .user-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: rgba(29,185,84,.16); border: 1px solid rgba(29,185,84,.35);
+    color: var(--text); font-size: 11.5px; font-weight: 700;
+    padding: 5px 11px; border-radius: 99px; cursor: pointer; max-width: 150px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .user-pill:hover { background: rgba(29,185,84,.28); }
+  .search-res-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .search-res-item:last-child { border-bottom: none; }
+  .search-res-thumb { width: 52px; height: 38px; border-radius: 8px; object-fit: cover; background: var(--card2); flex-shrink: 0; }
+  .playlist-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .pl-card {
+    background: var(--card2); border: 1px solid rgba(255,255,255,.06);
+    border-radius: 12px; padding: 10px; text-align: left; cursor: pointer; color: var(--text);
+    display: flex; align-items: center; gap: 9px;
+  }
+  .pl-card:hover { background: #30303b; }
+  .pl-em { font-size: 22px; flex-shrink: 0; }
+  .pl-t { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
+  .pl-d { font-size: 10.5px; color: var(--muted); }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.68);
+    display: none; align-items: center; justify-content: center; z-index: 80; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-card {
+    background: #17171e; border: 1px solid rgba(255,255,255,.1);
+    border-radius: 20px; padding: 18px; width: 100%; max-width: 360px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.8);
+  }
+  @media (min-width: 900px) {
+    .playlist-grid { grid-template-columns: repeat(3, 1fr); }
+  }
 </style>
 </head>
 <body>
@@ -327,7 +364,28 @@
       <span class="dot" id="connDot"></span>
       <span>Franchino</span>
     </div>
-    <span class="pill" id="roomPill">Non connesso</span>
+    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+      <button class="user-pill" id="userPill" onclick="openUserModal()" title="Cambia profilo utente">👤 <span id="userPillName">Ospite</span></button>
+      <span class="pill" id="roomPill">Non connesso</span>
+    </div>
+  </div>
+
+  <!-- MODALE PROFILO UTENTE -->
+  <div class="modal-bg" id="userModal" onclick="if(event.target===this)closeUserModal()">
+    <div class="modal-card">
+      <h3 style="margin:0 0 8px">👤 Chi sta usando Franchino?</h3>
+      <div class="muted" style="margin-bottom:12px">Seleziona il tuo nome Discord: così salvo i tuoi gusti, la tua Top e il tuo Wrapped!</div>
+      <div class="search-box">
+        <select id="memberSelect"><option value="">— Scegli membro Discord —</option></select>
+      </div>
+      <div class="search-box">
+        <input type="text" id="customUserName" placeholder="Oppure scrivi il tuo nome...">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button class="btn sec" onclick="closeUserModal()">Annulla</button>
+        <button class="btn" onclick="saveUserProfile()">Salva</button>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast"></div>
@@ -370,8 +428,19 @@
     <!-- APP: MUSICA (Spotify Web Player Style) -->
     <div class="screen" id="screen-music">
       <div class="search-box">
-        <input type="text" id="playQuery" placeholder="Cerca su YouTube o incolla link..." onkeydown="if(event.key==='Enter')playSong()">
-        <button class="btn" onclick="playSong()">Play</button>
+        <input type="text" id="playQuery" placeholder="Cerca per nome, artista o incolla link..." onkeydown="if(event.key==='Enter')searchMusic()">
+        <button class="btn sec" onclick="searchMusic()">🔎 Cerca</button>
+        <button class="btn" onclick="playSong()">▶ Play</button>
+      </div>
+
+      <div class="chips" id="categoriesRow" style="margin-bottom:10px"></div>
+
+      <div class="card" id="searchResultsCard" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <h3 style="margin:0">🔎 Risultati ricerca</h3>
+          <button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="document.getElementById('searchResultsCard').style.display='none'">Chiudi</button>
+        </div>
+        <div id="searchResultsList" class="muted"></div>
       </div>
 
       <div class="music-layout">
@@ -409,6 +478,11 @@
 
         <div class="music-right">
           <div class="card">
+            <h3>🕒 Ultima Canzone Avviata</h3>
+            <div id="lastSongBox" class="muted">Nessun ascolto registrato.</div>
+          </div>
+
+          <div class="card">
             <h3>🎛️ Effetti DJ</h3>
             <div class="chips" id="effectsRow"></div>
           </div>
@@ -419,6 +493,21 @@
               <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="ctrl('clear_queue')">Svuota</button>
             </div>
             <div id="queueList" class="muted">La coda è vuota.</div>
+          </div>
+
+          <div class="card">
+            <h3>🔥 Più Avviate (Top Server)</h3>
+            <div id="musicTopSongs" class="muted">Caricamento...</div>
+          </div>
+
+          <div class="card" id="userTopCard" style="display:none">
+            <h3>👤 I Tuoi Brani Preferiti</h3>
+            <div id="userTopSongs" class="muted"></div>
+          </div>
+
+          <div class="card">
+            <h3>💿 Playlist &amp; Mood</h3>
+            <div class="playlist-grid" id="playlistsGrid"></div>
           </div>
         </div>
       </div>
@@ -548,6 +637,58 @@
 let state = null;
 let localElapsed = 0;
 
+// Identità utente (da link Discord ?uid=&u= o salvata in localStorage)
+function initUserIdentity() {
+  const params = new URLSearchParams(window.location.search);
+  const qu = params.get('u');
+  const quid = params.get('uid');
+  if (qu) localStorage.setItem('franchino_user_name', qu.trim());
+  if (quid) localStorage.setItem('franchino_user_id', quid.trim());
+  renderUserPill();
+}
+function getCurrentUser() {
+  return {
+    user_id: localStorage.getItem('franchino_user_id') || '0',
+    user_name: localStorage.getItem('franchino_user_name') || '',
+  };
+}
+function renderUserPill() {
+  const u = getCurrentUser();
+  document.getElementById('userPillName').textContent = u.user_name || 'Identificati';
+}
+function openUserModal() {
+  const sel = document.getElementById('memberSelect');
+  const members = (state && state.members) ? state.members : [];
+  const cur = getCurrentUser();
+  sel.innerHTML = '<option value="">— Scegli membro Discord —</option>' +
+    members.map(m => `<option value="${m.id}" data-name="${m.name.replace(/"/g,'&quot;')}" ${String(m.id)===String(cur.user_id)?'selected':''}>${m.name}</option>`).join('');
+  document.getElementById('customUserName').value = '';
+  document.getElementById('userModal').classList.add('open');
+}
+function closeUserModal() {
+  document.getElementById('userModal').classList.remove('open');
+}
+function saveUserProfile() {
+  const sel = document.getElementById('memberSelect');
+  const custom = document.getElementById('customUserName').value.trim();
+  if (custom) {
+    localStorage.setItem('franchino_user_name', custom);
+    localStorage.setItem('franchino_user_id', 'web_' + custom.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  } else if (sel.value) {
+    const opt = sel.options[sel.selectedIndex];
+    localStorage.setItem('franchino_user_id', sel.value);
+    localStorage.setItem('franchino_user_name', opt.dataset.name || opt.textContent);
+  }
+  renderUserPill();
+  closeUserModal();
+  toast('👤 Ciao ' + (getCurrentUser().user_name || 'Ospite') + '! Salvo i tuoi gusti.');
+  loadMusicInsights();
+}
+function escAttr(s) {
+  return String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'&quot;');
+}
+initUserIdentity();
+
 function toast(msg, isErr=false) {
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -571,6 +712,7 @@ function openApp(id) {
   document.querySelectorAll('.side-nav').forEach(b => b.classList.toggle('active', b.dataset.app === id));
   const isDesktop = window.innerWidth >= 900;
   document.getElementById('miniDock').style.display = (!isDesktop && id === 'music') ? 'none' : 'flex';
+  if (id === 'music') loadMusicInsights();
   if (id === 'radio') loadRadios();
   if (id === 'sfx') loadSfx();
   if (id === 'top') loadTop();
@@ -665,14 +807,84 @@ setInterval(() => {
 setInterval(refreshState, 2500);
 refreshState();
 
-async function playSong() {
+async function playSong(directQuery) {
   const inp = document.getElementById('playQuery');
-  const query = inp.value.trim();
+  const query = (directQuery !== undefined ? String(directQuery) : inp.value).trim();
   if (!query) return;
-  toast('🔎 Ricerca su YouTube...');
-  const r = await api('/api/play', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query}) });
-  if (r.ok) { toast('▶️ ' + (r.first?.title || 'Aggiunto!')); inp.value=''; refreshState(); }
-  else toast(r.error || 'Errore', true);
+  const u = getCurrentUser();
+  toast('🔎 Avvio brano...');
+  const r = await api('/api/play', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({query, user_id: u.user_id, user_name: u.user_name || 'Web App'})
+  });
+  if (r.ok) {
+    toast('▶️ ' + (r.first?.title || 'Aggiunto!'));
+    if (directQuery === undefined) inp.value = '';
+    refreshState();
+    setTimeout(loadMusicInsights, 800);
+  } else toast(r.error || 'Errore', true);
+}
+
+async function searchMusic(customQuery) {
+  const inp = document.getElementById('playQuery');
+  const q = (customQuery !== undefined ? String(customQuery) : inp.value).trim();
+  if (!q) return;
+  if (customQuery !== undefined) inp.value = q;
+  const card = document.getElementById('searchResultsCard');
+  const list = document.getElementById('searchResultsList');
+  card.style.display = 'block';
+  list.innerHTML = '🔎 Cerco su YouTube...';
+  const r = await api('/api/search?q=' + encodeURIComponent(q) + '&limit=6');
+  if (!r.ok || !(r.results || []).length) {
+    list.innerHTML = r.error ? `Errore: ${r.error}` : 'Nessun risultato trovato.';
+    return;
+  }
+  list.innerHTML = r.results.map(item => `
+    <div class="search-res-item">
+      <img class="search-res-thumb" src="${item.thumbnail || ''}" alt="" onerror="this.style.visibility='hidden'">
+      <div style="flex:1;min-width:0">
+        <div style="font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${item.title}</div>
+        <div class="muted">${item.uploader || 'YouTube'}${item.duration ? ' • ' + fmtTime(item.duration) : ''}</div>
+      </div>
+      <button class="btn" style="padding:6px 11px;font-size:12px" onclick="playSong('${escAttr(item.url || item.title)}')">▶</button>
+    </div>
+  `).join('');
+}
+
+async function loadMusicInsights() {
+  const u = getCurrentUser();
+  const r = await api('/api/music/insights?user_id=' + encodeURIComponent(u.user_id || ''));
+  const cats = r.categories || [];
+  document.getElementById('categoriesRow').innerHTML = cats.map(c =>
+    `<button class="chip" onclick="searchMusic('${escAttr(c.query)}')">${c.emoji} ${c.label}</button>`
+  ).join('');
+
+  const pls = r.playlists || [];
+  document.getElementById('playlistsGrid').innerHTML = pls.map(p =>
+    `<button class="pl-card" onclick="searchMusic('${escAttr(p.query)}')"><span class="pl-em">${p.emoji}</span><div><div class="pl-t">${p.title}</div><div class="pl-d">${p.desc}</div></div></button>`
+  ).join('');
+
+  const last = r.last_song;
+  document.getElementById('lastSongBox').innerHTML = last && last.title
+    ? `<div class="row-item"><span style="flex:1;min-width:0"><b>${last.title}</b><br><small class="muted">Avviata da ${last.user_name || 'Console'}</small></span><button class="btn" style="padding:5px 10px;font-size:11px" onclick="playSong('${escAttr(last.webpage_url || last.title)}')">▶</button></div>`
+    : 'Nessun ascolto registrato ancora.';
+
+  const tops = r.top_songs || [];
+  document.getElementById('musicTopSongs').innerHTML = tops.length
+    ? tops.map((s, i) => `<div class="row-item"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. <b>${s.title}</b> <small class="muted">(${s.plays}x)</small></span><button class="btn sec" style="padding:4px 9px;font-size:11px" onclick="playSong('${escAttr(s.webpage_url || s.title)}')">▶</button></div>`).join('')
+    : 'Nessun brano registrato ancora.';
+
+  const utop = r.user_top_songs || [];
+  const ucard = document.getElementById('userTopCard');
+  if (utop.length) {
+    ucard.style.display = 'block';
+    document.getElementById('userTopSongs').innerHTML = utop.map((s, i) =>
+      `<div class="row-item"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${s.title} <small class="muted">(${s.plays}x)</small></span><button class="btn sec" style="padding:4px 9px;font-size:11px" onclick="playSong('${escAttr(s.webpage_url || s.title)}')">▶</button></div>`
+    ).join('');
+  } else {
+    ucard.style.display = 'none';
+  }
 }
 
 async function ctrl(action, value) {
@@ -684,8 +896,13 @@ async function ctrl(action, value) {
 }
 
 async function perMe(mode) {
+  const u = getCurrentUser();
   toast('✨ Scelgo dai tuoi ascolti...');
-  const r = await api('/api/perme', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({mode}) });
+  const r = await api('/api/perme', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({mode, user_id: u.user_id, user_name: u.user_name || 'Web App'})
+  });
   if (r.ok) { toast('🎵 ' + r.title); openApp('music'); refreshState(); }
   else toast(r.explanation || 'Errore', true);
 }

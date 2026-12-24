@@ -3011,8 +3011,12 @@ async def web_cmd(ctx: commands.Context):
 
 
 async def _send_web_dashboard(ctx: commands.Context):
-    from web_ui import get_web_ui_url
-    url = get_web_ui_url()
+    from web_ui import build_web_ui_url_for_user
+    author = getattr(ctx, "author", None)
+    url = build_web_ui_url_for_user(
+        user_id=getattr(author, "id", None),
+        user_name=getattr(author, "display_name", None) or getattr(author, "name", None),
+    )
     embed = discord.Embed(
         title="📱 Franchino App • Lettore Web Spotify Style",
         description=(

@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock
 from aiohttp.test_utils import TestClient, TestServer
 
 from voice_new_commands import try_handle_new_voice_command
-from web_ui import create_web_app, get_web_ui_url
+from web_ui import build_web_ui_url_for_user, create_web_app, get_web_ui_url
 
 
 class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
@@ -71,6 +71,21 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             self.assertIn("sidebar", html)
             self.assertIn("music-layout", html)
             self.assertIn("stream-btn", html)
+            self.assertIn("categoriesRow", html)
+            self.assertIn("playlistsGrid", html)
+            self.assertIn("musicTopSongs", html)
+            self.assertIn("lastSongBox", html)
+            self.assertIn("userPill", html)
+
+            r_ins = await client.get("/api/music/insights")
+            self.assertEqual(r_ins.status, 200)
+            ins = await r_ins.json()
+            self.assertGreater(len(ins["categories"]), 0)
+            self.assertGreater(len(ins["playlists"]), 0)
+
+            u_url = build_web_ui_url_for_user(42, "Davide")
+            self.assertIn("uid=42", u_url)
+            self.assertIn("u=Davide", u_url)
 
             r_state = await client.get("/api/state")
             self.assertEqual(r_state.status, 200)
@@ -130,5 +145,6 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(await try_handle_new_voice_command(sink, user, phrase, phrase), f"Failed for: {phrase}")
             kwargs = sink._notify_channel.call_args.kwargs
             self.assertIn("view", kwargs)
-            self.assertEqual(kwargs["view"].children[0].url, get_web_ui_url())
+            self.assertTrue(kwargs["view"].children[0].url.startswith(get_web_ui_url()))
+            self.assertIn("u=Davide", kwargs["view"].children[0].url)
             self.assertNotIn("http", kwargs["embed"].description or "")

@@ -12,7 +12,9 @@ import json
 import logging
 import os
 import time
+import urllib.parse
 import urllib.request
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 from aiohttp import web
@@ -78,6 +80,89 @@ def get_web_ui_url() -> str:
     except OSError:
         pass
     return f"http://10.8.0.1:{WEB_UI_PORT}"
+
+
+def build_web_ui_url_for_user(user_id: Any = None, user_name: Optional[str] = None) -> str:
+    """Costruisce l'URL della Web App includendo l'identità utente Discord per tracciarne i gusti."""
+    base = get_web_ui_url()
+    params: Dict[str, str] = {}
+    if user_id and str(user_id) not in ("0", "web_ui"):
+        params["uid"] = str(user_id)
+    if user_name:
+        params["u"] = str(user_name).strip()[:64]
+    if not params:
+        return base
+    sep = "&" if "?" in base else "?"
+    return f"{base}{sep}{urllib.parse.urlencode(params)}"
+
+
+MUSIC_CATEGORIES: List[Dict[str, str]] = [
+    {"key": "pop", "label": "Pop", "emoji": "🎤", "query": "top pop hits playlist"},
+    {"key": "rock", "label": "Rock", "emoji": "🎸", "query": "best rock classics"},
+    {"key": "rap_ita", "label": "Rap Italiano", "emoji": "🔥", "query": "rap italiano hits"},
+    {"key": "techno", "label": "Techno", "emoji": "⚡", "query": "techno dance hits"},
+    {"key": "90s", "label": "Anni 90", "emoji": "📼", "query": "migliori canzoni anni 90"},
+    {"key": "house", "label": "House", "emoji": "🪩", "query": "house music party mix"},
+    {"key": "lofi", "label": "Lo-Fi", "emoji": "☕", "query": "lofi chill beats"},
+    {"key": "metal", "label": "Metal", "emoji": "🤘", "query": "best metal songs"},
+    {"key": "chill", "label": "Chill", "emoji": "🌙", "query": "chill relaxing music"},
+    {"key": "party", "label": "Party", "emoji": "🎉", "query": "party dance hits"},
+]
+
+CURATED_PLAYLISTS: List[Dict[str, str]] = [
+    {"key": "top_italia", "title": "Top Hits Italia", "desc": "Le più ascoltate del momento", "emoji": "🇮🇹", "query": "top hits italia 2026"},
+    {"key": "techno_night", "title": "Serata Techno", "desc": "Cassa dritta & energy", "emoji": "⚡", "query": "techno rave mix"},
+    {"key": "anni90", "title": "Classici Anni 90", "desc": "Dance & nostalgia", "emoji": "📼", "query": "eurodance anni 90 hits"},
+    {"key": "aperitivo", "title": "Aperitivo Chill", "desc": "Soft groove & lounge", "emoji": "🍹", "query": "aperitivo lounge music"},
+    {"key": "workout", "title": "Carica / Workout", "desc": "BPM alti per spingere", "emoji": "💪", "query": "workout gym motivation music"},
+    {"key": "rock_gold", "title": "Rock Legend", "desc": "I grandi classici immortali", "emoji": "🎸", "query": "classic rock legends greatest hits"},
+]
+
+
+def _make_requester(data: Dict[str, Any]):
+    uname = (str(data.get("user_name") or "").strip()[:64]) or "Web App"
+    uid = str(data.get("user_id") or "").strip() or "0"
+    return SimpleNamespace(id=uid, display_name=uname, name=uname)
+
+
+def _search_youtube_flat(query: str, limit: int = 6) -> List[Dict[str, Any]]:
+    """Ricerca rapida YouTube via yt-dlp (`extract_flat`) usando lo stesso proxy di `sources.py`."""
+    import yt_dlp
+
+    opts: Dict[str, Any] = {
+        "quiet": True,
+        "no_warnings": True,
+        "extract_flat": "in_playlist",
+        "skip_download": True,
+        "default_search": f"ytsearch{limit}",
+        "noplaylist": True,
+        "socket_timeout": 8,
+    }
+    proxy = (os.getenv("YOUTUBE_PROXY") or "").strip()
+    if proxy:
+        opts["proxy"] = proxy
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        info = ydl.extract_info(f"ytsearch{limit}:{query}", download=False)
+    entries = (info or {}).get("entries") or []
+    results: List[Dict[str, Any]] = []
+    for e in entries[:limit]:
+        if not e:
+            continue
+        vid = e.get("id") or ""
+        url = e.get("url") or ""
+        if url and not url.startswith("http"):
+            url = f"https://www.youtube.com/watch?v={vid or url}"
+        elif not url and vid:
+            url = f"https://www.youtube.com/watch?v={vid}"
+        thumb = e.get("thumbnail") or (f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg" if vid else "")
+        results.append({
+            "title": e.get("title") or "Senza titolo",
+            "url": url,
+            "duration": int(e.get("duration") or 0),
+            "uploader": e.get("uploader") or e.get("channel") or "YouTube",
+            "thumbnail": thumb,
+        })
+    return results
 
 
 async def _notify_discord(player, content: Optional[str] = None, embed: Any = None, view: Any = None) -> None:
@@ -163,10 +248,17 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
         for k, v in DJ_EFFECTS.items()
     ]
 
+    members_list = [
+        {"id": str(m.id), "name": getattr(m, "display_name", None) or getattr(m, "name", "")}
+        for m in list(getattr(guild, "members", []) or [])
+        if not getattr(m, "bot", False)
+    ][:60]
+
     return {
         "guild_id": str(guild.id),
         "guild_name": guild.name,
         "guilds": guilds_list,
+        "members": members_list,
         "connected": is_conn,
         "channel_name": getattr(getattr(vc, "channel", None), "name", "") if is_conn else "",
         "is_playing": is_playing,
@@ -206,14 +298,74 @@ def create_web_app(bot, player_manager) -> web.Application:
             return web.json_response({"ok": False, "error": "Nessun server disponibile"}, status=404)
         if not player.voice_client or not player.voice_client.is_connected():
             return web.json_response({"ok": False, "error": "Franchino non è in un canale vocale al momento"}, status=400)
+        req_user = _make_requester(data)
         try:
-            songs = await player.source_manager.resolve_url_or_query(query, requester="Web App")
+            songs = await player.source_manager.resolve_url_or_query(query, requester=req_user)
             if not songs:
                 return web.json_response({"ok": False, "error": "Nessun brano trovato"}, status=404)
             await player.add_songs(songs, text_channel=getattr(player, "text_channel", None))
             return web.json_response({"ok": True, "added": len(songs), "first": _serialize_song(songs[0])})
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)}, status=500)
+
+    async def api_search(request: web.Request):
+        q = (request.query.get("q") or "").strip()
+        if not q:
+            return web.json_response({"ok": False, "results": [], "error": "Inserisci un titolo o un artista"}, status=400)
+        try:
+            limit = max(1, min(10, int(request.query.get("limit", "6"))))
+        except ValueError:
+            limit = 6
+        try:
+            results = await asyncio.to_thread(_search_youtube_flat, q, limit)
+            return web.json_response({"ok": True, "query": q, "results": results})
+        except Exception as e:
+            logger.debug("Errore /api/search: %s", e)
+            return web.json_response({"ok": False, "results": [], "error": str(e)}, status=500)
+
+    async def api_music_insights(request: web.Request):
+        from central_hub import hub
+        guild, player = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
+        uid = (request.query.get("user_id") or "").strip()
+        if not guild:
+            return web.json_response({
+                "last_song": None,
+                "top_songs": [],
+                "user_top_songs": [],
+                "categories": MUSIC_CATEGORIES,
+                "playlists": CURATED_PLAYLISTS,
+            })
+        gid = str(guild.id)
+        top_songs = await hub.get_top_songs(gid, limit=8)
+        recent = await hub.get_user_song_history(gid, user_id=None, limit=3)
+        last_song = recent[0] if recent else None
+        if not last_song and player and getattr(player, "current", None):
+            cur = player.current
+            last_song = {
+                "title": getattr(cur, "title", ""),
+                "webpage_url": getattr(cur, "webpage_url", "") or "",
+                "user_name": getattr(getattr(cur, "requester", None), "display_name", "") or "Console",
+            }
+        user_top_songs: List[Dict[str, Any]] = []
+        if uid and uid not in ("0", "web_ui"):
+            uhist = await hub.get_user_song_history(gid, user_id=uid, limit=40)
+            counts: Dict[str, Dict[str, Any]] = {}
+            for row in uhist:
+                t = row.get("title") or ""
+                if not t:
+                    continue
+                if t not in counts:
+                    counts[t] = {"title": t, "webpage_url": row.get("webpage_url") or "", "plays": 0}
+                counts[t]["plays"] += 1
+            user_top_songs = sorted(counts.values(), key=lambda x: x["plays"], reverse=True)[:5]
+
+        return web.json_response({
+            "last_song": last_song,
+            "top_songs": top_songs,
+            "user_top_songs": user_top_songs,
+            "categories": MUSIC_CATEGORIES,
+            "playlists": CURATED_PLAYLISTS,
+        })
 
     async def api_control(request: web.Request):
         data = await request.json()
@@ -288,13 +440,14 @@ def create_web_app(bot, player_manager) -> web.Application:
         async def _notify_perme(content=None, embed=None, view=None):
             await _notify_discord(player, content=content, embed=embed, view=view)
 
+        req_user = _make_requester(data)
         res = await play_personalized_music(
             player=player,
             guild_id=guild.id,
-            user_id=0,
-            user_name="Web App",
+            user_id=req_user.id,
+            user_name=req_user.display_name,
             mode=mode,
-            requester="Web App",
+            requester=req_user,
             notify_coro=_notify_perme,
         )
         return web.json_response({
@@ -531,6 +684,8 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/", index)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/play", api_play)
+    app.router.add_get("/api/search", api_search)
+    app.router.add_get("/api/music/insights", api_music_insights)
     app.router.add_post("/api/control", api_control)
     app.router.add_post("/api/perme", api_perme)
     app.router.add_get("/api/radios", api_radios)
