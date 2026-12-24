@@ -586,7 +586,6 @@
     <button class="side-nav" data-app="party" onclick="openApp('party')"><span class="ni">🍿</span>Watch Party</button>
     <button class="side-nav" data-app="films" onclick="openApp('films')"><span class="ni">🎬</span>Film &amp; Serie TV</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni">⚔️</span>UO Outlands</button>
-    <button class="side-nav" data-app="dove" onclick="openApp('dove')"><span class="ni">🕵️</span>Dove Sei?</button>
     <button class="side-nav" data-app="ai" onclick="openApp('ai')"><span class="ni">🧠</span>Franchino AI</button>
   </aside>
   <div class="main-col">
@@ -739,15 +738,6 @@
   <div class="viewport">
     <!-- HOME SCREEN (Smartphone App Launcher) -->
     <div class="screen active" id="screen-home">
-      <div class="hero-now" onclick="openApp('music')">
-        <img class="hero-art" id="heroArt" src="" alt="" onerror="this.style.visibility='hidden'">
-        <div class="hero-meta">
-          <h4 id="heroTitle">Apri il Lettore Musicale</h4>
-          <p id="heroSub">Spotify Style • Audio YouTube</p>
-        </div>
-        <span style="font-size:20px;color:var(--green)">▶</span>
-      </div>
-
       <div class="app-grid">
         <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
         <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
@@ -755,18 +745,7 @@
         <button class="app-tile" onclick="openApp('party')"><div class="app-icon g-radio">🍿</div><span class="app-label">Watch Party</span></button>
         <button class="app-tile" onclick="openApp('films')"><div class="app-icon g-film">🎬</div><span class="app-label">Film &amp; Serie TV</span></button>
         <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo">⚔️</div><span class="app-label">UO Outlands</span></button>
-        <button class="app-tile" onclick="openApp('dove')"><div class="app-icon g-dove">🕵️</div><span class="app-label">Dove Sei?</span></button>
         <button class="app-tile" onclick="openApp('ai')"><div class="app-icon g-ai">🧠</div><span class="app-label">Franchino AI</span></button>
-      </div>
-
-      <div class="card" style="margin-top:18px">
-        <h3>⚡ Azioni Rapide</h3>
-        <div class="chips">
-          <button class="chip" onclick="perMe('song')">🎵 Canzone per me</button>
-          <button class="chip" onclick="perMe('genre')">🎚️ Il mio genere</button>
-          <button class="chip" onclick="perMe('playlist')">📻 Playlist per me</button>
-          <button class="chip" onclick="holiday('newyear')">🍾 Spumante!</button>
-        </div>
       </div>
     </div>
 
@@ -1085,16 +1064,6 @@
         </div>
         <div class="card" id="uoVendorOut"><div class="muted">Inserisci il nome di un oggetto per cercarlo nei vendor dei giocatori.</div></div>
       </div>
-    </div>
-
-    <!-- APP: DOVE SEI -->
-    <div class="screen" id="screen-dove">
-      <div class="sec-title">🕵️ Dov'è andato / Muto?</div>
-      <div class="search-box">
-        <input type="text" id="whereInput" placeholder="Nome utente (es. Marco)" onkeydown="if(event.key==='Enter')checkWhere()">
-        <button class="btn" onclick="checkWhere()">Cerca</button>
-      </div>
-      <div class="card" id="whereOut"><div class="muted">Scrivi il nome di un utente per vedere l'ultima cosa detta o da quanto è mutato.</div></div>
     </div>
 
     <!-- APP: FRANCHINO AI (Stile Gemini / ChatGPT con microfono) -->
@@ -1469,16 +1438,12 @@ async function refreshState() {
     if (spBadge) spBadge.textContent = cur ? (cur.source_type === 'radio' ? '🔴 RADIO IN DIRETTA' : 'IN ONDA • YOUTUBE AUDIO') : 'FRANCHINO PLAYER • SPOTIFY STYLE';
     document.getElementById('miniTitle').textContent = cur ? cur.title : 'Nessun brano';
     document.getElementById('miniSub').textContent = cur ? (s.is_paused ? 'In pausa' : sub) : 'Tocca per aprire';
-    document.getElementById('heroTitle').textContent = cur ? cur.title : 'Apri il Lettore Musicale';
-    document.getElementById('heroSub').textContent = cur ? `${sub} • ${s.is_paused ? 'In pausa' : 'In onda'}` : 'Spotify Style • Audio YouTube';
 
     const wrap = document.getElementById('coverWrap');
     if (cover) {
       wrap.innerHTML = `<img src="${cover}" alt="cover">`;
       document.getElementById('miniArt').src = cover;
       document.getElementById('miniArt').style.opacity = '1';
-      document.getElementById('heroArt').src = cover;
-      document.getElementById('heroArt').style.visibility = 'visible';
     } else {
       wrap.innerHTML = '🎧';
     }
