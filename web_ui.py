@@ -599,22 +599,32 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def api_sports(request: web.Request):
         from community_features import match_tracker
-        from sports_scraper import MADPLAY_FOOTBALL_PAGE, sports_scraper
+        from sports_scraper import MADPLAY_FOOTBALL_PAGE, _build_madplay_iframe_url, sports_scraper
         guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
         followed = match_tracker.list_followed(guild.id) if guild else []
         res = await sports_scraper.get_tonight_matches()
         matches = []
         for m in (res.get("matches") or [])[:16]:
-            raw_link = (m.get("stream_url") or m.get("url") or "").strip()
+            is_live = bool(m.get("is_live", False))
+            raw_link = (m.get("url") or "").strip()
             is_generic = (not raw_link) or (raw_link.rstrip("/") == MADPLAY_FOOTBALL_PAGE.rstrip("/"))
-            direct_url = "" if is_generic else raw_link
+            match_id = m.get("id")
+            sport_type = m.get("sport_type", 1)
+            # Quando la partita è LIVE, il tasto apre direttamente il player video della partita su MadPlay77
+            if is_live and match_id:
+                direct_url = _build_madplay_iframe_url(match_id, sport_type)
+            elif not is_generic:
+                direct_url = raw_link
+            else:
+                direct_url = ""
             matches.append({
                 "title": m.get("title", ""),
                 "league": m.get("league") or m.get("sport") or "",
                 "status": m.get("status") or m.get("time") or "",
-                "is_live": bool(m.get("is_live", False)),
+                "is_live": is_live,
                 "url": direct_url,
-                "is_madplay": "madplay" in direct_url.lower(),
+                "match_url": "" if is_generic else raw_link,
+                "is_madplay": bool(match_id) or ("madplay" in raw_link.lower()),
             })
         return web.json_response({
             "followed": followed,
