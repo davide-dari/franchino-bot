@@ -14,6 +14,10 @@ COMMAND_PREFIX = os.getenv("COMMAND_PREFIX", "!").strip() or "!"
 SPOTIPY_CLIENT_ID = os.getenv("SPOTIPY_CLIENT_ID", "").strip() or None
 SPOTIPY_CLIENT_SECRET = os.getenv("SPOTIPY_CLIENT_SECRET", "").strip() or None
 
+# TMDB (themoviedb.org) — sezione "Film e Serie TV" della dashboard web.
+# API key gratuita (v3 auth): https://www.themoviedb.org/settings/api
+TMDB_API_KEY = os.getenv("TMDB_API_KEY", "").strip()
+
 # Volume iniziale (0.0 - 1.0)
 try:
     _raw_vol = float(os.getenv("DEFAULT_VOLUME", "70"))

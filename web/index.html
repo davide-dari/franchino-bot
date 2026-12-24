@@ -202,6 +202,7 @@
   .g-xmas { background: linear-gradient(135deg, #e74c3c, #8e1c14); }
   .g-dove { background: linear-gradient(135deg, #3498db, #1d5fa7); }
   .g-ai { background: linear-gradient(135deg, #a55eea, #5f27cd); }
+  .g-film { background: linear-gradient(135deg, #f59e0b, #b45309); }
 
   /* Spotify-style Music Player */
   .player-art-wrap {
@@ -542,6 +543,36 @@
   .sp-track-row:hover { background: rgba(255,255,255,.08); }
   .sp-track-idx { width: 20px; text-align: center; color: #b3b3b3; font-size: 13px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .sp-track-row .btn { opacity: .9; }
+
+  /* ===== Film & Serie TV ===== */
+  .films-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (min-width: 900px) { .films-grid { grid-template-columns: repeat(5, 1fr); gap: 14px; } }
+  .film-card {
+    display: flex; flex-direction: column; gap: 6px; padding: 0; text-align: left;
+    background: transparent; border: none; color: var(--text); cursor: pointer; min-width: 0;
+  }
+  .film-card img, .film-noimg {
+    width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px;
+    background: var(--card2); border: 1px solid rgba(255,255,255,.08);
+    display: flex; align-items: center; justify-content: center; font-size: 30px;
+  }
+  .film-card:active img { transform: scale(.97); }
+  .film-title {
+    font-size: 12px; font-weight: 700; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .film-meta { font-size: 11px; color: var(--muted); }
+  .film-hero { display: flex; gap: 14px; align-items: flex-start; }
+  .film-hero img, .film-hero .film-noimg { width: 110px; flex-shrink: 0; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 12px; }
+  .film-providers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .film-provider {
+    display: flex; align-items: center; gap: 6px; padding: 4px 8px;
+    border-radius: 8px; background: var(--card2); font-size: 12px;
+  }
+  .film-provider img { width: 20px; height: 20px; border-radius: 4px; }
+  .film-archive-row { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .film-archive-row:last-child { border-bottom: none; }
+  .film-archive-row img { width: 84px; height: 56px; object-fit: cover; border-radius: 8px; background: var(--card2); flex-shrink: 0; }
 </style>
 </head>
 <body>
@@ -553,6 +584,7 @@
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni">🔊</span>Soundboard</button>
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni">⚽</span>Sport Live</button>
     <button class="side-nav" data-app="party" onclick="openApp('party')"><span class="ni">🍿</span>Watch Party</button>
+    <button class="side-nav" data-app="films" onclick="openApp('films')"><span class="ni">🎬</span>Film &amp; Serie TV</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni">⚔️</span>UO Outlands</button>
     <button class="side-nav" data-app="dove" onclick="openApp('dove')"><span class="ni">🕵️</span>Dove Sei?</button>
     <button class="side-nav" data-app="ai" onclick="openApp('ai')"><span class="ni">🧠</span>Franchino AI</button>
@@ -627,6 +659,29 @@
     </div>
   </div>
 
+  <!-- MODALE DETTAGLIO FILM / SERIE TV -->
+  <div class="modal-bg" id="filmDetailModal" onclick="if(event.target===this)closeFilmDetail()">
+    <div class="modal-card" style="max-width:430px;max-height:86vh;overflow-y:auto">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+        <h3 style="margin:0;flex:1;min-width:0" id="filmDetailTitle">Dettaglio</h3>
+        <button class="btn sec" style="padding:5px 10px" onclick="closeFilmDetail()">✕</button>
+      </div>
+      <div id="filmDetailBody"><div class="muted">Caricamento...</div></div>
+    </div>
+  </div>
+
+  <!-- PLAYER FILM (video pubblico dominio) / TRAILER (YouTube) -->
+  <div class="stream-modal" id="filmPlayerModal">
+    <div class="stream-modal-bar">
+      <div class="stream-modal-title" id="filmPlayerTitle">🎬</div>
+      <button class="btn sec" style="padding:5px 10px" onclick="closeFilmPlayer()">✕</button>
+    </div>
+    <div class="stream-frame-wrap" id="filmPlayerWrap">
+      <video id="filmPlayerVideo" controls playsinline style="width:100%;height:100%;background:#000"></video>
+      <iframe id="filmPlayerIframe" style="display:none;width:100%;height:100%;border:none;background:#000" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+    </div>
+  </div>
+
   <!-- MODALE CONFERMA ELIMINAZIONE SUONO CUSTOM -->
   <div class="modal-bg" id="sfxDelModal" onclick="if(event.target===this)closeSfxDelModal()">
     <div class="modal-card" style="max-width:320px;text-align:center">
@@ -698,6 +753,7 @@
         <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
         <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
         <button class="app-tile" onclick="openApp('party')"><div class="app-icon g-radio">🍿</div><span class="app-label">Watch Party</span></button>
+        <button class="app-tile" onclick="openApp('films')"><div class="app-icon g-film">🎬</div><span class="app-label">Film &amp; Serie TV</span></button>
         <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo">⚔️</div><span class="app-label">UO Outlands</span></button>
         <button class="app-tile" onclick="openApp('dove')"><div class="app-icon g-dove">🕵️</div><span class="app-label">Dove Sei?</span></button>
         <button class="app-tile" onclick="openApp('ai')"><div class="app-icon g-ai">🧠</div><span class="app-label">Franchino AI</span></button>
@@ -902,6 +958,36 @@
         </div>
         <div id="partyRoomsList" class="muted">Nessuna stanza attiva al momento.</div>
       </div>
+    </div>
+
+    <!-- APP: FILM E SERIE TV (metadati TMDB + film di pubblico dominio Internet Archive) -->
+    <div class="screen" id="screen-films">
+      <div class="sec-title">🎬 Film &amp; Serie TV</div>
+
+      <div class="card" id="filmsTmdbHint" style="display:none;margin-bottom:12px">
+        <h3>🔑 Manca la chiave TMDB</h3>
+        <div class="muted">
+          Per ricerca, trame, cast, trailer e «dove vederlo legalmente» serve una API key gratuita di
+          <b>themoviedb.org</b>: crea un account → Impostazioni → API → copia la chiave (v3 auth) →
+          incollala in <code>TMDB_API_KEY=...</code> nel file <code>.env</code> e riavvia Franchino.
+          Intanto qui sotto c'è il catalogo di <b>pubblico dominio</b> di Internet Archive, già riproducibile.
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input type="text" id="filmQuery" placeholder="Cerca un film o una serie TV..." onkeydown="if(event.key==='Enter')searchFilms()">
+        <button class="btn" onclick="searchFilms()">🔍 Cerca</button>
+      </div>
+
+      <div class="chips" id="filmChips" style="margin-bottom:12px">
+        <button class="chip active" data-film="all" onclick="setFilmTab('all')">🔥 Di tendenza</button>
+        <button class="chip" data-film="movie" onclick="setFilmTab('movie')">🎥 Film</button>
+        <button class="chip" data-film="tv" onclick="setFilmTab('tv')">📺 Serie TV</button>
+        <button class="chip" data-film="archive" onclick="setFilmTab('archive')">🏛️ Pubblico dominio</button>
+      </div>
+
+      <div id="filmsGrid" class="films-grid"><div class="muted">Caricamento...</div></div>
+      <div id="filmsArchive" style="display:none"></div>
     </div>
 
     <!-- APP: UO OUTLANDS (Hub Completo) -->
@@ -1152,6 +1238,196 @@ function fmtTime(sec) {
   return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 }
 
+/* ===================== FILM & SERIE TV (TMDB + Internet Archive) ===================== */
+let _filmTab = 'all';
+let _filmQuery = '';
+
+function filmEsc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+// testo sicuro dentro un attributo onclick="fn('...')"
+function filmJs(s) {
+  return filmEsc(String(s == null ? '' : s).replace(/['"\\\n\r]/g, ' '));
+}
+
+async function loadFilmsHome() {
+  try {
+    const s = await api('/api/films/status');
+    document.getElementById('filmsTmdbHint').style.display = s.configured ? 'none' : 'block';
+  } catch (e) { /* la sezione funziona comunque con l'archivio pubblico */ }
+  setFilmTab(_filmTab);
+}
+
+function setFilmTab(tab) {
+  _filmTab = tab;
+  document.querySelectorAll('#filmChips .chip').forEach(c => c.classList.toggle('active', c.dataset.film === tab));
+  const grid = document.getElementById('filmsGrid');
+  const archive = document.getElementById('filmsArchive');
+  grid.style.display = tab === 'archive' ? 'none' : 'grid';
+  archive.style.display = tab === 'archive' ? 'block' : 'none';
+  if (tab === 'archive') loadFilmsArchive(_filmQuery);
+  else loadFilmsList(tab);
+}
+
+function searchFilms() {
+  _filmQuery = (document.getElementById('filmQuery').value || '').trim();
+  if (_filmTab === 'archive') loadFilmsArchive(_filmQuery);
+  else loadFilmsList(_filmTab);
+}
+
+function filmRowHtml(it) {
+  const kind = it.kind === 'tv' ? 'Serie TV' : 'Film';
+  const meta = [kind, it.year || '', it.rating ? '⭐ ' + it.rating : ''].filter(Boolean).join(' • ');
+  return `<button class="film-card" onclick="openFilmDetail('${filmJs(it.kind)}','${filmJs(it.id)}')">
+    ${it.poster ? `<img src="${filmEsc(it.poster)}" alt="" loading="lazy">` : `<div class="film-noimg">🎬</div>`}
+    <span class="film-title">${filmEsc(it.title || '')}</span>
+    <span class="film-meta">${filmEsc(meta)}</span>
+  </button>`;
+}
+
+async function loadFilmsList(kind) {
+  const grid = document.getElementById('filmsGrid');
+  grid.innerHTML = '<div class="muted">Caricamento…</div>';
+  const useSearch = !!_filmQuery;
+  const url = useSearch
+    ? `/api/films/search?q=${encodeURIComponent(_filmQuery)}&kind=${encodeURIComponent(kind)}`
+    : `/api/films/trending?kind=${encodeURIComponent(kind)}`;
+  try {
+    const r = await api(url);
+    if (!r.ok && r.error) {
+      document.getElementById('filmsTmdbHint').style.display = r.configured === false ? 'block' : 'none';
+      grid.innerHTML = `<div class="muted">${filmEsc(r.error)}</div>`;
+      return;
+    }
+    const items = r.items || [];
+    if (!items.length) { grid.innerHTML = '<div class="muted">Nessun risultato.</div>'; return; }
+    grid.innerHTML = items.map(filmRowHtml).join('');
+  } catch (e) {
+    grid.innerHTML = '<div class="muted">Rete non disponibile.</div>';
+  }
+}
+
+async function openFilmDetail(kind, id) {
+  const modal = document.getElementById('filmDetailModal');
+  const body = document.getElementById('filmDetailBody');
+  document.getElementById('filmDetailTitle').textContent = '🎬 Dettaglio';
+  body.innerHTML = '<div class="muted">Caricamento…</div>';
+  modal.classList.add('open');
+  try {
+    const r = await api(`/api/films/detail?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`);
+    if (!r.ok) {
+      body.innerHTML = `<div class="muted">${filmEsc(r.error || 'Dettaglio non disponibile')}</div>`;
+      return;
+    }
+    document.getElementById('filmDetailTitle').textContent = r.title || 'Dettaglio';
+    const genres = (r.genres || []).join(' • ');
+    const cast = (r.cast || []).slice(0, 8)
+      .map(c => `<span class="pill">${filmEsc(c.name)}${c.role ? ' — ' + filmEsc(c.role) : ''}</span>`).join(' ');
+    const p = r.providers || {};
+    const provRow = (label, arr) => (arr && arr.length)
+      ? `<div class="muted" style="margin-top:8px">${label}</div><div class="film-providers">${arr.map(x =>
+          `<span class="film-provider">${x.logo ? `<img src="${filmEsc(x.logo)}" alt="">` : ''}${filmEsc(x.name)}</span>`).join('')}</div>`
+      : '';
+    const providersHtml = provRow('In abbonamento', p.flatrate) + provRow('Gratis', p.free)
+      + provRow('A noleggio', p.rent) + provRow('Acquisto', p.buy);
+    const trailerBtn = r.trailer_youtube
+      ? `<button class="btn" style="margin-top:12px" onclick="playFilmYoutube('${filmJs(r.trailer_youtube)}','${filmJs(r.title || '')}')">▶ Guarda il trailer</button>`
+      : '';
+    body.innerHTML = `
+      <div class="film-hero">
+        ${r.poster ? `<img src="${filmEsc(r.poster)}" alt="">` : `<div class="film-noimg">🎬</div>`}
+        <div style="min-width:0">
+          <div style="font-weight:800;font-size:15px">${filmEsc(r.title || '')}</div>
+          <div class="muted">${r.kind === 'tv' ? 'Serie TV' : 'Film'}${r.year ? ' • ' + filmEsc(r.year) : ''}${r.rating ? ' • ⭐ ' + r.rating : ''}${r.runtime ? ' • ' + r.runtime + ' min' : ''}</div>
+          ${genres ? `<div class="muted">${filmEsc(genres)}</div>` : ''}
+          <div class="muted" style="margin-top:8px">${filmEsc(r.overview || 'Nessuna trama disponibile.')}</div>
+        </div>
+      </div>
+      ${trailerBtn}
+      ${cast ? `<div style="margin-top:12px">${cast}</div>` : ''}
+      ${providersHtml}
+      ${p.link ? `<a class="btn sec" style="margin-top:12px;display:inline-block;text-decoration:none" href="${filmEsc(p.link)}" target="_blank" rel="noreferrer noopener">🔗 Dove vederlo legalmente</a>` : ''}
+      ${r.tmdb_url ? `<a class="muted" style="display:inline-block;margin-top:10px" href="${filmEsc(r.tmdb_url)}" target="_blank" rel="noreferrer noopener">Scheda su TMDB ↗</a>` : ''}
+    `;
+  } catch (e) {
+    body.innerHTML = '<div class="muted">Errore nel caricamento del dettaglio.</div>';
+  }
+}
+
+function closeFilmDetail() {
+  document.getElementById('filmDetailModal').classList.remove('open');
+}
+
+async function loadFilmsArchive(query) {
+  const box = document.getElementById('filmsArchive');
+  box.innerHTML = '<div class="muted">Caricamento archivio…</div>';
+  try {
+    const r = await api(`/api/films/archive?q=${encodeURIComponent(query || '')}`);
+    const items = r.items || [];
+    if (!items.length) {
+      box.innerHTML = '<div class="muted">Nessun film trovato nel pubblico dominio.</div>';
+      return;
+    }
+    box.innerHTML = `<div class="muted" style="margin-bottom:8px">Film di <b>pubblico dominio</b> da Internet Archive: si guardano qui, nel player della dashboard.</div>`
+      + items.map(it => `<div class="film-archive-row">
+          <img src="${filmEsc(it.thumb)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+          <div style="flex:1;min-width:0">
+            <div class="film-title">${filmEsc(it.title || it.identifier)}</div>
+            <div class="film-meta">${it.year ? filmEsc(it.year) + ' • ' : ''}${(it.downloads || 0).toLocaleString('it-IT')} download</div>
+          </div>
+          <button class="btn" style="padding:6px 10px" onclick="watchArchive('${filmJs(it.identifier)}','${filmJs(it.title || it.identifier)}')">▶ Guarda</button>
+        </div>`).join('');
+  } catch (e) {
+    box.innerHTML = '<div class="muted">Archivio non raggiungibile.</div>';
+  }
+}
+
+async function watchArchive(identifier, title) {
+  toast('⏳ Cerco il file video…');
+  try {
+    const r = await api(`/api/films/archive/stream?id=${encodeURIComponent(identifier)}`);
+    if (!r.ok) { toast(r.error || 'Nessun video disponibile', true); return; }
+    openFilmPlayer('video', r.url, title);
+  } catch (e) {
+    toast('Errore di rete', true);
+  }
+}
+
+function openFilmPlayer(kind, url, title) {
+  document.getElementById('filmPlayerTitle').textContent = '🎬 ' + (title || '');
+  const video = document.getElementById('filmPlayerVideo');
+  const frame = document.getElementById('filmPlayerIframe');
+  if (kind === 'youtube') {
+    try { video.pause(); } catch (e) {}
+    video.removeAttribute('src');
+    video.style.display = 'none';
+    frame.src = `https://www.youtube.com/embed/${encodeURIComponent(url)}?autoplay=1&rel=0`;
+    frame.style.display = 'block';
+  } else {
+    frame.src = '';
+    frame.style.display = 'none';
+    video.style.display = 'block';
+    video.src = url;
+    const p = video.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+  closeFilmDetail();
+  document.getElementById('filmPlayerModal').classList.add('open');
+}
+
+function closeFilmPlayer() {
+  const video = document.getElementById('filmPlayerVideo');
+  try { video.pause(); } catch (e) {}
+  video.removeAttribute('src');
+  document.getElementById('filmPlayerIframe').src = '';
+  document.getElementById('filmPlayerModal').classList.remove('open');
+}
+
+function playFilmYoutube(key, title) {
+  openFilmPlayer('youtube', key, title);
+}
+
 function openApp(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-' + id);
@@ -1165,6 +1441,7 @@ function openApp(id) {
   if (id === 'party') loadPartyList();
   if (id === 'uo') loadAlerts();
   if (id === 'ai') loadCaps();
+  if (id === 'films') loadFilmsHome();
 }
 
 async function api(url, opts={}) {

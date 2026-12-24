@@ -1414,6 +1414,90 @@ def create_web_app(bot, player_manager) -> web.Application:
         extras = discover_extra_commands(bot)
         return web.json_response({"sections": sections, "extras": extras, "total": len(list(getattr(bot, "commands", []) or []))})
 
+    # ------------------------------------------------------------------
+    # FILM E SERIE TV — metadati TMDB + film di pubblico dominio (Internet Archive)
+    # Nessuno scraping di cataloghi di streaming non autorizzati.
+    # ------------------------------------------------------------------
+    async def api_films_status(_request: web.Request):
+        import films_service
+        return web.json_response(films_service.status())
+
+    async def api_films_trending(request: web.Request):
+        import films_service
+        kind = (request.query.get("kind") or "all").lower()
+        try:
+            items = await films_service.trending(kind)
+            return web.json_response({
+                "ok": True,
+                "configured": films_service.is_configured(),
+                "items": items,
+            })
+        except films_service.TmdbNotConfigured as exc:
+            return web.json_response({
+                "ok": False, "configured": False, "items": [], "error": str(exc)
+            })
+        except Exception as exc:
+            logger.warning("Errore /api/films/trending: %s", exc)
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=502)
+
+    async def api_films_search(request: web.Request):
+        import films_service
+        query = (request.query.get("q") or "").strip()
+        kind = (request.query.get("kind") or "all").lower()
+        if not query:
+            return web.json_response({"ok": True, "items": [], "query": ""})
+        try:
+            items = await films_service.search(query, kind)
+            return web.json_response({"ok": True, "query": query, "items": items})
+        except films_service.TmdbNotConfigured as exc:
+            return web.json_response({
+                "ok": False, "configured": False, "items": [], "error": str(exc)
+            })
+        except Exception as exc:
+            logger.warning("Errore /api/films/search: %s", exc)
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=502)
+
+    async def api_films_detail(request: web.Request):
+        import films_service
+        kind = (request.query.get("kind") or "movie").lower()
+        tmdb_id = request.query.get("id")
+        try:
+            data = await films_service.detail(kind, tmdb_id)
+            return web.json_response({"ok": True, **data})
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        except films_service.TmdbNotConfigured as exc:
+            return web.json_response({"ok": False, "configured": False, "error": str(exc)})
+        except Exception as exc:
+            logger.warning("Errore /api/films/detail: %s", exc)
+            return web.json_response({"ok": False, "error": str(exc)}, status=502)
+
+    async def api_films_archive(request: web.Request):
+        import films_service
+        query = (request.query.get("q") or "").strip()
+        try:
+            limit = int(request.query.get("limit", "24"))
+        except ValueError:
+            limit = 24
+        try:
+            items = await films_service.archive_search(query, limit)
+            return web.json_response({"ok": True, "query": query, "items": items})
+        except Exception as exc:
+            logger.warning("Errore /api/films/archive: %s", exc)
+            return web.json_response({"ok": False, "items": [], "error": str(exc)}, status=502)
+
+    async def api_films_archive_stream(request: web.Request):
+        import films_service
+        identifier = request.query.get("id") or ""
+        try:
+            data = await films_service.archive_stream(identifier)
+            return web.json_response(data)
+        except ValueError as exc:
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+        except Exception as exc:
+            logger.warning("Errore /api/films/archive/stream: %s", exc)
+            return web.json_response({"ok": False, "error": str(exc)}, status=502)
+
     app.router.add_get("/", index)
     app.router.add_get("/assets/franchino.jpg", logo_asset)
     app.router.add_get("/api/state", api_state)
@@ -1452,6 +1536,12 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/where", api_where)
     app.router.add_post("/api/ask", api_ask)
     app.router.add_get("/api/capabilities", api_capabilities)
+    app.router.add_get("/api/films/status", api_films_status)
+    app.router.add_get("/api/films/trending", api_films_trending)
+    app.router.add_get("/api/films/search", api_films_search)
+    app.router.add_get("/api/films/detail", api_films_detail)
+    app.router.add_get("/api/films/archive", api_films_archive)
+    app.router.add_get("/api/films/archive/stream", api_films_archive_stream)
     return app
 
 

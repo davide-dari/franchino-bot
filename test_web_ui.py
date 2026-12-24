@@ -186,3 +186,137 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             ok = await try_handle_new_voice_command(sink, user, "avvia audio risata marco", "avvia audio risata marco")
             self.assertTrue(ok)
             mock_sfx.assert_awaited_once_with(player, "risata marco")
+
+
+class TestFilmsSection(unittest.IsolatedAsyncioTestCase):
+    """Sezione «Film e Serie TV»: UI presente, TMDB senza chiave gestito, dati normalizzati."""
+
+    def _make_app(self):
+        bot = SimpleNamespace(guilds=[], commands=[])
+        pm = SimpleNamespace(get_player=lambda _g: None)
+        return create_web_app(bot, pm)
+
+    def setUp(self):
+        import films_service
+        films_service._cache.clear()
+        self._films = films_service
+
+    async def test_films_ui_present(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            r = await client.get("/")
+            self.assertEqual(r.status, 200)
+            html = await r.text()
+            for marker in (
+                "screen-films", "filmChips", "filmsGrid", "filmsArchive",
+                "filmDetailModal", "filmPlayerModal", 'data-app="films"',
+                "openApp('films')", "loadFilmsHome()", "watchArchive(",
+            ):
+                self.assertIn(marker, html)
+
+    async def test_films_status_without_key(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": ""}, clear=False):
+                r = await client.get("/api/films/status")
+                self.assertEqual(r.status, 200)
+                data = await r.json()
+                self.assertFalse(data["configured"])
+                self.assertIn("TMDB_API_KEY", data["message"])
+
+    async def test_films_trending_without_key_is_graceful(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": ""}, clear=False):
+                r = await client.get("/api/films/trending?kind=movie")
+                self.assertEqual(r.status, 200)
+                data = await r.json()
+                self.assertFalse(data["ok"])
+                self.assertFalse(data["configured"])
+                self.assertEqual(data["items"], [])
+
+    async def test_films_search_normalizes_tmdb(self):
+        app = self._make_app()
+        payload = {"results": [
+            {"id": 603, "media_type": "movie", "title": "Matrix", "release_date": "1999-03-31",
+             "poster_path": "/abc.jpg", "vote_average": 8.24, "overview": "Neo..."},
+            {"id": 1396, "media_type": "tv", "name": "Breaking Bad", "first_air_date": "2008-01-20",
+             "poster_path": None, "vote_average": 8.9},
+            {"id": 9, "media_type": "person", "name": "Qualcuno"},
+        ]}
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": "fake"}, clear=False):
+                with patch.object(self._films, "_tmdb", new=AsyncMock(return_value=payload)) as mocked:
+                    r = await client.get("/api/films/search?q=matrix&kind=all")
+                    self.assertEqual(r.status, 200)
+                    data = await r.json()
+                    self.assertTrue(data["ok"])
+                    items = data["items"]
+                    self.assertEqual(len(items), 2)
+                    self.assertEqual(items[0]["title"], "Matrix")
+                    self.assertEqual(items[0]["year"], "1999")
+                    self.assertIn("image.tmdb.org", items[0]["poster"])
+                    self.assertEqual(items[1]["kind"], "tv")
+                    self.assertIsNone(items[1]["poster"])
+                    mocked.assert_awaited_once()
+
+    async def test_films_detail_has_trailer_and_providers(self):
+        app = self._make_app()
+        payload = {
+            "id": 603, "title": "Matrix", "release_date": "1999-03-31", "poster_path": "/p.jpg",
+            "overview": "Trama", "vote_average": 8.2, "runtime": 136,
+            "genres": [{"name": "Azione"}],
+            "credits": {"cast": [{"name": "Keanu Reeves", "character": "Neo", "profile_path": None}]},
+            "videos": {"results": [{"site": "YouTube", "type": "Trailer", "key": "TRAILERKEY"}]},
+            "watch/providers": {"results": {"IT": {
+                "link": "https://www.themoviedb.org/movie/603/watch?locale=IT",
+                "flatrate": [{"provider_name": "Netflix", "logo_path": "/netflix.png"}],
+            }}},
+        }
+        async with TestClient(TestServer(app)) as client:
+            with patch.dict("os.environ", {"TMDB_API_KEY": "fake"}, clear=False):
+                with patch.object(self._films, "_tmdb", new=AsyncMock(return_value=payload)):
+                    r = await client.get("/api/films/detail?kind=movie&id=603")
+                    data = await r.json()
+                    self.assertTrue(data["ok"])
+                    self.assertEqual(data["trailer_youtube"], "TRAILERKEY")
+                    self.assertEqual(data["providers"]["flatrate"][0]["name"], "Netflix")
+                    self.assertEqual(data["genres"], ["Azione"])
+                    self.assertEqual(data["cast"][0]["name"], "Keanu Reeves")
+
+    async def test_films_archive_search_and_stream(self):
+        app = self._make_app()
+        search = {"response": {"docs": [
+            {"identifier": "night_of_the_living_dead", "title": "Night of the Living Dead",
+             "year": "1968", "downloads": 123456},
+        ]}}
+        meta = {"files": [
+            {"name": "cover.jpg", "format": "JPEG"},
+            {"name": "night.webm", "format": "WebM", "size": "1000"},
+            {"name": "night_512kb.mp4", "format": "MPEG4", "size": "500000000"},
+        ]}
+        async with TestClient(TestServer(app)) as client:
+            with patch.object(self._films, "_get_json", new=AsyncMock(side_effect=[search, meta])):
+                r = await client.get("/api/films/archive?q=zombie")
+                data = await r.json()
+                self.assertTrue(data["ok"])
+                self.assertEqual(data["items"][0]["identifier"], "night_of_the_living_dead")
+                self.assertIn("archive.org/services/img", data["items"][0]["thumb"])
+
+                r2 = await client.get("/api/films/archive/stream?id=night_of_the_living_dead")
+                data2 = await r2.json()
+                self.assertTrue(data2["ok"])
+                self.assertIn(
+                    "archive.org/download/night_of_the_living_dead/night_512kb.mp4",
+                    data2["url"],
+                )
+
+    async def test_films_archive_stream_without_video_is_400(self):
+        app = self._make_app()
+        meta = {"files": [{"name": "cover.jpg", "format": "JPEG"}]}
+        async with TestClient(TestServer(app)) as client:
+            with patch.object(self._films, "_get_json", new=AsyncMock(return_value=meta)):
+                r = await client.get("/api/films/archive/stream?id=solo_immagini")
+                self.assertEqual(r.status, 400)
+                data = await r.json()
+                self.assertFalse(data["ok"])
