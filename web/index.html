@@ -348,6 +348,25 @@
   @media (min-width: 900px) {
     .playlist-grid { grid-template-columns: repeat(3, 1fr); }
   }
+  .stream-modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,.92);
+    display: none; flex-direction: column; z-index: 100; padding: 12px; gap: 10px;
+  }
+  .stream-modal.open { display: flex; }
+  .stream-modal-bar {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0;
+  }
+  .stream-modal-title {
+    flex: 1; min-width: 0; font-size: 14px; font-weight: 800;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .stream-frame-wrap {
+    flex: 1; min-height: 0; background: #000; border-radius: 14px; overflow: hidden;
+    border: 1px solid rgba(255,255,255,.12);
+  }
+  .stream-frame-wrap iframe {
+    width: 100%; height: 100%; border: none; background: #000;
+  }
 </style>
 </head>
 <body>
@@ -376,6 +395,19 @@
     <div style="display:flex;align-items:center;gap:8px;min-width:0">
       <button class="user-pill" id="userPill" onclick="openUserModal()" title="Cambia profilo utente">👤 <span id="userPillName">Ospite</span></button>
       <span class="pill" id="roomPill">Non connesso</span>
+    </div>
+  </div>
+
+  <!-- MODALE STREAMING LIVE CON TUTTO SCHERMO -->
+  <div class="stream-modal" id="streamModal">
+    <div class="stream-modal-bar">
+      <div class="stream-modal-title" id="streamModalTitle">🔴 Streaming Live</div>
+      <button class="btn" id="streamFsBtn" onclick="toggleStreamFullscreen()">⛶ Tutto schermo</button>
+      <a class="btn sec" id="streamExtLink" href="#" target="_blank" rel="noopener noreferrer" style="text-decoration:none">↗ Scheda</a>
+      <button class="btn red" onclick="closeStreamModal()">✕</button>
+    </div>
+    <div class="stream-frame-wrap" id="streamFrameWrap">
+      <iframe id="streamIframe" src="" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen webkitallowfullscreen></iframe>
     </div>
   </div>
 
@@ -970,6 +1002,34 @@ async function loadTop() {
     : 'Nessun dato DJ.';
 }
 
+function openStreamModal(url, title) {
+  document.getElementById('streamModalTitle').textContent = '🔴 ' + (title || 'Streaming Live');
+  document.getElementById('streamExtLink').href = url;
+  document.getElementById('streamIframe').src = url;
+  document.getElementById('streamModal').classList.add('open');
+}
+function closeStreamModal() {
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+  document.getElementById('streamIframe').src = '';
+  document.getElementById('streamModal').classList.remove('open');
+}
+function toggleStreamFullscreen() {
+  const wrap = document.getElementById('streamFrameWrap');
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+    return;
+  }
+  if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+  else if (wrap.webkitRequestFullscreen) wrap.webkitRequestFullscreen();
+  else {
+    const ifr = document.getElementById('streamIframe');
+    if (ifr.requestFullscreen) ifr.requestFullscreen().catch(() => {});
+    else if (ifr.webkitRequestFullscreen) ifr.webkitRequestFullscreen();
+  }
+}
+
 async function loadSports() {
   const r = await api('/api/sports');
   if (r.stream_page) {
@@ -982,7 +1042,7 @@ async function loadSports() {
     ? r.matches.map(m => {
         let rightEl = '';
         if (m.is_live && m.url) {
-          rightEl = `<a class="stream-btn live" href="${m.url}" target="_blank" rel="noopener noreferrer">🔴 Live</a>`;
+          rightEl = `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}')">🔴 Live</button>`;
         } else {
           rightEl = `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
         }
