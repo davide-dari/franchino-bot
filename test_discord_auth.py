@@ -105,3 +105,38 @@ class TestDiscordAuth(unittest.IsolatedAsyncioTestCase):
             html = await (await client.get("/")).text()
             for marker in ("userPillAvatar", "discordLoginBtn", "modalUserAvatar", "syncDiscordSession"):
                 self.assertIn(marker, html)
+
+    async def test_oauth_gate_blocks_when_configured_and_unlocks(self):
+        bot, pm = self._make_mock()
+        app = create_web_app(bot, pm)
+        with patch.dict("os.environ", {"DISCORD_CLIENT_ID": "111222", "DISCORD_CLIENT_SECRET": "sec333"}, clear=False):
+            async with TestClient(TestServer(app)) as client:
+                # Non autenticato -> 401 con pagina di login Discord
+                r = await client.get("/")
+                self.assertEqual(r.status, 401)
+                page = await r.text()
+                self.assertIn("Accedi con Discord", page)
+                self.assertNotIn("ai-shell", page)
+
+                # API bloccate con 401
+                r_api = await client.get("/api/state")
+                self.assertEqual(r_api.status, 401)
+
+                # Asset pubblici accessibili
+                r_logo = await client.get("/assets/franchino.jpg")
+                self.assertEqual(r_logo.status, 200)
+
+                # Con cookie firmato valido -> accesso consentito
+                tok = discord_auth.sign_session({
+                    "id": "123456789012345678",
+                    "name": "Davide",
+                    "username": "davide_u",
+                    "avatar_url": "https://cdn.discordapp.com/avatars/123456789012345678/abc.png?size=128",
+                    "exp": time.time() + 3600,
+                })
+                client.session.cookie_jar.update_cookies({discord_auth.SESSION_COOKIE: tok})
+                r_ok = await client.get("/")
+                self.assertEqual(r_ok.status, 200)
+                self.assertIn("ai-shell", await r_ok.text())
+                r_api_ok = await client.get("/api/state")
+                self.assertEqual(r_api_ok.status, 200)

@@ -1318,7 +1318,7 @@
         <div class="muted" id="discordOAuthHint" style="display:none;margin-top:6px;font-size:11px;line-height:1.4"></div>
       </div>
 
-      <details style="margin-bottom:10px">
+      <details id="manualProfileFallback" style="display:none;margin-bottom:10px">
         <summary class="muted" style="cursor:pointer;font-size:12px;margin-bottom:8px">Selezione manuale profilo (fallback)</summary>
         <div class="search-box">
           <select id="memberSelect"><option value="">— Scegli membro Discord —</option></select>
@@ -2096,10 +2096,7 @@ async function logoutDiscord() {
   localStorage.removeItem('franchino_user_avatar');
   localStorage.removeItem('franchino_user_id');
   localStorage.removeItem('franchino_user_name');
-  _oauthInfo.authenticated = false;
-  renderUserPill();
-  updateUserModalAuthUI();
-  toast('👋 Disconnesso da Discord');
+  window.location.href = '/';
 }
 function getCurrentUser() {
   return {
@@ -2154,6 +2151,8 @@ function updateUserModalAuthUI() {
   }
   if (loginBtn) loginBtn.style.display = _oauthInfo.authenticated ? 'none' : 'inline-flex';
   if (logoutBtn) logoutBtn.style.display = _oauthInfo.authenticated ? 'block' : 'none';
+  const manual = document.getElementById('manualProfileFallback');
+  if (manual) manual.style.display = _oauthInfo.configured ? 'none' : 'block';
   if (hint) {
     if (!_oauthInfo.configured && !_oauthInfo.authenticated) {
       hint.style.display = 'block';

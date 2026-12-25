@@ -610,7 +610,8 @@ def create_web_app(bot, player_manager) -> web.Application:
             status=401,
         )
 
-    app = web.Application(middlewares=[pin_middleware])
+    from discord_auth import discord_auth_middleware
+    app = web.Application(middlewares=[pin_middleware, discord_auth_middleware])
 
     async def auth_submit(request: web.Request):
         try:
