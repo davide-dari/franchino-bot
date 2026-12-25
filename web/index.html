@@ -1279,15 +1279,224 @@
   .svm-row, .vc-pill { cursor: pointer; transition: background .14s ease; }
   .svm-row:hover { background: rgba(255,255,255,.10); }
   .vc-pill:hover { background: rgba(255,255,255,.15); }
-  .cito-msg {
-    background: rgba(255,255,255,.045); border: 1px solid var(--border);
-    border-radius: 16px; padding: 12px; margin-bottom: 10px;
+  /* =====================================================================
+     APPLE-GRADE UNIFIED CITOFONO & SUONI HUB
+     ===================================================================== */
+  .cito-header {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 12px; padding: 2px 2px 14px; flex-wrap: wrap;
   }
+  .cito-header h1 {
+    margin: 0; font-size: clamp(26px, 3vw, 32px); font-weight: 800;
+    letter-spacing: -.035em; line-height: 1.06;
+  }
+  .cito-header .cito-sub {
+    margin: 3px 0 0; font-size: 12.5px; color: var(--muted); font-weight: 500;
+  }
+  .cito-seg-main {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    padding: 4px; border-radius: 15px; margin-bottom: 16px;
+    background: rgba(255,255,255,.07); border: 1px solid var(--border);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+  }
+  html[data-theme="light"] .cito-seg-main { background: rgba(0,0,0,.06); }
+  .cito-seg-btn {
+    border: none; background: transparent; color: var(--muted);
+    font-size: 13.5px; font-weight: 700; padding: 10px 12px; border-radius: 11px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: background .18s var(--ease-spring), color .18s ease, box-shadow .18s ease;
+  }
+  .cito-seg-btn.active {
+    background: rgba(255,255,255,.16); color: var(--text);
+    box-shadow: 0 4px 14px rgba(0,0,0,.26), inset 0 1px 0 rgba(255,255,255,.18);
+  }
+  html[data-theme="light"] .cito-seg-btn.active { background: #fff; color: #111; }
+  .cito-pane { display: none; }
+  .cito-pane.active { display: block; animation: fadeIn .2s var(--ease-spring); }
+
+  .cito-grid {
+    display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start;
+  }
+  @media (min-width: 960px) {
+    .cito-grid { grid-template-columns: minmax(340px, 410px) 1fr; gap: 18px; }
+  }
+  .cito-composer-card {
+    background:
+      radial-gradient(460px 200px at 50% -20px, rgba(var(--accent-rgb),.12), transparent 72%),
+      var(--glass);
+    border: 1px solid var(--border);
+    border-radius: 24px; padding: 16px;
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+    box-shadow: var(--shadow-soft);
+  }
+  .cito-targets-strip {
+    display: flex; gap: 7px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none;
+  }
+  .cito-targets-strip::-webkit-scrollbar { display: none; }
+  .cito-target-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px 6px 7px; border-radius: 99px;
+    border: 1px solid var(--border); background: rgba(255,255,255,.055);
+    color: var(--text); font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    transition: background .15s ease, border-color .15s ease, transform .12s ease;
+  }
+  .cito-target-pill:hover { background: rgba(255,255,255,.11); }
+  .cito-target-pill.active {
+    background: rgba(var(--accent-rgb),.20);
+    border-color: rgba(var(--accent-rgb),.55);
+    color: var(--text);
+    box-shadow: 0 4px 12px rgba(var(--accent-rgb),.18);
+  }
+  .cito-target-pill img {
+    width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+  }
+  .cito-target-ico {
+    width: 20px; height: 20px; border-radius: 50%; display: inline-flex;
+    align-items: center; justify-content: center; font-size: 11px;
+    background: rgba(255,255,255,.12);
+  }
+
+  /* Voice Memo Hero Recorder */
+  .cito-rec-stage {
+    display: flex; flex-direction: column; align-items: center; text-align: center;
+    padding: 18px 12px 14px; margin: 6px 0 12px;
+    border-radius: 20px;
+    background: rgba(0,0,0,.18);
+    border: 1px solid rgba(255,255,255,.06);
+  }
+  html[data-theme="light"] .cito-rec-stage { background: rgba(0,0,0,.035); border-color: rgba(0,0,0,.06); }
+  .cito-rec-orb {
+    width: 72px; height: 72px; border-radius: 50%; border: none;
+    background: linear-gradient(145deg, #ff5e57 0%, #e03131 100%);
+    color: #fff; font-size: 28px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 28px rgba(255,69,58,.38), inset 0 1px 0 rgba(255,255,255,.32);
+    transition: transform .16s var(--ease-spring), box-shadow .2s ease;
+  }
+  .cito-rec-orb:hover { transform: scale(1.04); }
+  .cito-rec-orb:active { transform: scale(.94); }
+  .cito-rec-orb.recording {
+    border-radius: 22px;
+    animation: pulseMic 1.1s infinite;
+    box-shadow: 0 0 0 8px rgba(255,69,58,.18), 0 10px 30px rgba(255,69,58,.5);
+  }
+  .cito-rec-orb svg { width: 28px; height: 28px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .cito-rec-status {
+    margin-top: 10px; font-size: 13px; font-weight: 700; letter-spacing: -.01em;
+  }
+  .cito-rec-timer {
+    font-variant-numeric: tabular-nums; font-size: 12px; color: #ff6961;
+    font-weight: 800; margin-top: 2px; min-height: 16px;
+  }
+  .cito-wave-live {
+    display: none; align-items: center; justify-content: center; gap: 3px; height: 18px; margin-top: 6px;
+  }
+  .cito-wave-live.on { display: flex; }
+  .cito-wave-live i {
+    width: 3px; height: 6px; border-radius: 99px; background: #ff6961;
+    animation: eqBar .65s ease-in-out infinite;
+  }
+  .cito-wave-live i:nth-child(2) { animation-delay: .12s; }
+  .cito-wave-live i:nth-child(3) { animation-delay: .24s; }
+  .cito-wave-live i:nth-child(4) { animation-delay: .36s; }
+  .cito-wave-live i:nth-child(5) { animation-delay: .18s; }
+
+  .cito-preview-bar {
+    display: none; flex-direction: column; gap: 8px;
+    padding: 10px; border-radius: 16px; margin-bottom: 12px;
+    background: rgba(var(--accent-rgb),.10); border: 1px solid rgba(var(--accent-rgb),.28);
+  }
+  .cito-preview-bar audio { width: 100%; height: 34px; }
+
+  .cito-text-composer {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 5px 5px 14px; border-radius: 99px;
+    background: rgba(255,255,255,.07); border: 1px solid var(--border);
+  }
+  html[data-theme="light"] .cito-text-composer { background: rgba(0,0,0,.045); }
+  .cito-text-composer input {
+    flex: 1; background: transparent !important; border: none !important;
+    padding: 8px 0 !important; font-size: 13.5px; color: var(--text); outline: none;
+  }
+  .cito-send-btn {
+    width: 36px; height: 36px; border-radius: 50%; border: none; flex-shrink: 0;
+    background: var(--green); color: #fff; font-size: 16px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(var(--accent-rgb),.38);
+    transition: transform .12s ease;
+  }
+  .cito-send-btn:active { transform: scale(.92); }
+
+  /* Quick Sounds Strip inside Messaggi */
+  .cito-quick-sfx-wrap {
+    margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .cito-quick-sfx-head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+  }
+  .cito-quick-sfx-strip {
+    display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none;
+  }
+  .cito-quick-sfx-strip::-webkit-scrollbar { display: none; }
+  .cito-qsfx-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 11px; border-radius: 12px;
+    background: rgba(255,255,255,.06); border: 1px solid var(--border);
+    color: var(--text); font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    transition: background .14s ease, transform .12s ease, border-color .14s ease;
+  }
+  .cito-qsfx-pill:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.20); }
+  .cito-qsfx-pill:active { transform: scale(.94); }
+  .cito-qsfx-pill.custom {
+    background: rgba(255,159,10,.12); border-color: rgba(255,159,10,.28);
+  }
+
+  /* Inbox Message Cards */
+  .cito-inbox-card {
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 24px; padding: 16px;
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+    box-shadow: var(--shadow-soft);
+  }
+  .cito-msg {
+    background: rgba(255,255,255,.04); border: 1px solid var(--border);
+    border-radius: 18px; padding: 12px 13px; margin-bottom: 9px;
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .cito-msg:last-child { margin-bottom: 0; }
+  .cito-msg:hover { background: rgba(255,255,255,.065); border-color: rgba(255,255,255,.16); }
   .cito-msg-head {
     display: flex; align-items: center; justify-content: space-between;
-    gap: 8px; margin-bottom: 6px; font-size: 12px;
+    gap: 8px; margin-bottom: 7px; font-size: 12px;
   }
-  .cito-msg audio { width: 100%; height: 34px; margin-top: 6px; }
+  .cito-msg-sender { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+  .cito-msg-av {
+    width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+    background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.14);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
+  }
+  .cito-msg-kind {
+    font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+    padding: 2px 6px; border-radius: 6px;
+    background: rgba(var(--accent-rgb),.18); color: var(--green);
+  }
+  .cito-msg-kind.voice { background: rgba(255,69,58,.18); color: #ff8a80; }
+  .cito-msg audio { width: 100%; height: 34px; margin-top: 6px; border-radius: 10px; }
+  .cito-del-btn {
+    border: none; background: transparent; color: var(--muted);
+    width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+  }
+  .cito-del-btn:hover { background: rgba(255,69,58,.20); color: #ff8a80; }
+
+  /* Unified Suoni Studio Header Toggle */
+  .sfx-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .sfx-studio-card.collapsed { display: none; }
 </style>
 </head>
 <body>
@@ -1300,9 +1509,8 @@
     <button class="side-cmd-btn" onclick="openCmdPalette()"><span>🔎 Cerca...</span><span class="kbd-pill">⌘K</span></button>
     <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</button>
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Musica</button>
-    <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg></span>Suoni</button>
-    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg></span>Diretta Sport</button>
     <button class="side-nav" data-app="citofono" onclick="openApp('citofono')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>Citofono</button>
+    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg></span>Diretta Sport</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
     <div class="side-voice-card" id="sideVoiceCard">
       <div class="sv-row"><span class="side-voice-dot"></span><span id="sideVoiceTitle">Offline</span></div>
@@ -1785,59 +1993,6 @@
       </div>
     </div>
 
-    <!-- APP: SOUNDBOARD (Divisa: Audio utenti vs Audio di base) -->
-    <div class="screen" id="screen-sfx">
-      <div class="home-hero-greet" style="padding-bottom:10px">
-        <div>
-          <h1 style="font-size:26px">Suoni</h1>
-          <p class="home-sub">Riproduci clip di base o crea suoni personalizzati per la stanza vocale.</p>
-        </div>
-      </div>
-
-      <div class="sfx-studio-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap">
-          <div style="font-size:14px;font-weight:700;letter-spacing:-.01em">Studio registrazione</div>
-          <span class="muted" style="font-size:11px">Max 3 MB • MP3, WAV, OGG, M4A, WebM</span>
-        </div>
-        <div class="search-box" style="margin-bottom:10px">
-          <input type="text" id="sfxNewLabel" placeholder="Nome del nuovo suono (es. Risata Marco)" style="border-radius:12px;background:rgba(255,255,255,.07)">
-          <button class="btn red" id="sfxRecBtn" style="border-radius:12px" onclick="toggleSfxRecord()">🎙️ Registra</button>
-        </div>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <label class="sfx-file-pill" for="sfxFileInput">📁 Carica file audio</label>
-          <input type="file" id="sfxFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="display:none" onchange="uploadSfxFile()">
-          <span class="muted" style="font-size:11.5px">I suoni creati finiscono in <b>Audio degli utenti</b> e sono modificabili in qualsiasi momento.</span>
-        </div>
-        <div id="sfxPreviewBox" style="display:none;margin-top:12px;align-items:center;gap:8px;flex-wrap:wrap">
-          <audio id="sfxPreviewAudio" controls style="height:34px;flex:1"></audio>
-          <button class="btn" onclick="saveRecordedSfx()">💾 Salva suono</button>
-          <button class="btn sec" onclick="discardRecordedSfx()">✕</button>
-        </div>
-      </div>
-
-      <div class="sfx-seg" id="sfxTabs">
-        <button class="sfx-seg-btn active" onclick="setSfxTab('all', this)">Tutti <span class="sfx-seg-count" id="sfxCntAll">0</span></button>
-        <button class="sfx-seg-btn" onclick="setSfxTab('custom', this)">🎙️ Utenti <span class="sfx-seg-count" id="sfxCntCustom">0</span></button>
-        <button class="sfx-seg-btn" onclick="setSfxTab('base', this)">🔊 Di base <span class="sfx-seg-count" id="sfxCntBase">0</span></button>
-      </div>
-
-      <div id="sfxCustomSection">
-        <div class="sfx-sec-head">
-          <h3>🎙️ Audio creati dagli utenti</h3>
-          <span class="sfx-sec-badge" id="sfxCustomBadge">0 clip</span>
-        </div>
-        <div id="sfxCustomGrid" class="sfx-grid"></div>
-      </div>
-
-      <div id="sfxBaseSection" style="margin-top:18px">
-        <div class="sfx-sec-head">
-          <h3>🔊 Audio di base</h3>
-          <span class="sfx-sec-badge" id="sfxBaseBadge">0 clip</span>
-        </div>
-        <div id="sfxBaseGrid" class="sfx-grid"></div>
-      </div>
-    </div>
-
     <!-- APP: DIRETTA SPORT -->
     <div class="screen" id="screen-sport">
       <div class="sec-title">🏆 Diretta Sport</div>
@@ -2131,56 +2286,132 @@
       </div>
     </div>
 
-    <!-- APP: CITOFONO (Vocale & Testuale) -->
+    <!-- APP: CITOFONO & SUONI (Unified Apple-grade Hub) -->
     <div class="screen" id="screen-citofono">
-      <div class="home-hero-greet" style="padding-bottom:10px">
+      <div class="cito-header">
         <div>
-          <h1 style="font-size:26px">Citofono</h1>
-          <p class="home-sub">Manda un vocale o un messaggio al volo al canale Discord o a un amico.</p>
+          <h1>Citofono</h1>
+          <p class="cito-sub">Vocali, messaggi e suoni dal vivo per il canale Discord.</p>
+        </div>
+        <div class="home-live-badge" id="citoLiveBadge">
+          <span class="home-live-dot"></span>
+          <span id="citoLiveText">Offline</span>
         </div>
       </div>
 
-      <div class="card">
-        <div class="profile-sec-title">Destinatario</div>
-        <select id="citoTarget" style="width:100%">
-          <option value="channel">📢 Tutto il canale Discord</option>
-        </select>
+      <div class="cito-seg-main" id="citoMainTabs">
+        <button class="cito-seg-btn active" data-ctab="messages" onclick="openCitoTab('messages', this)">
+          <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          <span>Messaggi &amp; Vocali</span>
+        </button>
+        <button class="cito-seg-btn" data-ctab="sounds" onclick="openCitoTab('sounds', this)">
+          <svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
+          <span>Suoni</span>
+        </button>
       </div>
 
-      <div class="sfx-studio-card">
-        <div class="profile-sec-title">🎙️ Messaggio vocale</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-          <button class="btn red" id="citoRecBtn" style="border-radius:12px" onclick="toggleCitoRecord()">🎙️ Registra</button>
-          <label class="sfx-file-pill" for="citoFileInput" style="justify-content:center;border-radius:12px">📁 Carica audio</label>
-          <input type="file" id="citoFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="display:none" onchange="onCitoFilePicked()">
-        </div>
-        <div id="citoPreviewBox" style="display:none;flex-direction:column;gap:8px">
-          <audio id="citoPreviewAudio" controls style="width:100%;height:34px"></audio>
-          <div style="display:flex;gap:8px">
-            <button class="btn" style="flex:1" onclick="sendCitoVoice()">📤 Invia vocale</button>
-            <button class="btn sec" onclick="discardCitoVoice()">✕</button>
+      <!-- TAB 1: MESSAGGI & VOCALI (+ Quick Suoni Strip) -->
+      <div class="cito-pane active" id="citoPaneMessages">
+        <div class="cito-grid">
+          <div class="cito-composer-card">
+            <div class="profile-sec-title" style="margin-bottom:7px">A chi vuoi scrivere o parlare?</div>
+            <div class="cito-targets-strip" id="citoTargetsStrip"></div>
+            <select id="citoTarget" style="display:none"><option value="channel">📢 Tutto il canale Discord</option></select>
+
+            <div class="cito-rec-stage">
+              <button class="cito-rec-orb" id="citoRecBtn" onclick="toggleCitoRecord()" title="Registra un messaggio vocale">
+                <svg id="citoRecIcon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+              </button>
+              <div class="cito-rec-status" id="citoRecStatus">Tocca per registrare</div>
+              <div class="cito-wave-live" id="citoLiveWave"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="cito-rec-timer" id="citoRecTimer"></div>
+              <label class="sfx-file-pill" for="citoFileInput" style="margin-top:6px;padding:6px 12px;border-radius:99px;font-size:11.5px">📁 Carica audio</label>
+              <input type="file" id="citoFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="display:none" onchange="onCitoFilePicked()">
+            </div>
+
+            <div class="cito-preview-bar" id="citoPreviewBox">
+              <audio id="citoPreviewAudio" controls></audio>
+              <div style="display:flex;gap:8px">
+                <button class="btn" style="flex:1;border-radius:12px" onclick="sendCitoVoice()">📤 Invia vocale</button>
+                <button class="btn sec" style="border-radius:12px" onclick="discardCitoVoice()">Annulla</button>
+              </div>
+            </div>
+
+            <div class="cito-text-composer">
+              <input type="text" id="citoTextInput" placeholder="Scrivi un messaggio..." onkeydown="if(event.key==='Enter')sendCitoText()">
+              <button class="cito-send-btn" onclick="sendCitoText()" title="Invia messaggio">↑</button>
+            </div>
+
+            <div class="cito-quick-sfx-wrap">
+              <div class="cito-quick-sfx-head">
+                <span class="profile-sec-title" style="margin:0">⚡ Suoni rapidi</span>
+                <button class="sp-link-btn" style="font-size:10.5px" onclick="openCitoTab('sounds')">Vedi tutti ›</button>
+              </div>
+              <div class="cito-quick-sfx-strip" id="citoQuickSfx"></div>
+            </div>
+          </div>
+
+          <div class="cito-inbox-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+              <h3 style="margin:0;font-size:15px;font-weight:800;letter-spacing:-.015em">Cronologia <span class="sfx-sec-badge" id="citoCountBadge" style="margin-left:6px">0</span></h3>
+              <div class="chips" id="citoFilters" style="padding:0;gap:5px">
+                <button class="chip active" style="padding:5px 10px;font-size:11.5px" onclick="setCitoFilter('all', this)">Tutti</button>
+                <button class="chip" style="padding:5px 10px;font-size:11.5px" onclick="setCitoFilter('mine', this)">Per me</button>
+                <button class="chip" style="padding:5px 10px;font-size:11.5px" onclick="setCitoFilter('channel', this)">Canale</button>
+              </div>
+            </div>
+            <div id="citoMessagesList" class="muted">Nessun messaggio nel Citofono.</div>
           </div>
         </div>
       </div>
 
-      <div class="card">
-        <div class="profile-sec-title">💬 Messaggio testuale</div>
-        <div class="search-box" style="margin-bottom:0">
-          <input type="text" id="citoTextInput" placeholder="Scrivi un messaggio da inviare..." onkeydown="if(event.key==='Enter')sendCitoText()">
-          <button class="btn" onclick="sendCitoText()">Invia</button>
+      <!-- TAB 2: SUONI (Soundboard integrata nel Citofono) -->
+      <div class="cito-pane" id="citoPaneSounds">
+        <div class="sfx-toolbar">
+          <div class="sfx-seg" id="sfxTabs" style="flex:1;min-width:220px;margin-bottom:0">
+            <button class="sfx-seg-btn active" onclick="setSfxTab('all', this)">Tutti <span class="sfx-seg-count" id="sfxCntAll">0</span></button>
+            <button class="sfx-seg-btn" onclick="setSfxTab('custom', this)">🎙️ Utenti <span class="sfx-seg-count" id="sfxCntCustom">0</span></button>
+            <button class="sfx-seg-btn" onclick="setSfxTab('base', this)">🔊 Base <span class="sfx-seg-count" id="sfxCntBase">0</span></button>
+          </div>
+          <button class="btn" id="toggleSfxStudioBtn" style="border-radius:12px;padding:10px 14px" onclick="toggleSfxStudio()">➕ Nuovo suono</button>
         </div>
-      </div>
 
-      <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-          <h3 style="margin:0">📥 Messaggi &amp; Vocali</h3>
-          <div class="chips" id="citoFilters" style="padding:0">
-            <button class="chip active" onclick="setCitoFilter('all', this)">Tutti</button>
-            <button class="chip" onclick="setCitoFilter('mine', this)">Per me</button>
-            <button class="chip" onclick="setCitoFilter('channel', this)">Canale</button>
+        <div class="sfx-studio-card collapsed" id="sfxStudioCard">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+            <div style="font-size:14px;font-weight:700;letter-spacing:-.01em">Studio registrazione suono</div>
+            <span class="muted" style="font-size:11px">Max 3 MB • MP3, WAV, OGG, M4A, WebM</span>
+          </div>
+          <div class="search-box" style="margin-bottom:10px">
+            <input type="text" id="sfxNewLabel" placeholder="Nome del nuovo suono (es. Risata Marco)" style="border-radius:12px">
+            <button class="btn red" id="sfxRecBtn" style="border-radius:12px" onclick="toggleSfxRecord()">🎙️ Registra</button>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <label class="sfx-file-pill" for="sfxFileInput">📁 Carica file audio</label>
+            <input type="file" id="sfxFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="display:none" onchange="uploadSfxFile()">
+            <span class="muted" style="font-size:11.5px">Salvato in <b>Audio degli utenti</b> e sempre modificabile.</span>
+          </div>
+          <div id="sfxPreviewBox" style="display:none;margin-top:12px;align-items:center;gap:8px;flex-wrap:wrap">
+            <audio id="sfxPreviewAudio" controls style="height:34px;flex:1"></audio>
+            <button class="btn" onclick="saveRecordedSfx()">💾 Salva suono</button>
+            <button class="btn sec" onclick="discardRecordedSfx()">✕</button>
           </div>
         </div>
-        <div id="citoMessagesList" class="muted">Nessun messaggio nel Citofono.</div>
+
+        <div id="sfxCustomSection">
+          <div class="sfx-sec-head">
+            <h3>🎙️ Audio creati dagli utenti</h3>
+            <span class="sfx-sec-badge" id="sfxCustomBadge">0 clip</span>
+          </div>
+          <div id="sfxCustomGrid" class="sfx-grid"></div>
+        </div>
+
+        <div id="sfxBaseSection" style="margin-top:18px">
+          <div class="sfx-sec-head">
+            <h3>🔊 Audio di base</h3>
+            <span class="sfx-sec-badge" id="sfxBaseBadge">0 clip</span>
+          </div>
+          <div id="sfxBaseGrid" class="sfx-grid"></div>
+        </div>
       </div>
     </div>
 
@@ -2203,7 +2434,7 @@
   <nav class="mobile-tabbar" id="mobileTabBar">
     <button class="mobile-tab active" data-app="home" onclick="openApp('home')"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
     <button class="mobile-tab" data-app="music" onclick="openApp('music')"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Musica</span></button>
-    <button class="mobile-tab" data-app="sfx" onclick="openApp('sfx')"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>Suoni</span></button>
+    <button class="mobile-tab" data-app="citofono" onclick="openApp('citofono')"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Citofono</span></button>
     <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg><span>Diretta</span></button>
     <button class="mobile-tab" id="mobileProfileTab" data-app="profile" onclick="openUserModal()"><span class="mobile-tab-avatar" id="mobileTabAvatar">👤</span><span id="mobileTabName">Profilo</span></button>
   </nav>
@@ -2400,6 +2631,8 @@ function fmtTime(sec) {
 
 function openApp(id) {
   if (id === 'intro') { openUserModal(); return; }
+  const openSoundsAfter = (id === 'sfx');
+  if (id === 'sfx') id = 'citofono';
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-' + id);
   if (target) target.classList.add('active');
@@ -2408,9 +2641,12 @@ function openApp(id) {
   const isDesktop = window.innerWidth >= 900;
   document.getElementById('miniDock').style.display = (!isDesktop && id === 'music') ? 'none' : 'flex';
   if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); loadServerPlaylists(); }
-  if (id === 'sfx') loadSfx();
   if (id === 'sport') loadSports();
-  if (id === 'citofono') loadCitofono();
+  if (id === 'citofono') {
+    loadCitofono();
+    loadSfx();
+    if (openSoundsAfter) openCitoTab('sounds');
+  }
   if (id === 'quiz') { showQuizSetup(); loadQuizLeaderboard(); }
   else { stopQuizPoll(); stopQuizCountdown(); }
   if (id === 'uo') { loadAlerts(); loadMarketAlerts(); }
@@ -2453,6 +2689,12 @@ async function refreshState() {
             }).join('')
           : '';
       }
+    }
+    const cBadge = document.getElementById('citoLiveBadge');
+    const cText = document.getElementById('citoLiveText');
+    if (cBadge && cText) {
+      cBadge.classList.toggle('on', !!s.connected);
+      cText.textContent = s.connected ? `${s.channel_name || 'Vocale'} • ${humansCnt} online` : 'Offline';
     }
 
     const cur = s.current;
@@ -2779,6 +3021,31 @@ async function loadSfx() {
   const r = await api('/api/sfx');
   _sfxCache = r.effects || [];
   renderSfxSections();
+  renderQuickSfxInCito();
+}
+function renderQuickSfxInCito() {
+  const strip = document.getElementById('citoQuickSfx');
+  if (!strip) return;
+  const picks = [..._sfxCache].sort((a, b) => (b.custom ? 1 : 0) - (a.custom ? 1 : 0)).slice(0, 8);
+  strip.innerHTML = picks.length
+    ? picks.map(e => `<button class="cito-qsfx-pill${e.custom?' custom':''}" onclick="playSfx('${escAttr(e.key)}')"><span>${e.emoji}</span><span>${_esc(e.label)}</span></button>`).join('')
+    : '<span class="muted" style="font-size:11.5px">Nessun suono disponibile</span>';
+}
+function toggleSfxStudio() {
+  const card = document.getElementById('sfxStudioCard');
+  const btn = document.getElementById('toggleSfxStudioBtn');
+  if (!card) return;
+  const collapsed = card.classList.toggle('collapsed');
+  if (btn) btn.textContent = collapsed ? '➕ Nuovo suono' : '✕ Chiudi';
+}
+function openCitoTab(tab, btnEl) {
+  document.querySelectorAll('#citoMainTabs .cito-seg-btn').forEach(b => {
+    b.classList.toggle('active', btnEl ? b === btnEl : b.dataset.ctab === tab);
+  });
+  document.getElementById('citoPaneMessages').classList.toggle('active', tab === 'messages');
+  document.getElementById('citoPaneSounds').classList.toggle('active', tab === 'sounds');
+  if (tab === 'sounds') loadSfx();
+  if (tab === 'messages') loadCitofonoMessages();
 }
 let _sfxDelKey = '';
 function askDeleteCustomSfx(key, label) {
@@ -4102,7 +4369,7 @@ applySavedTheme();
 const _CMD_ACTIONS = [
   { ico: '🏠', label: 'Home & Franchino AI', sub: 'App', run: () => openApp('home') },
   { ico: '🎵', label: 'Musica & Radio Live', sub: 'App', run: () => openApp('music') },
-  { ico: '🔊', label: 'Suoni', sub: 'App', run: () => openApp('sfx') },
+  { ico: '🔊', label: 'Citofono → Suoni', sub: 'Audio', run: () => openApp('sfx') },
   { ico: '🏆', label: 'Diretta Sport', sub: 'App', run: () => openApp('sport') },
   { ico: '📞', label: 'Citofono (Vocali & Testi)', sub: 'App', run: () => openApp('citofono') },
   { ico: '🎮', label: 'Quiz Live & Mini-giochi', sub: 'Franchino AI', run: () => openApp('quiz') },
@@ -4285,9 +4552,9 @@ function openCitofonoForSelected() {
   const tid = _selectedMember.id;
   closeMemberActionModal();
   openApp('citofono');
+  openCitoTab('messages');
   setTimeout(() => {
-    const sel = document.getElementById('citoTarget');
-    if (sel && tid) sel.value = tid;
+    selectCitoTarget(tid || 'channel');
   }, 150);
 }
 
@@ -4295,7 +4562,16 @@ let _citoFilter = 'all';
 let _citoRec = null;
 let _citoChunks = [];
 let _citoBlob = null;
+let _citoRecTimer = null;
+let _citoRecSec = 0;
 
+function selectCitoTarget(tid) {
+  const sel = document.getElementById('citoTarget');
+  if (sel) sel.value = tid;
+  document.querySelectorAll('#citoTargetsStrip .cito-target-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.tid === String(tid));
+  });
+}
 function setCitoFilter(flt, btnEl) {
   _citoFilter = flt;
   document.querySelectorAll('#citoFilters .chip').forEach(c => c.classList.remove('active'));
@@ -4304,12 +4580,23 @@ function setCitoFilter(flt, btnEl) {
 }
 async function loadCitofono() {
   const sel = document.getElementById('citoTarget');
+  const strip = document.getElementById('citoTargetsStrip');
+  const prev = (sel && sel.value) || 'channel';
+  const members = (state && state.members) ? state.members : [];
   if (sel) {
-    const prev = sel.value || 'channel';
-    const members = (state && state.members) ? state.members : [];
     sel.innerHTML = '<option value="channel">📢 Tutto il canale Discord</option>' +
       members.map(m => `<option value="${escAttr(m.id)}">👤 ${_esc(m.name)}</option>`).join('');
     sel.value = prev;
+  }
+  if (strip) {
+    const chBtn = `<button class="cito-target-pill${prev==='channel'?' active':''}" data-tid="channel" onclick="selectCitoTarget('channel')"><span class="cito-target-ico">📢</span><span>Canale</span></button>`;
+    const memBtns = members.map(m => {
+      const av = m.avatar
+        ? `<img src="${escAttr(m.avatar)}" alt="">`
+        : `<span class="cito-target-ico">${_esc((m.name||'U').charAt(0).toUpperCase())}</span>`;
+      return `<button class="cito-target-pill${String(prev)===String(m.id)?' active':''}" data-tid="${escAttr(m.id)}" onclick="selectCitoTarget('${escAttr(m.id)}')">${av}<span>${_esc(m.name)}</span></button>`;
+    }).join('');
+    strip.innerHTML = chBtn + memBtns;
   }
   loadCitofonoMessages();
 }
@@ -4317,32 +4604,67 @@ async function loadCitofonoMessages() {
   const u = getCurrentUser();
   const r = await api(`/api/citofono/messages?filter=${encodeURIComponent(_citoFilter)}&user_id=${encodeURIComponent(u.user_id || '')}`);
   const el = document.getElementById('citoMessagesList');
+  const cntBadge = document.getElementById('citoCountBadge');
   if (!el) return;
   const list = r.messages || [];
+  if (cntBadge) cntBadge.textContent = list.length;
   if (!list.length) {
-    el.innerHTML = '<div class="empty-state"><div class="es-ico">📞</div>Nessun messaggio nel Citofono.</div>';
+    el.innerHTML = '<div class="empty-state"><div class="es-ico">📞</div>Nessun messaggio qui.<br><small>Registra un vocale o scrivi qui a fianco.</small></div>';
     return;
   }
   el.innerHTML = list.map(m => {
     const dt = m.created_at ? new Date(m.created_at * 1000).toLocaleString('it-IT', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
-    const to = m.target_id === 'channel' ? '📢 Canale' : `👤 ${_esc(m.target_name)}`;
+    const to = m.target_id === 'channel' ? '📢 Canale' : `@${_esc(m.target_name)}`;
+    const avUrl = _findAvatarFromState(m.sender_id);
+    const avHtml = avUrl
+      ? `<img class="cito-msg-av" src="${escAttr(avUrl)}" alt="">`
+      : `<span class="cito-msg-av">${_esc((m.sender_name||'U').charAt(0).toUpperCase())}</span>`;
+    const kindPill = m.kind === 'voice'
+      ? '<span class="cito-msg-kind voice">Vocale</span>'
+      : '<span class="cito-msg-kind">Testo</span>';
     const body = m.kind === 'voice'
       ? `<audio controls preload="none" src="${escAttr(m.audio_url)}"></audio>`
-      : `<div style="font-size:13.5px;line-height:1.45">${_esc(m.text)}</div>`;
+      : `<div style="font-size:13.5px;line-height:1.48;padding-left:34px">${_esc(m.text)}</div>`;
     return `<div class="cito-msg">
       <div class="cito-msg-head">
-        <span><b>${_esc(m.sender_name)}</b> → <span class="pill">${to}</span></span>
-        <span style="display:flex;align-items:center;gap:6px"><small class="muted">${dt}</small><button class="btn sec" style="padding:2px 7px;font-size:10px" onclick="deleteCitoMsg('${_esc(m.id)}')">✕</button></span>
+        <span class="cito-msg-sender">${avHtml}<b>${_esc(m.sender_name)}</b><span class="muted">→</span><span class="pill" style="padding:2px 7px;font-size:10.5px">${to}</span>${kindPill}</span>
+        <span style="display:flex;align-items:center;gap:4px;flex-shrink:0"><small class="muted">${dt}</small><button class="cito-del-btn" onclick="deleteCitoMsg('${_esc(m.id)}')" title="Elimina">✕</button></span>
       </div>
       ${body}
     </div>`;
   }).join('');
 }
-async function toggleCitoRecord() {
+function _setCitoRecUI(isRec) {
   const btn = document.getElementById('citoRecBtn');
+  const icon = document.getElementById('citoRecIcon');
+  const status = document.getElementById('citoRecStatus');
+  const wave = document.getElementById('citoLiveWave');
+  const timer = document.getElementById('citoRecTimer');
+  if (btn) btn.classList.toggle('recording', isRec);
+  if (wave) wave.classList.toggle('on', isRec);
+  if (icon) {
+    icon.innerHTML = isRec
+      ? '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none"/>'
+      : '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+  }
+  if (status) status.textContent = isRec ? 'Registrazione in corso...' : 'Tocca per registrare';
+  if (isRec) {
+    _citoRecSec = 0;
+    if (timer) timer.textContent = '00:00';
+    clearInterval(_citoRecTimer);
+    _citoRecTimer = setInterval(() => {
+      _citoRecSec += 1;
+      if (timer) timer.textContent = fmtTime(_citoRecSec);
+    }, 1000);
+  } else {
+    clearInterval(_citoRecTimer);
+    if (timer) timer.textContent = '';
+  }
+}
+async function toggleCitoRecord() {
   if (_citoRec && _citoRec.state === 'recording') {
     _citoRec.stop();
-    btn.textContent = '🎙️ Registra';
+    _setCitoRecUI(false);
     return;
   }
   try {
@@ -4356,9 +4678,10 @@ async function toggleCitoRecord() {
       prev.src = URL.createObjectURL(_citoBlob);
       document.getElementById('citoPreviewBox').style.display = 'flex';
       stream.getTracks().forEach(t => t.stop());
+      toast('🎙️ Vocale pronto! Premi Invia vocale.');
     };
     _citoRec.start();
-    btn.textContent = '⏹ Stop';
+    _setCitoRecUI(true);
   } catch (e) {
     toast('Permesso microfono negato', true);
   }

@@ -112,7 +112,13 @@ class TestCitofonoAndMemberActions(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(rmv["channel_name"], "AFK")
                     member.move_to.assert_awaited_once()
 
-                    # 5. HTML markers
+                    # 5. HTML markers (hub Citofono + Suoni unificato)
                     html = await (await client.get("/")).text()
-                    for marker in ("screen-citofono", "memberActionModal", "_discordVoiceIcon", "citoMessagesList"):
+                    for marker in (
+                        "screen-citofono", "citoMainTabs", "citoPaneMessages", "citoPaneSounds",
+                        "citoTargetsStrip", "citoQuickSfx", "citoRecBtn", "sfxTabs",
+                        "sfxCustomSection", "sfxBaseSection", "memberActionModal",
+                        "_discordVoiceIcon", "citoMessagesList",
+                    ):
                         self.assertIn(marker, html)
+                    self.assertNotIn('id="screen-sfx"', html)
