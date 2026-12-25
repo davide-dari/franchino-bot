@@ -2455,12 +2455,22 @@
   html[data-theme="light"] .ls-stage-head { background: rgba(0,0,0,.035); }
   .ls-match-row {
     width: 100%; border: none; background: transparent; color: var(--text);
-    display: grid; grid-template-columns: 58px minmax(0, 1fr) 36px;
+    display: grid; grid-template-columns: 58px minmax(0, 1fr) auto 36px;
     align-items: center; gap: 10px; padding: 10px 12px;
     border-bottom: 1px solid rgba(255,255,255,.055);
     cursor: pointer; text-align: left;
     transition: background .14s ease;
   }
+  .ls-watch-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    border: none; border-radius: 99px; padding: 5px 9px;
+    background: #e74c3c; color: #fff; font-size: 10.5px; font-weight: 800;
+    cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(231,76,60,.38);
+    transition: transform .12s ease, background .14s ease;
+  }
+  .ls-watch-btn:hover { background: #ff5b4b; transform: scale(1.04); }
+  .ls-watch-btn:active { transform: scale(.94); }
   .ls-match-row:last-child { border-bottom: none; }
   .ls-match-row:hover { background: rgba(255,255,255,.06); }
   html[data-theme="light"] .ls-match-row { border-bottom-color: rgba(0,0,0,.06); }
@@ -3100,23 +3110,22 @@
       </div>
     </div>
 
-    <!-- APP: DIRETTA SPORT (Live Scores, Loghi Squadre, Statistiche, Classifiche & Streaming) -->
+    <!-- APP: DIRETTA SPORT (Live Scores, Streaming, Loghi, Statistiche & Classifiche) -->
     <div class="screen" id="screen-sport">
       <div class="ls-header">
         <div>
           <h1>Diretta Sport</h1>
-          <div class="muted" style="font-size:12px">Risultati in diretta, loghi squadre, statistiche &amp; classifiche</div>
+          <div class="muted" style="font-size:12px">Risultati live, streaming, loghi squadre, statistiche &amp; classifiche</div>
         </div>
         <button class="btn sec" style="border-radius:99px;padding:7px 12px;font-size:12px" onclick="refreshCurrentSportView()">↻ Aggiorna</button>
       </div>
 
-      <div class="sfx-seg" id="sportMainTabs" style="margin-bottom:12px">
-        <button class="sfx-seg-btn active" data-stab="scores" onclick="openSportTab('scores', this)">⚡ Risultati Live</button>
+      <div class="sfx-seg" id="sportMainTabs" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
+        <button class="sfx-seg-btn active" data-stab="scores" onclick="openSportTab('scores', this)">⚡ Live &amp; Streaming</button>
         <button class="sfx-seg-btn" data-stab="standings" onclick="openSportTab('standings', this)">🏆 Classifiche</button>
-        <button class="sfx-seg-btn" data-stab="stream" onclick="openSportTab('stream', this)">📺 Streaming</button>
       </div>
 
-      <!-- TAB 1: RISULTATI LIVE & STATISTICHE -->
+      <!-- TAB 1: RISULTATI LIVE & STREAMING UNIFICATI -->
       <div class="ls-pane active" id="sportPaneScores">
         <div class="chips" style="margin-bottom:8px;padding-bottom:2px">
           <button class="chip active" id="lsSportSoccer" onclick="setLsSport('soccer')">⚽ Calcio</button>
@@ -3125,8 +3134,24 @@
           <button class="chip active" id="lsDayToday" onclick="setLsDay(0)">Oggi</button>
           <button class="chip" id="lsDayNext" onclick="setLsDay(1)">Domani</button>
           <button class="chip" id="lsLiveToggle" onclick="toggleLsLiveOnly()">🔴 Solo Live</button>
+          <button class="chip" id="lsStreamToggle" onclick="toggleLsStreamOnly()">📺 Solo Streaming</button>
         </div>
+
         <div id="lsScoresOut"><div class="card"><div class="skel"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:60%"></div></div></div>
+
+        <div class="card" id="lsExtraStreamCard" style="display:none;margin-top:12px">
+          <h3 style="margin:0 0 8px">📺 Altri Live in Streaming</h3>
+          <div id="matchesList" class="muted"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3 style="margin:0 0 8px">🔔 Squadre Seguite</h3>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
+            <button class="btn" onclick="followTeam()">Segui</button>
+          </div>
+          <div id="followedList" class="muted">Nessuna.</div>
+        </div>
       </div>
 
       <!-- TAB 2: CLASSIFICHE COMPLETE CON LOGHI -->
@@ -3140,19 +3165,6 @@
           <button class="chip" onclick="loadLsStandings('serie-b', this)">🇮🇹 Serie B</button>
         </div>
         <div class="card" style="padding:8px 6px" id="lsStandingsOut"><div class="skel" style="margin:12px"></div></div>
-      </div>
-
-      <!-- TAB 3: STREAMING LIVE & SQUADRE SEGUITE -->
-      <div class="ls-pane" id="sportPaneStream">
-        <div class="search-box">
-          <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
-          <button class="btn" onclick="followTeam()">Segui</button>
-        </div>
-        <div class="chips" id="sportCatChips" style="margin-bottom:10px"></div>
-        <div class="sport-grid">
-          <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
-          <div class="card"><h3>📅 Palinsesto Streaming</h3><div id="matchesList" class="muted">Caricamento...</div></div>
-        </div>
       </div>
     </div>
 
@@ -4655,8 +4667,36 @@ function renderSportsList() {
 let _lsSport = 'soccer';
 let _lsDayOffset = 0;
 let _lsLiveOnly = false;
+let _lsStreamOnly = false;
 let _lsLeague = 'serie-a';
 let _lsPollTimer = null;
+let _lsLastScoresRes = null;
+
+function _normTeamKey(s) {
+  return String(s || '').toLowerCase()
+    .replace(/\b(fc|ac|as|ssc|ss|us|sc|cf|afc|calcio|club|united|city)\b/g, '')
+    .replace(/[^a-z0-9]/g, '');
+}
+function _findStreamForMatch(ev) {
+  if (!_allSportMatches || !_allSportMatches.length) return null;
+  const eh = _normTeamKey(ev.home);
+  const ea = _normTeamKey(ev.away);
+  for (const sm of _allSportMatches) {
+    if (!sm.is_live || !sm.url) continue;
+    if (sm.eid && String(sm.eid) === String(ev.eid)) return sm;
+    const parts = String(sm.title || '').split(/\s+vs\.?\s+|\s+-\s+/i);
+    if (parts.length === 2) {
+      const sh = _normTeamKey(parts[0]), sa = _normTeamKey(parts[1]);
+      if (sh.length >= 3 && sa.length >= 3) {
+        if (((sh.includes(eh) || eh.includes(sh)) && (sa.includes(ea) || ea.includes(sa))) ||
+            ((sh.includes(ea) || ea.includes(sh)) && (sa.includes(eh) || eh.includes(sa)))) {
+          return sm;
+        }
+      }
+    }
+  }
+  return null;
+}
 
 function _lsLogoTag(url, name, cls) {
   if (url) return `<img class="${cls || 'ls-logo'}" src="${escAttr(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=\\'ls-logo-fb\\'>${_esc((name||'S').charAt(0).toUpperCase())}</span>'">`;
@@ -4671,16 +4711,18 @@ function _lsDateStr(offsetDays) {
   return `${y}${m}${day}`;
 }
 function openSportTab(tab, btnEl) {
+  if (tab === 'stream') tab = 'scores';
   document.querySelectorAll('#sportMainTabs .sfx-seg-btn').forEach(b => b.classList.toggle('active', btnEl ? b === btnEl : b.dataset.stab === tab));
   document.getElementById('sportPaneScores').classList.toggle('active', tab === 'scores');
   document.getElementById('sportPaneStandings').classList.toggle('active', tab === 'standings');
-  document.getElementById('sportPaneStream').classList.toggle('active', tab === 'stream');
   if (tab === 'scores') loadLsScores();
   if (tab === 'standings') loadLsStandings(_lsLeague);
-  if (tab === 'stream') loadSportsStreamOnly();
 }
 function setLsSport(sp) {
   _lsSport = sp;
+  _lsStreamOnly = false;
+  const stBtn = document.getElementById('lsStreamToggle');
+  if (stBtn) stBtn.classList.remove('active');
   document.getElementById('lsSportSoccer').classList.toggle('active', sp === 'soccer');
   document.getElementById('lsSportBasket').classList.toggle('active', sp === 'basketball');
   loadLsScores();
@@ -4688,7 +4730,10 @@ function setLsSport(sp) {
 function setLsDay(off) {
   _lsDayOffset = off;
   _lsLiveOnly = false;
+  _lsStreamOnly = false;
   document.getElementById('lsLiveToggle').classList.remove('active');
+  const stBtn = document.getElementById('lsStreamToggle');
+  if (stBtn) stBtn.classList.remove('active');
   document.getElementById('lsDayPrev').classList.toggle('active', off === -1);
   document.getElementById('lsDayToday').classList.toggle('active', off === 0);
   document.getElementById('lsDayNext').classList.toggle('active', off === 1);
@@ -4699,25 +4744,42 @@ function toggleLsLiveOnly() {
   document.getElementById('lsLiveToggle').classList.toggle('active', _lsLiveOnly);
   loadLsScores();
 }
+function toggleLsStreamOnly() {
+  _lsStreamOnly = !_lsStreamOnly;
+  const stBtn = document.getElementById('lsStreamToggle');
+  if (stBtn) stBtn.classList.toggle('active', _lsStreamOnly);
+  renderUnifiedSportView();
+}
 function refreshCurrentSportView() {
   if (document.getElementById('sportPaneStandings').classList.contains('active')) loadLsStandings(_lsLeague);
-  else if (document.getElementById('sportPaneStream').classList.contains('active')) loadSportsStreamOnly();
-  else loadLsScores();
+  else { loadLsScores(); loadSportsStreamOnly(); }
 }
 async function loadLsScores() {
   const out = document.getElementById('lsScoresOut');
   if (!out) return;
   const ds = _lsDateStr(_lsDayOffset);
   const r = await api(`/api/sports/scores?sport=${encodeURIComponent(_lsSport)}&date=${ds}&live_only=${_lsLiveOnly ? 1 : 0}`);
-  const stages = (r && r.stages) || [];
+  _lsLastScoresRes = r;
+  renderUnifiedSportView();
+}
+function renderUnifiedSportView() {
+  const out = document.getElementById('lsScoresOut');
+  const extraCard = document.getElementById('lsExtraStreamCard');
+  const extraList = document.getElementById('matchesList');
+  if (!out) return;
+  const r = _lsLastScoresRes || { stages: [], live_count: 0 };
+  const stages = r.stages || [];
   const lvBtn = document.getElementById('lsLiveToggle');
-  if (lvBtn) lvBtn.textContent = r && r.live_count > 0 ? `🔴 Live (${r.live_count})` : '🔴 Solo Live';
-  if (!stages.length) {
-    out.innerHTML = `<div class="empty-state"><div class="es-ico">${_lsLiveOnly ? '📺' : '⚽'}</div>${_lsLiveOnly ? 'Nessuna partita in diretta proprio ora.' : 'Nessuna partita trovata per questa data.'}</div>`;
-    return;
-  }
-  out.innerHTML = stages.map(st => {
-    const rows = st.matches.map(m => {
+  if (lvBtn) lvBtn.textContent = r.live_count > 0 ? `🔴 Live (${r.live_count})` : '🔴 Solo Live';
+
+  const matchedStreamIds = new Set();
+  const blocks = [];
+  for (const st of stages) {
+    const matchRows = [];
+    for (const m of st.matches) {
+      const stream = _findStreamForMatch(m);
+      if (stream) matchedStreamIds.add(String(stream.id || stream.title));
+      if (_lsStreamOnly && !stream) continue;
       const stCls = m.is_live ? 'ls-status live' : (m.is_finished ? 'ls-status fin' : 'ls-status');
       const hw = m.home_score !== '' && m.away_score !== '' && Number(m.home_score) > Number(m.away_score);
       const aw = m.home_score !== '' && m.away_score !== '' && Number(m.away_score) > Number(m.home_score);
@@ -4726,20 +4788,60 @@ async function loadLsScores() {
         home: m.home, away: m.away, home_logo: m.home_logo, away_logo: m.away_logo,
         score: m.score || '- : -', status: m.status, quarters: m.quarters || []
       }));
-      return `<button class="ls-match-row" onclick="openMatchDetail(this)" data-match="${payload}">
+      const watchBtn = stream
+        ? `<button class="ls-watch-btn" onclick="event.stopPropagation();openStreamModal('${escAttr(stream.url)}','${escAttr(stream.title)}','${escAttr(stream.id||'')}','${stream.sport_type||1}','${escAttr(stream.match_url||'')}')">🔴 Guarda</button>`
+        : `<span></span>`;
+      matchRows.push(`<div class="ls-match-row" role="button" tabindex="0" onclick="openMatchDetail(this)" data-match="${payload}">
         <span class="${stCls}">${_esc(m.status)}</span>
         <span class="ls-teams">
           <span class="ls-team-line${hw?' win':''}">${_lsLogoTag(m.home_logo, m.home)}<span class="ls-team-name">${_esc(m.home)}</span></span>
           <span class="ls-team-line${aw?' win':''}">${_lsLogoTag(m.away_logo, m.away)}<span class="ls-team-name">${_esc(m.away)}</span></span>
         </span>
+        ${watchBtn}
         <span class="ls-scores${m.is_live?' live':''}"><span>${m.home_score!==''?_esc(m.home_score):'-'}</span><span>${m.away_score!==''?_esc(m.away_score):'-'}</span></span>
-      </button>`;
-    }).join('');
-    return `<div class="ls-stage-card">
-      <div class="ls-stage-head"><span>${_esc(st.title)}</span><span class="muted">${st.live_count > 0 ? `<span class="live-badge-pulse">● ${st.live_count}</span>` : `${st.matches.length}`}</span></div>
-      ${rows}
-    </div>`;
-  }).join('');
+      </div>`);
+    }
+    if (matchRows.length) {
+      blocks.push(`<div class="ls-stage-card">
+        <div class="ls-stage-head"><span>${_esc(st.title)}</span><span class="muted">${st.live_count > 0 ? `<span class="live-badge-pulse">● ${st.live_count}</span>` : `${matchRows.length}`}</span></div>
+        ${matchRows.join('')}
+      </div>`);
+    }
+  }
+
+  // Eventi streaming extra non presenti nel feed LiveScore selezionato (es. NFL, Tennis, RMC, Basket/Calcio)
+  const unmatchedStreams = (_allSportMatches || []).filter(sm => !matchedStreamIds.has(String(sm.id || sm.title)));
+  if (extraCard && extraList) {
+    if (unmatchedStreams.length) {
+      extraCard.style.display = 'block';
+      extraList.innerHTML = unmatchedStreams.map(sm => {
+        const hLogo = sm.home_logo ? `<img class="ls-logo" src="${escAttr(sm.home_logo)}" alt="" onerror="this.style.display='none'">` : '';
+        const aLogo = sm.away_logo ? `<img class="ls-logo" src="${escAttr(sm.away_logo)}" alt="" onerror="this.style.display='none'">` : '';
+        const scoreBadge = sm.score ? `<span class="pill" style="color:var(--green);margin-right:4px;font-variant-numeric:tabular-nums">${_esc(sm.score)}</span>` : '';
+        const rightEl = (sm.is_live && sm.url)
+          ? `<button class="ls-watch-btn" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">🔴 Guarda</button>`
+          : `<span class="pill" style="flex-shrink:0">${_esc(sm.status || 'In arrivo')}</span>`;
+        return `<div class="row-item">
+          <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
+            ${hLogo || aLogo ? `<span style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0">${hLogo}${aLogo}</span>` : ''}
+            <span style="min-width:0"><b>${_esc(sm.title)}</b><br><small class="muted">${scoreBadge}${_esc(sm.league)}${sm.status ? ' • ' + _esc(sm.status) : ''}</small></span>
+          </div>
+          ${rightEl}
+        </div>`;
+      }).join('');
+    } else {
+      extraCard.style.display = 'none';
+      extraList.innerHTML = '';
+    }
+  }
+
+  if (!blocks.length) {
+    out.innerHTML = _lsStreamOnly && unmatchedStreams.length
+      ? ''
+      : `<div class="empty-state"><div class="es-ico">${_lsStreamOnly ? '📺' : (_lsLiveOnly ? '🔴' : '⚽')}</div>${_lsStreamOnly ? 'Nessuna partita in streaming per questo sport.' : (_lsLiveOnly ? 'Nessuna partita in diretta proprio ora.' : 'Nessuna partita trovata per questa data.')}</div>`;
+  } else {
+    out.innerHTML = blocks.join('');
+  }
 }
 async function loadLsStandings(league, btnEl) {
   _lsLeague = league || 'serie-a';
@@ -4837,7 +4939,7 @@ async function loadSportsStreamOnly() {
     ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
     : 'Nessuna squadra seguita.';
   _allSportMatches = r.matches || [];
-  renderSportsList();
+  renderUnifiedSportView();
 }
 async function loadSports() {
   loadLsScores();
@@ -4846,7 +4948,10 @@ async function loadSports() {
   _lsPollTimer = setInterval(() => {
     const scr = document.getElementById('screen-sport');
     if (!scr || !scr.classList.contains('active')) { clearInterval(_lsPollTimer); _lsPollTimer = null; return; }
-    if (document.getElementById('sportPaneScores').classList.contains('active')) loadLsScores();
+    if (document.getElementById('sportPaneScores').classList.contains('active')) {
+      loadLsScores();
+      loadSportsStreamOnly();
+    }
   }, 30000);
 }
 async function followTeam() {
