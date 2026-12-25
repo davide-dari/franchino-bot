@@ -1417,24 +1417,7 @@
       </div>
 
       <div class="ai-shell">
-        <div class="ai-head">
-          <div style="display:flex;align-items:center;gap:9px">
-            <img class="brand-logo" src="/assets/franchino.jpg" alt="Franchino AI">
-            <div>
-              <div style="font-size:14px;font-weight:800">Franchino AI</div>
-              <div class="muted" style="font-size:10.5px">Chat &amp; Voce • Stile Assistente</div>
-            </div>
-          </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <label class="chip" style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;padding:5px 9px">
-              <input type="checkbox" id="askSpeak" checked style="accent-color:var(--green)"> 🔊 Voce
-            </label>
-            <button class="chip" onclick="toggleTimersDrawer()" title="Timer & promemoria">⏰</button>
-            <button class="chip" onclick="toggleStatsDrawer()" title="Statistiche server & memoria">📊</button>
-            <button class="chip" onclick="toggleCapsDrawer()" title="Funzionalità attive">📜</button>
-            <button class="chip" onclick="clearAiChat()" title="Nuova chat">🗑️</button>
-          </div>
-        </div>
+        <input type="checkbox" id="askSpeak" checked style="display:none">
 
         <div id="timersDrawer" class="card" style="display:none;margin:10px 12px 0;max-height:220px;overflow-y:auto">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
