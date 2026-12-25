@@ -1186,6 +1186,11 @@ def create_web_app(bot, player_manager) -> web.Application:
                 "match_url": "" if is_generic else raw_link,
                 "is_madplay": bool(match_id) or ("madplay" in raw_link.lower()),
             })
+        try:
+            from sports_live_hub import enrich_streaming_matches_with_logos
+            matches = await enrich_streaming_matches_with_logos(matches)
+        except Exception:
+            pass
         return web.json_response({
             "followed": followed,
             "matches": matches,
@@ -1609,6 +1614,8 @@ def create_web_app(bot, player_manager) -> web.Application:
     register_discord_auth_routes(app)
     from citofono import register_citofono_routes
     register_citofono_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord)
+    from sports_live_hub import register_sports_live_routes
+    register_sports_live_routes(app)
     return app
 
 

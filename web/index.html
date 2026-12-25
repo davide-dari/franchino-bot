@@ -2430,6 +2430,125 @@
     .uo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .uo-grid .card:last-child { grid-column: span 2; }
   }
+
+  /* =====================================================================
+     DIRETTA SPORT — LiveScore Cards, Team Logos, Match Stats & Standings
+     ===================================================================== */
+  .ls-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .ls-header h1 { margin: 0; font-size: clamp(23px, 2.8vw, 30px); font-weight: 800; letter-spacing: -.03em; }
+  .ls-pane { display: none; }
+  .ls-pane.active { display: block; animation: fadeIn .16s ease; }
+  .ls-stage-card {
+    background: var(--glass); border: 1px solid var(--border);
+    border-radius: 18px; overflow: hidden; margin-bottom: 12px;
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+  }
+  html[data-theme="light"] .ls-stage-card { background: rgba(255,255,255,.92); border-color: rgba(0,0,0,.09); }
+  .ls-stage-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 13px; font-size: 12.2px; font-weight: 800; letter-spacing: -.01em;
+    background: rgba(255,255,255,.045); border-bottom: 1px solid var(--border);
+  }
+  html[data-theme="light"] .ls-stage-head { background: rgba(0,0,0,.035); }
+  .ls-match-row {
+    width: 100%; border: none; background: transparent; color: var(--text);
+    display: grid; grid-template-columns: 58px minmax(0, 1fr) 36px;
+    align-items: center; gap: 10px; padding: 10px 12px;
+    border-bottom: 1px solid rgba(255,255,255,.055);
+    cursor: pointer; text-align: left;
+    transition: background .14s ease;
+  }
+  .ls-match-row:last-child { border-bottom: none; }
+  .ls-match-row:hover { background: rgba(255,255,255,.06); }
+  html[data-theme="light"] .ls-match-row { border-bottom-color: rgba(0,0,0,.06); }
+  html[data-theme="light"] .ls-match-row:hover { background: rgba(0,0,0,.035); }
+  .ls-status {
+    font-size: 11px; font-weight: 800; text-align: center;
+    color: var(--muted); font-variant-numeric: tabular-nums;
+    padding: 4px 5px; border-radius: 8px; background: rgba(255,255,255,.05);
+  }
+  .ls-status.live {
+    background: rgba(255,69,58,.18); color: #ff6961;
+    animation: livePulse 1.6s ease-in-out infinite;
+  }
+  .ls-status.fin { color: var(--muted); opacity: .78; }
+  .ls-teams { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .ls-team-line {
+    display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13.5px; font-weight: 600;
+  }
+  .ls-team-line.win { font-weight: 800; color: var(--text); }
+  .ls-logo {
+    width: 22px; height: 22px; object-fit: contain; flex-shrink: 0;
+    border-radius: 4px; background: rgba(255,255,255,.04);
+  }
+  .ls-logo-fb {
+    width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+    background: rgba(255,255,255,.12); color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 800;
+  }
+  .ls-team-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ls-scores {
+    display: flex; flex-direction: column; gap: 6px; text-align: right;
+    font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .ls-scores.live { color: #ff6961; }
+
+  /* Standings Table */
+  .ls-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ls-table { width: 100%; border-collapse: collapse; font-size: 12.8px; font-variant-numeric: tabular-nums; }
+  .ls-table th {
+    font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--muted); padding: 9px 6px; border-bottom: 1px solid var(--border); text-align: center;
+  }
+  .ls-table th.tm, .ls-table td.tm { text-align: left; min-width: 148px; }
+  .ls-table td { padding: 8px 6px; border-bottom: 1px solid rgba(255,255,255,.05); text-align: center; }
+  html[data-theme="light"] .ls-table td { border-bottom-color: rgba(0,0,0,.06); }
+  .ls-table tr:last-child td { border-bottom: none; }
+  .ls-rank-dot {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 800;
+  }
+  .ls-rank-dot.ucl { background: rgba(10,132,255,.22); color: #64b5ff; }
+  .ls-rank-dot.uel { background: rgba(255,159,10,.22); color: #ffb84d; }
+  .ls-rank-dot.rel { background: rgba(255,69,58,.22); color: #ff8a80; }
+  .ls-team-cell { display: flex; align-items: center; gap: 8px; font-weight: 700; white-space: nowrap; }
+
+  /* Match Detail Modal (Stats Bars, Incidents, Lineups) */
+  .md-scoreboard {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px;
+    text-align: center; padding: 12px 6px 14px; border-bottom: 1px solid var(--border); margin-bottom: 12px;
+  }
+  .md-team { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+  .md-team img { width: 44px; height: 44px; object-fit: contain; }
+  .md-team span { font-size: 12.5px; font-weight: 800; line-height: 1.2; }
+  .md-score-big { font-size: 28px; font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .md-stat-row { margin-bottom: 11px; }
+  .md-stat-labels {
+    display: flex; justify-content: space-between; font-size: 12px; font-weight: 700;
+    margin-bottom: 4px; font-variant-numeric: tabular-nums;
+  }
+  .md-stat-bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; height: 7px; }
+  .md-bar-l { background: rgba(255,255,255,.10); border-radius: 99px; overflow: hidden; display: flex; justify-content: flex-end; }
+  .md-bar-r { background: rgba(255,255,255,.10); border-radius: 99px; overflow: hidden; display: flex; justify-content: flex-start; }
+  .md-bar-l i { display: block; height: 100%; background: var(--green); border-radius: 99px; }
+  .md-bar-r i { display: block; height: 100%; background: #0a84ff; border-radius: 99px; }
+  .md-inc-row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 6px;
+    border-bottom: 1px solid rgba(255,255,255,.05); font-size: 12.5px;
+  }
+  .md-inc-row.away { flex-direction: row-reverse; text-align: right; }
+  .md-inc-min { font-size: 11px; font-weight: 800; color: var(--muted); min-width: 30px; font-variant-numeric: tabular-nums; }
+  .md-lu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; }
+  .md-lu-row { display: flex; gap: 6px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.05); align-items: center; }
+  .md-lu-num { font-size: 10.5px; font-weight: 800; color: var(--muted); min-width: 20px; text-align: right; font-variant-numeric: tabular-nums; }
+  @media (max-width: 520px) {
+    .ls-table th.hide-sm, .ls-table td.hide-sm { display: none; }
+    .md-lu-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -2463,6 +2582,32 @@
       </div>
       <div class="muted" style="margin-bottom:12px">Premi una fonte per aprire direttamente il player originale (con tutto schermo nativo e senza blocchi):</div>
       <div id="streamSourcesBar" style="display:flex;flex-direction:column;gap:8px"></div>
+    </div>
+  </div>
+
+  <!-- MODALE DETTAGLIO PARTITA (Statistiche, Marcatori, Formazioni) -->
+  <div class="modal-bg" id="matchDetailModal" onclick="if(event.target===this)closeMatchDetailModal()">
+    <div class="modal-card" style="max-width:520px;max-height:min(86dvh,740px);overflow-y:auto">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+        <span class="pill" id="mdLeaguePill" style="font-size:11px">Match</span>
+        <button class="btn sec" style="width:30px;height:30px;padding:0;border-radius:50%" onclick="closeMatchDetailModal()">✕</button>
+      </div>
+      <div class="md-scoreboard">
+        <div class="md-team" id="mdHomeTeam"></div>
+        <div>
+          <div class="md-score-big" id="mdScoreBig">- : -</div>
+          <div class="muted" id="mdStatusSub" style="font-size:11px;margin-top:2px"></div>
+        </div>
+        <div class="md-team" id="mdAwayTeam"></div>
+      </div>
+      <div class="sfx-seg" id="mdTabs" style="margin-bottom:12px">
+        <button class="sfx-seg-btn active" data-mdtab="stats" onclick="openMdTab('stats', this)">📊 Statistiche</button>
+        <button class="sfx-seg-btn" data-mdtab="events" onclick="openMdTab('events', this)">⚽ Cronologia</button>
+        <button class="sfx-seg-btn" data-mdtab="lineups" onclick="openMdTab('lineups', this)">👥 Formazioni</button>
+      </div>
+      <div id="mdTabStats"></div>
+      <div id="mdTabEvents" style="display:none"></div>
+      <div id="mdTabLineups" style="display:none"></div>
     </div>
   </div>
 
@@ -2955,17 +3100,59 @@
       </div>
     </div>
 
-    <!-- APP: DIRETTA SPORT -->
+    <!-- APP: DIRETTA SPORT (Live Scores, Loghi Squadre, Statistiche, Classifiche & Streaming) -->
     <div class="screen" id="screen-sport">
-      <div class="sec-title">🏆 Diretta Sport</div>
-      <div class="search-box">
-        <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
-        <button class="btn" onclick="followTeam()">Segui</button>
+      <div class="ls-header">
+        <div>
+          <h1>Diretta Sport</h1>
+          <div class="muted" style="font-size:12px">Risultati in diretta, loghi squadre, statistiche &amp; classifiche</div>
+        </div>
+        <button class="btn sec" style="border-radius:99px;padding:7px 12px;font-size:12px" onclick="refreshCurrentSportView()">↻ Aggiorna</button>
       </div>
-      <div class="chips" id="sportCatChips" style="margin-bottom:10px"></div>
-      <div class="sport-grid">
-        <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
-        <div class="card"><h3>📅 Palinsesto di Stasera</h3><div id="matchesList" class="muted">Caricamento...</div></div>
+
+      <div class="sfx-seg" id="sportMainTabs" style="margin-bottom:12px">
+        <button class="sfx-seg-btn active" data-stab="scores" onclick="openSportTab('scores', this)">⚡ Risultati Live</button>
+        <button class="sfx-seg-btn" data-stab="standings" onclick="openSportTab('standings', this)">🏆 Classifiche</button>
+        <button class="sfx-seg-btn" data-stab="stream" onclick="openSportTab('stream', this)">📺 Streaming</button>
+      </div>
+
+      <!-- TAB 1: RISULTATI LIVE & STATISTICHE -->
+      <div class="ls-pane active" id="sportPaneScores">
+        <div class="chips" style="margin-bottom:8px;padding-bottom:2px">
+          <button class="chip active" id="lsSportSoccer" onclick="setLsSport('soccer')">⚽ Calcio</button>
+          <button class="chip" id="lsSportBasket" onclick="setLsSport('basketball')">🏀 Basket</button>
+          <button class="chip" id="lsDayPrev" onclick="setLsDay(-1)">Ieri</button>
+          <button class="chip active" id="lsDayToday" onclick="setLsDay(0)">Oggi</button>
+          <button class="chip" id="lsDayNext" onclick="setLsDay(1)">Domani</button>
+          <button class="chip" id="lsLiveToggle" onclick="toggleLsLiveOnly()">🔴 Solo Live</button>
+        </div>
+        <div id="lsScoresOut"><div class="card"><div class="skel"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:60%"></div></div></div>
+      </div>
+
+      <!-- TAB 2: CLASSIFICHE COMPLETE CON LOGHI -->
+      <div class="ls-pane" id="sportPaneStandings">
+        <div class="chips" id="lsLeagueChips" style="margin-bottom:10px;padding-bottom:2px">
+          <button class="chip active" onclick="loadLsStandings('serie-a', this)">🇮🇹 Serie A</button>
+          <button class="chip" onclick="loadLsStandings('premier-league', this)">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier</button>
+          <button class="chip" onclick="loadLsStandings('laliga', this)">🇪🇸 La Liga</button>
+          <button class="chip" onclick="loadLsStandings('bundesliga', this)">🇩🇪 Bundesliga</button>
+          <button class="chip" onclick="loadLsStandings('ligue-1', this)">🇫🇷 Ligue 1</button>
+          <button class="chip" onclick="loadLsStandings('serie-b', this)">🇮🇹 Serie B</button>
+        </div>
+        <div class="card" style="padding:8px 6px" id="lsStandingsOut"><div class="skel" style="margin:12px"></div></div>
+      </div>
+
+      <!-- TAB 3: STREAMING LIVE & SQUADRE SEGUITE -->
+      <div class="ls-pane" id="sportPaneStream">
+        <div class="search-box">
+          <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
+          <button class="btn" onclick="followTeam()">Segui</button>
+        </div>
+        <div class="chips" id="sportCatChips" style="margin-bottom:10px"></div>
+        <div class="sport-grid">
+          <div class="card"><h3>🔔 Squadre Seguite</h3><div id="followedList" class="muted">Nessuna.</div></div>
+          <div class="card"><h3>📅 Palinsesto Streaming</h3><div id="matchesList" class="muted">Caricamento...</div></div>
+        </div>
       </div>
     </div>
 
@@ -4440,11 +4627,17 @@ function renderSportsList() {
     cats.map(c => `<button class="chip ${_selectedSportCat===c?'active':''}" onclick="selectSportCategory('${escAttr(c)}')">${c} (${counts[c]})</button>`).join('');
 
   const renderRow = (m) => {
+    const hLogo = m.home_logo ? `<img class="ls-logo" src="${escAttr(m.home_logo)}" alt="" onerror="this.style.display='none'">` : '';
+    const aLogo = m.away_logo ? `<img class="ls-logo" src="${escAttr(m.away_logo)}" alt="" onerror="this.style.display='none'">` : '';
+    const scoreBadge = m.score ? `<span class="pill" style="color:var(--green);margin-right:4px;font-variant-numeric:tabular-nums">${_esc(m.score)}</span>` : '';
     const rightEl = (m.is_live && m.url)
       ? `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>`
-      : `<span class="pill" style="flex-shrink:0">${m.status || 'In arrivo'}</span>`;
+      : `<span class="pill" style="flex-shrink:0">${_esc(m.status || 'In arrivo')}</span>`;
     return `<div class="row-item">
-      <span style="flex:1;min-width:0"><b>${m.title}</b><br><small class="muted">${m.league}${m.is_live && m.status ? ' • ' + m.status : ''}</small></span>
+      <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
+        ${hLogo || aLogo ? `<span style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0">${hLogo}${aLogo}</span>` : ''}
+        <span style="min-width:0"><b>${_esc(m.title)}</b><br><small class="muted">${scoreBadge}${_esc(m.league)}${m.is_live && m.status ? ' • ' + _esc(m.status) : ''}</small></span>
+      </div>
       ${rightEl}
     </div>`;
   };
@@ -4458,13 +4651,203 @@ function renderSportsList() {
   `).join('');
 }
 
-async function loadSports() {
+// === DIRETTA SPORT: Risultati Live, Loghi Squadre, Statistiche & Classifiche ===
+let _lsSport = 'soccer';
+let _lsDayOffset = 0;
+let _lsLiveOnly = false;
+let _lsLeague = 'serie-a';
+let _lsPollTimer = null;
+
+function _lsLogoTag(url, name, cls) {
+  if (url) return `<img class="${cls || 'ls-logo'}" src="${escAttr(url)}" alt="" loading="lazy" onerror="this.outerHTML='<span class=\\'ls-logo-fb\\'>${_esc((name||'S').charAt(0).toUpperCase())}</span>'">`;
+  return `<span class="ls-logo-fb">${_esc((name || 'S').charAt(0).toUpperCase())}</span>`;
+}
+function _lsDateStr(offsetDays) {
+  const d = new Date();
+  d.setDate(d.getDate() + (offsetDays || 0));
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}${m}${day}`;
+}
+function openSportTab(tab, btnEl) {
+  document.querySelectorAll('#sportMainTabs .sfx-seg-btn').forEach(b => b.classList.toggle('active', btnEl ? b === btnEl : b.dataset.stab === tab));
+  document.getElementById('sportPaneScores').classList.toggle('active', tab === 'scores');
+  document.getElementById('sportPaneStandings').classList.toggle('active', tab === 'standings');
+  document.getElementById('sportPaneStream').classList.toggle('active', tab === 'stream');
+  if (tab === 'scores') loadLsScores();
+  if (tab === 'standings') loadLsStandings(_lsLeague);
+  if (tab === 'stream') loadSportsStreamOnly();
+}
+function setLsSport(sp) {
+  _lsSport = sp;
+  document.getElementById('lsSportSoccer').classList.toggle('active', sp === 'soccer');
+  document.getElementById('lsSportBasket').classList.toggle('active', sp === 'basketball');
+  loadLsScores();
+}
+function setLsDay(off) {
+  _lsDayOffset = off;
+  _lsLiveOnly = false;
+  document.getElementById('lsLiveToggle').classList.remove('active');
+  document.getElementById('lsDayPrev').classList.toggle('active', off === -1);
+  document.getElementById('lsDayToday').classList.toggle('active', off === 0);
+  document.getElementById('lsDayNext').classList.toggle('active', off === 1);
+  loadLsScores();
+}
+function toggleLsLiveOnly() {
+  _lsLiveOnly = !_lsLiveOnly;
+  document.getElementById('lsLiveToggle').classList.toggle('active', _lsLiveOnly);
+  loadLsScores();
+}
+function refreshCurrentSportView() {
+  if (document.getElementById('sportPaneStandings').classList.contains('active')) loadLsStandings(_lsLeague);
+  else if (document.getElementById('sportPaneStream').classList.contains('active')) loadSportsStreamOnly();
+  else loadLsScores();
+}
+async function loadLsScores() {
+  const out = document.getElementById('lsScoresOut');
+  if (!out) return;
+  const ds = _lsDateStr(_lsDayOffset);
+  const r = await api(`/api/sports/scores?sport=${encodeURIComponent(_lsSport)}&date=${ds}&live_only=${_lsLiveOnly ? 1 : 0}`);
+  const stages = (r && r.stages) || [];
+  const lvBtn = document.getElementById('lsLiveToggle');
+  if (lvBtn) lvBtn.textContent = r && r.live_count > 0 ? `🔴 Live (${r.live_count})` : '🔴 Solo Live';
+  if (!stages.length) {
+    out.innerHTML = `<div class="empty-state"><div class="es-ico">${_lsLiveOnly ? '📺' : '⚽'}</div>${_lsLiveOnly ? 'Nessuna partita in diretta proprio ora.' : 'Nessuna partita trovata per questa data.'}</div>`;
+    return;
+  }
+  out.innerHTML = stages.map(st => {
+    const rows = st.matches.map(m => {
+      const stCls = m.is_live ? 'ls-status live' : (m.is_finished ? 'ls-status fin' : 'ls-status');
+      const hw = m.home_score !== '' && m.away_score !== '' && Number(m.home_score) > Number(m.away_score);
+      const aw = m.home_score !== '' && m.away_score !== '' && Number(m.away_score) > Number(m.home_score);
+      const payload = escAttr(JSON.stringify({
+        eid: m.eid, sport: m.sport, league: m.league,
+        home: m.home, away: m.away, home_logo: m.home_logo, away_logo: m.away_logo,
+        score: m.score || '- : -', status: m.status, quarters: m.quarters || []
+      }));
+      return `<button class="ls-match-row" onclick="openMatchDetail(this)" data-match="${payload}">
+        <span class="${stCls}">${_esc(m.status)}</span>
+        <span class="ls-teams">
+          <span class="ls-team-line${hw?' win':''}">${_lsLogoTag(m.home_logo, m.home)}<span class="ls-team-name">${_esc(m.home)}</span></span>
+          <span class="ls-team-line${aw?' win':''}">${_lsLogoTag(m.away_logo, m.away)}<span class="ls-team-name">${_esc(m.away)}</span></span>
+        </span>
+        <span class="ls-scores${m.is_live?' live':''}"><span>${m.home_score!==''?_esc(m.home_score):'-'}</span><span>${m.away_score!==''?_esc(m.away_score):'-'}</span></span>
+      </button>`;
+    }).join('');
+    return `<div class="ls-stage-card">
+      <div class="ls-stage-head"><span>${_esc(st.title)}</span><span class="muted">${st.live_count > 0 ? `<span class="live-badge-pulse">● ${st.live_count}</span>` : `${st.matches.length}`}</span></div>
+      ${rows}
+    </div>`;
+  }).join('');
+}
+async function loadLsStandings(league, btnEl) {
+  _lsLeague = league || 'serie-a';
+  if (btnEl) {
+    document.querySelectorAll('#lsLeagueChips .chip').forEach(c => c.classList.remove('active'));
+    btnEl.classList.add('active');
+  }
+  const out = document.getElementById('lsStandingsOut');
+  if (!out) return;
+  out.innerHTML = '<div class="skel" style="margin:12px"></div><div class="skel" style="margin:12px;width:85%"></div>';
+  const r = await api('/api/sports/standings?league=' + encodeURIComponent(_lsLeague));
+  const rows = (r && r.rows) || [];
+  if (!rows.length) {
+    out.innerHTML = '<div class="empty-state" style="margin:10px">Classifica non disponibile al momento.</div>';
+    return;
+  }
+  const z = r.zones || { ucl: 4, uel: 6, rel: 18 };
+  const body = rows.map(t => {
+    const rCls = t.rank <= z.ucl ? 'ucl' : (t.rank <= z.uel ? 'uel' : (t.rank >= z.rel ? 'rel' : ''));
+    return `<tr>
+      <td><span class="ls-rank-dot ${rCls}">${t.rank}</span></td>
+      <td class="tm"><div class="ls-team-cell">${_lsLogoTag(t.logo, t.team)}<span>${_esc(t.team)}</span></div></td>
+      <td>${t.played}</td>
+      <td class="hide-sm">${t.won}</td>
+      <td class="hide-sm">${t.drawn}</td>
+      <td class="hide-sm">${t.lost}</td>
+      <td>${t.gd > 0 ? '+' + t.gd : t.gd}</td>
+      <td style="font-weight:900;color:var(--green)">${t.pts}</td>
+    </tr>`;
+  }).join('');
+  out.innerHTML = `<div class="ls-table-wrap"><table class="ls-table">
+    <thead><tr><th>#</th><th class="tm">Squadra</th><th>PG</th><th class="hide-sm">V</th><th class="hide-sm">N</th><th class="hide-sm">P</th><th>DR</th><th>PT</th></tr></thead>
+    <tbody>${body}</tbody>
+  </table></div>`;
+}
+function openMdTab(tab, btnEl) {
+  document.querySelectorAll('#mdTabs .sfx-seg-btn').forEach(b => b.classList.toggle('active', btnEl ? b === btnEl : b.dataset.mdtab === tab));
+  document.getElementById('mdTabStats').style.display = tab === 'stats' ? 'block' : 'none';
+  document.getElementById('mdTabEvents').style.display = tab === 'events' ? 'block' : 'none';
+  document.getElementById('mdTabLineups').style.display = tab === 'lineups' ? 'block' : 'none';
+}
+function closeMatchDetailModal() { document.getElementById('matchDetailModal').classList.remove('open'); }
+async function openMatchDetail(btnEl) {
+  const m = JSON.parse(btnEl.getAttribute('data-match') || '{}');
+  document.getElementById('mdLeaguePill').textContent = m.league || 'Match';
+  document.getElementById('mdHomeTeam').innerHTML = `${m.home_logo ? `<img src="${escAttr(m.home_logo)}" alt="">` : '<span class="ls-logo-fb" style="width:42px;height:42px;font-size:18px">'+_esc((m.home||'C').charAt(0))+'</span>'}<span>${_esc(m.home)}</span>`;
+  document.getElementById('mdAwayTeam').innerHTML = `${m.away_logo ? `<img src="${escAttr(m.away_logo)}" alt="">` : '<span class="ls-logo-fb" style="width:42px;height:42px;font-size:18px">'+_esc((m.away||'O').charAt(0))+'</span>'}<span>${_esc(m.away)}</span>`;
+  document.getElementById('mdScoreBig').textContent = m.score || '- : -';
+  document.getElementById('mdStatusSub').textContent = m.status || '';
+  document.getElementById('mdTabStats').innerHTML = '<div class="skel"></div><div class="skel" style="width:80%"></div>';
+  document.getElementById('mdTabEvents').innerHTML = '<div class="skel"></div>';
+  document.getElementById('mdTabLineups').innerHTML = '<div class="skel"></div>';
+  openMdTab('stats');
+  document.getElementById('matchDetailModal').classList.add('open');
+
+  const r = await api(`/api/sports/match?sport=${encodeURIComponent(m.sport || 'soccer')}&eid=${encodeURIComponent(m.eid || '')}`);
+  const stBox = document.getElementById('mdTabStats');
+  const stats = (r && r.stats) || [];
+  let qHtml = '';
+  if (m.quarters && m.quarters.length) {
+    qHtml = `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:12px">${m.quarters.map(q => `<span class="pill">${_esc(q.label)}: <b>${_esc(q.home)}-${_esc(q.away)}</b></span>`).join('')}</div>`;
+  }
+  stBox.innerHTML = qHtml + (stats.length
+    ? stats.map(s => `<div class="md-stat-row">
+        <div class="md-stat-labels"><span>${_esc(s.home)}</span><span class="muted">${_esc(s.label)}</span><span>${_esc(s.away)}</span></div>
+        <div class="md-stat-bars"><div class="md-bar-l"><i style="width:${s.home_pct}%"></i></div><div class="md-bar-r"><i style="width:${100 - s.home_pct}%"></i></div></div>
+      </div>`).join('')
+    : '<div class="empty-state">Statistiche live non ancora disponibili per questa gara.</div>');
+
+  const evBox = document.getElementById('mdTabEvents');
+  const incs = ((r && r.incidents) || {});
+  const evs = incs.events || [];
+  const htBadge = incs.halftime ? `<div style="text-align:center;margin-bottom:8px"><span class="pill">Primo tempo: <b>${_esc(incs.halftime)}</b></span></div>` : '';
+  evBox.innerHTML = htBadge + (evs.length
+    ? evs.map(e => `<div class="md-inc-row ${e.team===2?'away':''}">
+        <span class="md-inc-min">${_esc(e.min)}</span>
+        <span>${_esc(e.icon)}</span>
+        <span style="flex:1;min-width:0"><b>${_esc(e.player)}</b>${e.score ? ` <small class="muted">(${_esc(e.score)})</small>` : ''}</span>
+      </div>`).join('')
+    : '<div class="empty-state">Nessun evento registrato finora.</div>');
+
+  const luBox = document.getElementById('mdTabLineups');
+  const lu = (r && r.lineups) || { home: [], away: [] };
+  if (!(lu.home || []).length && !(lu.away || []).length) {
+    luBox.innerHTML = '<div class="empty-state">Formazioni non ancora ufficiali.</div>';
+  } else {
+    const col = (arr, title) => `<div><div style="font-weight:800;margin-bottom:6px;color:var(--green)">${_esc(title)}</div>${(arr||[]).map(p => `<div class="md-lu-row"><span class="md-lu-num">${_esc(p.num||'-')}</span><span style="flex:1">${_esc(p.name)}</span></div>`).join('')}</div>`;
+    luBox.innerHTML = `<div class="md-lu-grid">${col(lu.home, m.home)}${col(lu.away, m.away)}</div>`;
+  }
+}
+
+async function loadSportsStreamOnly() {
   const r = await api('/api/sports');
   document.getElementById('followedList').innerHTML = (r.followed||[]).length
     ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
     : 'Nessuna squadra seguita.';
   _allSportMatches = r.matches || [];
   renderSportsList();
+}
+async function loadSports() {
+  loadLsScores();
+  loadSportsStreamOnly();
+  clearInterval(_lsPollTimer);
+  _lsPollTimer = setInterval(() => {
+    const scr = document.getElementById('screen-sport');
+    if (!scr || !scr.classList.contains('active')) { clearInterval(_lsPollTimer); _lsPollTimer = null; return; }
+    if (document.getElementById('sportPaneScores').classList.contains('active')) loadLsScores();
+  }, 30000);
 }
 async function followTeam() {
   const inp = document.getElementById('teamInput');
