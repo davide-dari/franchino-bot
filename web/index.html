@@ -583,9 +583,25 @@
 
   /* === APPLE-STYLE HOME & SOUNDBOARD POLISH === */
   .home-hero-greet {
-    display: flex; align-items: flex-end; justify-content: space-between;
-    gap: 12px; padding: 4px 2px 14px; flex-wrap: wrap;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 4px 2px 14px; flex-wrap: nowrap;
   }
+  .home-hero-greet > div { flex: 1; min-width: 0; }
+  .home-profile-btn {
+    width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+    padding: 0; border: 1.5px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.08); color: var(--text);
+    display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; overflow: hidden; font-size: 16px; font-weight: 800;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 6px 18px rgba(0,0,0,.32);
+    transition: transform .15s var(--ease-spring), border-color .15s ease;
+  }
+  .home-profile-btn:active { transform: scale(.92); }
+  #homeProfileAvatar { width: 100%; height: 100%; display: inline-flex; align-items: center; justify-content: center; }
+  .home-profile-btn.discord-auth { border-color: #30d158; box-shadow: 0 0 0 2px rgba(48,209,88,.22), 0 6px 18px rgba(0,0,0,.32); }
+  html[data-theme="light"] .home-profile-btn { background: rgba(0,0,0,.05); border-color: rgba(0,0,0,.12); }
+  @media (min-width: 900px) { .home-profile-btn { display: none; } }
   .home-hero-greet h1 {
     margin: 0; font-size: clamp(24px, 3vw, 32px); font-weight: 800;
     letter-spacing: -.035em; line-height: 1.08;
@@ -1097,7 +1113,7 @@
     background: rgba(16,16,21,.86);
     border-top: 1px solid var(--border);
     backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
-    grid-template-columns: repeat(5, 1fr); gap: 2px;
+    grid-template-columns: repeat(4, 1fr); gap: 2px;
   }
   .mobile-tab {
     background: none; border: none; color: rgba(235,235,245,.58);
@@ -2446,6 +2462,9 @@
           <h1 id="homeGreetTitle">Ciao</h1>
           <p class="home-sub" id="homeGreetSub">Controllo vocale, musica e community in un unico posto.</p>
         </div>
+        <button class="home-profile-btn" id="homeProfileBtn" onclick="openUserModal()" title="Profilo Discord & Tema" aria-label="Profilo">
+          <span id="homeProfileAvatar">👤</span>
+        </button>
       </div>
 
       <div class="vc-bar" id="voiceMembersBar">
@@ -3294,7 +3313,6 @@
     <button class="mobile-tab" data-app="music" onclick="openApp('music')"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Musica</span></button>
     <button class="mobile-tab" data-app="citofono" onclick="openApp('citofono')"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Citofono</span><span class="nav-unread-badge mob" id="mobCitoBadge"></span></button>
     <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg><span>Diretta</span></button>
-    <button class="mobile-tab" id="mobileProfileTab" data-app="profile" onclick="openUserModal()"><span class="mobile-tab-avatar" id="mobileTabAvatar">👤</span><span id="mobileTabName">Profilo</span></button>
   </nav>
 </div>
 
@@ -3381,6 +3399,10 @@ function renderUserPill() {
   if (nameEl) nameEl.textContent = u.user_name || 'Profilo';
   if (pill) pill.classList.toggle('discord-auth', u.auth_provider === 'discord');
   if (avEl) avEl.innerHTML = avHtml;
+  const hBtn = document.getElementById('homeProfileBtn');
+  const hAv = document.getElementById('homeProfileAvatar');
+  if (hBtn) hBtn.classList.toggle('discord-auth', u.auth_provider === 'discord');
+  if (hAv) hAv.innerHTML = avHtml;
   const mTab = document.getElementById('mobileProfileTab');
   const mAv = document.getElementById('mobileTabAvatar');
   const mNm = document.getElementById('mobileTabName');
