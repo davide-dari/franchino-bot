@@ -68,7 +68,8 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r_idx.status, 200)
             html = await r_idx.text()
             self.assertIn("Franchino", html)
-            self.assertIn("app-grid", html)
+            self.assertIn("ai-shell", html)
+            self.assertNotIn("App di Franchino", html)
             self.assertIn("sidebar", html)
             self.assertIn("music-layout", html)
             self.assertIn("stream-btn", html)
@@ -268,7 +269,7 @@ class TestWebPwaPinAndOpenGraph(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(r.status, 401)
                 page = await r.text()
                 self.assertIn("PIN", page)
-                self.assertNotIn("app-grid", page)
+                self.assertNotIn("ai-shell", page)
 
                 r_api = await client.get("/api/state")
                 self.assertEqual(r_api.status, 401)
@@ -285,7 +286,7 @@ class TestWebPwaPinAndOpenGraph(unittest.IsolatedAsyncioTestCase):
                 r_home = await client.get("/")
                 self.assertEqual(r_home.status, 200)
                 home = await r_home.text()
-                self.assertIn("app-grid", home)
+                self.assertIn("ai-shell", home)
 
                 # gli asset PWA restano pubblici (servono anche alla pagina di login)
                 r_man = await client.get("/manifest.webmanifest")

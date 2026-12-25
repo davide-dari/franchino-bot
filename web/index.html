@@ -665,24 +665,40 @@
 
   #screen-home .ai-shell {
     background:
-      radial-gradient(600px 220px at 50% -40px, rgba(48,209,88,.11), transparent 70%),
-      radial-gradient(500px 240px at 100% 0%, rgba(10,132,255,.10), transparent 70%),
+      radial-gradient(640px 260px at 50% -30px, rgba(var(--accent-rgb),.16), transparent 70%),
+      radial-gradient(520px 260px at 100% 0%, rgba(10,132,255,.12), transparent 70%),
       rgba(22,22,26,.78);
     border: 1px solid rgba(255,255,255,.10);
     border-radius: 26px;
     backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px);
     box-shadow: 0 22px 52px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.09);
     overflow: hidden;
+    min-height: clamp(440px, 64dvh, 660px);
+    margin-bottom: 14px;
   }
   #screen-home .ai-head {
     background: rgba(255,255,255,.025);
     border-bottom: 1px solid rgba(255,255,255,.07);
-    padding: 13px 16px;
+    padding: 14px 18px;
+  }
+  #screen-home .ai-head .brand-logo {
+    width: 42px; height: 42px; border-radius: 13px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    border: 1px solid rgba(255,255,255,.16);
+  }
+  #screen-home .ai-welcome {
+    padding: 28px 14px 20px;
   }
   #screen-home .ai-welcome img {
-    width: 72px; height: 72px;
-    border: 2px solid rgba(255,255,255,.18);
-    box-shadow: 0 10px 34px rgba(48,209,88,.24), 0 0 0 6px rgba(255,255,255,.03);
+    width: 112px; height: 112px;
+    border: 2.5px solid rgba(255,255,255,.22);
+    margin-bottom: 14px;
+    box-shadow: 0 14px 44px rgba(var(--accent-rgb),.32), 0 0 0 8px rgba(255,255,255,.04);
+  }
+  @media (min-width: 900px) {
+    #screen-home .ai-welcome img {
+      width: 124px; height: 124px;
+    }
   }
   #screen-home .ai-composer {
     background: rgba(16,16,20,.72);
@@ -1317,9 +1333,9 @@
   <div class="toast" id="toast"></div>
 
   <div class="viewport">
-    <!-- HOME SCREEN (Apple-style Bento Dashboard + Franchino AI) -->
+    <!-- HOME SCREEN (Franchino AI in cima + stato stanza vocale) -->
     <div class="screen active" id="screen-home">
-      <div class="home-hero-greet">
+      <div class="home-hero-greet" style="padding-bottom:10px">
         <div>
           <h1 id="homeGreetTitle">Ciao</h1>
           <p class="home-sub" id="homeGreetSub">Controllo vocale, musica e community in un unico posto.</p>
@@ -1328,23 +1344,6 @@
           <span class="home-live-dot"></span>
           <span id="homeLiveText">Offline</span>
         </div>
-      </div>
-
-      <div class="home-bento-card">
-        <div class="home-section-kicker">App di Franchino</div>
-        <div class="app-grid">
-          <button class="app-tile" onclick="openApp('music')"><div class="app-icon g-music">🎧</div><span class="app-label">Musica</span></button>
-          <button class="app-tile" onclick="openApp('sfx')"><div class="app-icon g-sfx">🔊</div><span class="app-label">Soundboard</span></button>
-          <button class="app-tile" onclick="openApp('sport')"><div class="app-icon g-sport">⚽</div><span class="app-label">Sport Live</span></button>
-          <button class="app-tile" onclick="openApp('quiz')"><div class="app-icon g-quiz">🎮</div><span class="app-label">Quiz Live</span></button>
-          <button class="app-tile" onclick="openApp('intro')"><div class="app-icon g-intro">🎙️</div><span class="app-label">Intro Vocali</span></button>
-          <button class="app-tile" onclick="openApp('uo')"><div class="app-icon g-uo" style="background:linear-gradient(135deg,#2a2117,#14110c);padding:10px"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:100%;height:100%;object-fit:contain"></div><span class="app-label">UO Outlands</span></button>
-        </div>
-      </div>
-
-      <div class="vc-bar" id="voiceMembersBar">
-        <span class="muted" style="font-size:12px">🎧 In vocale:</span>
-        <span class="muted" style="font-size:12px">Nessuno connesso</span>
       </div>
 
       <div class="ai-shell">
@@ -1420,6 +1419,11 @@
           <button class="mic-btn" id="aiMicBtn" onclick="toggleAiMic()" title="Parla col microfono">🎤</button>
           <button class="btn" style="border-radius:50%;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px" onclick="askFranchino()" title="Invia">➤</button>
         </div>
+      </div>
+
+      <div class="vc-bar" id="voiceMembersBar">
+        <span class="muted" style="font-size:12px">🎧 In vocale:</span>
+        <span class="muted" style="font-size:12px">Nessuno connesso</span>
       </div>
     </div>
 
