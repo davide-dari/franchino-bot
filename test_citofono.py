@@ -63,7 +63,8 @@ class TestCitofonoAndMemberActions(unittest.IsolatedAsyncioTestCase):
         bot, pm, player, member = self._make_mock()
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(citofono, "CITOFONO_DIR", tmp), \
-                 patch.object(citofono, "CITOFONO_INDEX", os.path.join(tmp, "index.json")):
+                 patch.object(citofono, "CITOFONO_INDEX", os.path.join(tmp, "index.json")), \
+                 patch.object(citofono, "CITOFONO_READS", os.path.join(tmp, "reads.json")):
                 app = create_web_app(bot, pm)
                 async with TestClient(TestServer(app)) as client:
                     # 1. /api/state include voice_channels
@@ -83,6 +84,44 @@ class TestCitofonoAndMemberActions(unittest.IsolatedAsyncioTestCase):
                     msgs = (await (await client.get("/api/citofono/messages")).json())["messages"]
                     self.assertEqual(len(msgs), 1)
                     self.assertEqual(msgs[0]["text"], "Arrivo tra 5 minuti!")
+
+                    # 2b. Conversazioni WhatsApp/Telegram + unread counts + thread cronologico
+                    convs_res = await (await client.get("/api/citofono/conversations?user_id=111")).json()
+                    self.assertTrue(convs_res["ok"])
+                    self.assertGreaterEqual(len(convs_res["conversations"]), 1)
+                    self.assertEqual(convs_res["conversations"][0]["peer_id"], "channel")
+                    self.assertEqual(convs_res["conversations"][0]["unread"], 1)
+                    self.assertEqual(convs_res["total_unread"], 1)
+
+                    thr_ch = await (await client.get("/api/citofono/thread?peer_id=channel&user_id=111")).json()
+                    self.assertTrue(thr_ch["ok"])
+                    self.assertEqual(len(thr_ch["messages"]), 1)
+
+                    convs_after = await (await client.get("/api/citofono/conversations?user_id=111")).json()
+                    self.assertEqual(convs_after["total_unread"], 0)
+
+                    # 2c. Suono interattivo in chat privata + mark_read
+                    rsfx = await (await client.post("/api/citofono/send_sfx", json={
+                        "key": "airhorn",
+                        "label": "Clacson",
+                        "emoji": "📯",
+                        "target": "111",
+                        "user_id": "10",
+                        "user_name": "Davide",
+                    })).json()
+                    self.assertTrue(rsfx["ok"])
+                    self.assertEqual(rsfx["entry"]["kind"], "sfx")
+                    self.assertTrue(rsfx["entry"]["conversation_id"].startswith("dm:"))
+
+                    thr_dm = await (await client.get("/api/citofono/thread?peer_id=111&user_id=10")).json()
+                    self.assertEqual(len(thr_dm["messages"]), 1)
+                    self.assertEqual(thr_dm["messages"][0]["kind"], "sfx")
+
+                    rmr = await (await client.post("/api/citofono/mark_read", json={
+                        "user_id": "111", "peer_id": "10",
+                    })).json()
+                    self.assertTrue(rmr["ok"])
+                    await client.post("/api/citofono/delete", json={"id": rsfx["entry"]["id"]})
 
                     # 3. Citofono vocale upload + serve + delete
                     form = FormData()
@@ -112,13 +151,15 @@ class TestCitofonoAndMemberActions(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(rmv["channel_name"], "AFK")
                     member.move_to.assert_awaited_once()
 
-                    # 5. HTML markers (hub Citofono + Suoni unificato)
+                    # 5. HTML markers (hub Citofono WhatsApp/Telegram + Suoni unificato)
                     html = await (await client.get("/")).text()
                     for marker in (
                         "screen-citofono", "citoMainTabs", "citoPaneMessages", "citoPaneSounds",
                         "citoTargetsStrip", "citoQuickSfx", "citoRecBtn", "sfxTabs",
                         "sfxCustomSection", "sfxBaseSection", "memberActionModal",
                         "_discordVoiceIcon", "citoMessagesList",
+                        "wa-shell", "waConvList", "waThreadStream", "citoSmartBtn",
+                        "sideCitoBadge", "mobCitoBadge",
                     ):
                         self.assertIn(marker, html)
                     self.assertNotIn('id="screen-sfx"', html)
