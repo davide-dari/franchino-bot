@@ -399,11 +399,17 @@ class TestWebExtras(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(rpdel.status, 200)
                     self.assertEqual(len((await rpdel.json())["polls"]), 0)
 
-                    # 6. HTML contiene le nuove sezioni (Sondaggi integrato in Franchino AI, non standalone)
+                    # 6. HTML contiene le nuove sezioni (Intro spostato in Profilo, Quiz setup, Arena Live)
                     html = await (await client.get("/")).text()
-                    for marker in ("voiceMembersBar", "screen-quiz", "screen-intro", "serverPlaylistsOut", "mktAlertsOut", "quizVoiceBadge", "appendPollComposerInAi"):
+                    for marker in ("voiceMembersBar", "screen-quiz", "quizSetupBox", "Arena Live", "serverPlaylistsOut", "mktAlertsOut", "quizVoiceBadge", "appendPollComposerInAi", "greetVoiceMember"):
                         self.assertIn(marker, html)
                     self.assertNotIn('id="screen-polls"', html)
+                    self.assertNotIn('id="screen-intro"', html)
+
+                    # 6b. Saluto vocale rapido dalla console utenti connessi
+                    r_gr = await client.post("/api/voice/greet", json={"name": "Marco", "user_name": "Davide"})
+                    self.assertEqual(r_gr.status, 200)
+                    self.assertTrue((await r_gr.json())["ok"])
 
                     # 7. Richiesta sondaggio via Franchino AI apre il composer inline
                     r_ask = await client.post("/api/ask", json={"text": "Crea un sondaggio per stasera", "speak": False})

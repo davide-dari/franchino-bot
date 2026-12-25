@@ -744,6 +744,27 @@ def register_extra_routes(
     app.router.add_post("/api/uo/market_alerts/delete", api_market_alerts_delete)
     app.router.add_post("/api/uo/market_alerts/check", api_market_alerts_check)
 
+    async def api_voice_greet(request: web.Request):
+        data = await request.json()
+        target = (data.get("name") or "").strip()[:48]
+        sender = (data.get("user_name") or "la dashboard").strip()[:40]
+        if not target:
+            return web.json_response({"ok": False, "error": "Nome utente mancante"}, status=400)
+        _, player = pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        if not player or not getattr(player, "voice_client", None) or not player.voice_client.is_connected():
+            return web.json_response({"ok": False, "error": "Franchino non è in vocale!"}, status=400)
+        await notify_discord(player, f"👋 **{sender}** ha mandato un saluto a **{target}** nel canale vocale!")
+        asyncio.create_task(
+            player.speak_tts(
+                f"Ehi {target}! Un grande saluto da {sender}!",
+                wait=False,
+                interrupt_music=True,
+            )
+        )
+        return web.json_response({"ok": True, "target": target})
+
+    app.router.add_post("/api/voice/greet", api_voice_greet)
+
     app.router.add_get("/api/polls", api_polls_list)
     app.router.add_post("/api/polls/create", api_polls_create)
     app.router.add_post("/api/polls/vote", api_polls_vote)

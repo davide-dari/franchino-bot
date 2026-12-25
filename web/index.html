@@ -1213,9 +1213,7 @@
     <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</button>
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Musica</button>
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg></span>Soundboard</button>
-    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/></svg></span>Sport Live</button>
-    <button class="side-nav" data-app="quiz" onclick="openApp('quiz')"><span class="ni"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 12h4m-2-2v4m6-1h.01M18 11h.01"/></svg></span>Quiz &amp; Giochi</button>
-    <button class="side-nav" data-app="intro" onclick="openApp('intro')"><span class="ni"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></span>Intro Vocali</button>
+    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg></span>Arena Live</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
     <div class="side-voice-card" id="sideVoiceCard">
       <div class="sv-row"><span class="side-voice-dot"></span><span id="sideVoiceTitle">Offline</span></div>
@@ -1330,6 +1328,27 @@
       </details>
 
       <div style="border-top:1px solid var(--border);margin:12px 0;padding-top:12px">
+        <details open>
+          <summary style="cursor:pointer;font-size:12.5px;font-weight:700;margin-bottom:8px">🎙️ Intro Vocali</summary>
+          <div id="introCurrentBox" class="muted" style="margin-bottom:8px;font-size:12px">Caricamento...</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+            <button class="btn" style="padding:6px 10px;font-size:11.5px" onclick="testIntro()">▶ Prova in vocale</button>
+            <button class="btn red" style="padding:6px 10px;font-size:11.5px" onclick="clearIntro()">🗑️ Rimuovi</button>
+          </div>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="introPhraseInput" placeholder="Frase (usa {user} per il nome)" style="font-size:12px;padding:8px 10px">
+            <button class="btn" style="padding:7px 11px;font-size:12px" onclick="saveTextIntro()">Salva</button>
+          </div>
+          <div class="search-box" style="margin-bottom:6px">
+            <button class="btn red" id="introRecBtn" style="padding:7px 10px;font-size:11.5px" onclick="toggleIntroRecord()">🎙️ Registra</button>
+            <input type="file" id="introFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="flex:1;font-size:11px;color:var(--muted)">
+            <button class="btn sec" style="padding:7px 10px;font-size:11.5px" onclick="uploadIntroAudio()">Carica</button>
+          </div>
+          <audio id="introPreview" controls style="display:none;width:100%;height:32px"></audio>
+        </details>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin:12px 0;padding-top:12px">
         <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">🎨 Tema &amp; Colore accento</div>
         <div class="chips" style="margin-bottom:8px">
           <button class="chip" id="modeDarkBtn" onclick="setThemeMode('dark')">🌙 Scuro</button>
@@ -1355,7 +1374,7 @@
       </div>
       <div class="more-sheet-grid">
         <button class="btn sec" onclick="openApp('quiz');document.getElementById('moreSheetModal').classList.remove('open')">🎮 Quiz &amp; Giochi</button>
-        <button class="btn sec" onclick="openApp('intro');document.getElementById('moreSheetModal').classList.remove('open')">🎙️ Intro Vocali</button>
+        <button class="btn sec" onclick="openUserModal();document.getElementById('moreSheetModal').classList.remove('open')">🎙️ Profilo &amp; Intro</button>
         <button class="btn sec" onclick="openApp('uo');document.getElementById('moreSheetModal').classList.remove('open')">⚔️ UO Outlands</button>
         <button class="btn sec" onclick="openNowPlaying();document.getElementById('moreSheetModal').classList.remove('open')">⤢ Now Playing</button>
         <button class="btn sec" onclick="openApp('home');toggleTimersDrawer();document.getElementById('moreSheetModal').classList.remove('open')">⏰ Timer</button>
@@ -1455,6 +1474,7 @@
             <div class="muted" style="margin-bottom:14px">Scrivimi o premi il microfono 🎤 per parlare con me.</div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
               <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
+              <button class="chip" onclick="openApp('quiz')">🎮 Quiz &amp; Giochi</button>
               <button class="chip" onclick="sendAiPrompt('Cosa mi sono perso?')">📝 Cosa mi sono perso?</button>
               <button class="chip" onclick="sendAiPrompt('Crea un sondaggio')">🗳️ Crea sondaggio</button>
               <button class="chip" onclick="sendAiPrompt('Metti un timer di 5 minuti')">⏰ Timer 5 min</button>
@@ -1717,9 +1737,9 @@
       </div>
     </div>
 
-    <!-- APP: SPORT LIVE -->
+    <!-- APP: ARENA LIVE (ex Sport Live) -->
     <div class="screen" id="screen-sport">
-      <div class="sec-title">⚽ Sport Live &amp; Streaming</div>
+      <div class="sec-title">🏆 Arena Live &amp; Dirette</div>
       <div class="search-box">
         <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
         <button class="btn" onclick="followTeam()">Segui</button>
@@ -1916,21 +1936,44 @@
       </div>
 
       <div id="quizModeQuiz">
-        <div class="chips" id="quizCats" style="margin-bottom:12px">
-          <button class="chip active" onclick="loadQuizQuestion('', this)">🎲 Tutti</button>
-          <button class="chip" onclick="loadQuizQuestion('musica', this)">🎵 Musica</button>
-          <button class="chip" onclick="loadQuizQuestion('calcio', this)">⚽ Calcio</button>
-          <button class="chip" onclick="loadQuizQuestion('outlands', this)">⚔️ Outlands</button>
+        <div class="card" id="quizSetupBox">
+          <h3 style="margin:0 0 8px">⚙️ Configura il Quiz</h3>
+          <p class="muted" style="margin:0 0 12px">Scegli categoria e tempo per rispondere, poi premi Inizia: Franchino leggerà la domanda in vocale!</p>
+          <div class="search-box" style="margin-bottom:10px;flex-wrap:wrap">
+            <div style="flex:1;min-width:140px">
+              <div class="muted" style="font-size:11px;margin-bottom:4px">Categoria</div>
+              <select id="quizSetupCat" style="width:100%">
+                <option value="">🎲 Tutte le categorie</option>
+                <option value="musica">🎵 Musica</option>
+                <option value="calcio">⚽ Calcio</option>
+                <option value="outlands">⚔️ UO Outlands</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:140px">
+              <div class="muted" style="font-size:11px;margin-bottom:4px">Tempo per rispondere</div>
+              <select id="quizSetupTime" style="width:100%">
+                <option value="15">⏱️ 15 secondi</option>
+                <option value="30" selected>⏱️ 30 secondi</option>
+                <option value="45">⏱️ 45 secondi</option>
+                <option value="60">⏱️ 60 secondi</option>
+                <option value="0">♾️ Illimitato</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn" style="width:100%;padding:12px;font-size:14.5px" onclick="startQuizGame()">▶ Inizia Quiz</button>
         </div>
-        <div class="card" id="quizCard">
+
+        <div class="card" id="quizCard" style="display:none">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
               <span class="pill" id="quizCatBadge">Quiz</span>
+              <span class="pill" id="quizTimerPill" style="display:none;color:var(--gold)">⏱️ 30s</span>
               <span class="pill" id="quizVoiceBadge" style="display:none;color:var(--green)">🎤 Risposta vocale attiva</span>
             </div>
-            <div style="display:flex;gap:6px">
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button class="btn" style="padding:5px 10px;font-size:11px" onclick="speakQuizQuestion()">🔊 Leggi in vocale</button>
-              <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="loadQuizQuestion(_quizCat)">↻ Nuova domanda</button>
+              <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="loadQuizQuestion(_quizCat)">↻ Prossima</button>
+              <button class="btn sec" style="padding:5px 10px;font-size:11px" onclick="showQuizSetup()">⚙️</button>
             </div>
           </div>
           <h3 id="quizQuestion" style="margin:4px 0 12px;font-size:16px">Caricamento domanda...</h3>
@@ -1987,36 +2030,6 @@
       </div>
     </div>
 
-    <!-- APP: INTRO VOCALI -->
-    <div class="screen" id="screen-intro">
-      <div class="sec-title">🎙️ Intro Vocali</div>
-      <div class="card" style="margin-bottom:12px">
-        <h3>La tua Intro attuale</h3>
-        <div id="introCurrentBox" class="muted">Caricamento...</div>
-        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-          <button class="btn" onclick="testIntro()">▶ Prova in vocale</button>
-          <button class="btn red" onclick="clearIntro()">🗑️ Rimuovi</button>
-        </div>
-      </div>
-      <div class="card" style="margin-bottom:12px">
-        <h3>💬 Intro testuale (lettura vocale)</h3>
-        <div class="search-box">
-          <input type="text" id="introPhraseInput" placeholder="Es. È arrivato {user}, fate largo!">
-          <button class="btn" onclick="saveTextIntro()">Salva</button>
-        </div>
-        <div class="muted" style="font-size:11px">Usa <code>{user}</code> per inserire il tuo nome automaticamente.</div>
-      </div>
-      <div class="card">
-        <h3>🎙️ Intro Audio (registra o carica file)</h3>
-        <div class="search-box" style="margin-bottom:8px">
-          <button class="btn red" id="introRecBtn" onclick="toggleIntroRecord()">🎙️ Registra</button>
-          <input type="file" id="introFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="flex:1;font-size:11px;color:var(--muted)">
-          <button class="btn" onclick="uploadIntroAudio()">Carica</button>
-        </div>
-        <audio id="introPreview" controls style="display:none;width:100%;height:34px"></audio>
-      </div>
-    </div>
-
   </div>
   </div><!-- /.main-col -->
 
@@ -2037,7 +2050,7 @@
     <button class="mobile-tab active" data-app="home" onclick="openApp('home')"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
     <button class="mobile-tab" data-app="music" onclick="openApp('music')"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Musica</span></button>
     <button class="mobile-tab" data-app="sfx" onclick="openApp('sfx')"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>Sound</span></button>
-    <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v4m0 10v4M3 12h4m10 0h4"/></svg><span>Sport</span></button>
+    <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg><span>Arena</span></button>
     <button class="mobile-tab" data-app="more" onclick="document.getElementById('moreSheetModal').classList.add('open')"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Altro</span></button>
   </nav>
 </div>
@@ -2178,6 +2191,7 @@ function openUserModal() {
     members.map(m => `<option value="${m.id}" data-name="${m.name.replace(/"/g,'&quot;')}" data-avatar="${escAttr(m.avatar||'')}" ${String(m.id)===String(cur.user_id)?'selected':''}>${m.name}</option>`).join('');
   document.getElementById('customUserName').value = '';
   updateUserModalAuthUI();
+  loadIntro();
   document.getElementById('userModal').classList.add('open');
 }
 function closeUserModal() {
@@ -2226,6 +2240,7 @@ function fmtTime(sec) {
 }
 
 function openApp(id) {
+  if (id === 'intro') { openUserModal(); return; }
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const target = document.getElementById('screen-' + id);
   if (target) target.classList.add('active');
@@ -2236,9 +2251,8 @@ function openApp(id) {
   if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); loadServerPlaylists(); }
   if (id === 'sfx') loadSfx();
   if (id === 'sport') loadSports();
-  if (id === 'quiz') { loadQuizQuestion(_quizCat); loadQuizLeaderboard(); }
-  else { stopQuizPoll(); }
-  if (id === 'intro') loadIntro();
+  if (id === 'quiz') { showQuizSetup(); loadQuizLeaderboard(); }
+  else { stopQuizPoll(); stopQuizCountdown(); }
   if (id === 'uo') { loadAlerts(); loadMarketAlerts(); }
   // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
   try {
@@ -2332,19 +2346,36 @@ async function refreshState() {
       ? q.map((item, i) => `<div class="row-item"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${item.title}</span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="ctrl('remove_queue',${i})">✕</button></div>`).join('')
       : 'La coda è vuota.';
 
-    // Stato Canale Vocale in Home
+    // Stato Canale Vocale in Home (mini-console con azioni rapide + saluto cliccabile)
     const vcBar = document.getElementById('voiceMembersBar');
     if (vcBar) {
       const vm = s.voice_members || [];
       if (!s.connected || !vm.length) {
-        vcBar.innerHTML = `<span class="muted" style="font-size:12px">🎧 In vocale: Nessuno connesso</span>`;
+        vcBar.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap">
+          <span class="muted" style="font-size:12px">🎧 In vocale: Nessuno connesso</span>
+          <button class="chip" style="padding:4px 9px;font-size:11px" onclick="refreshState()">↻ Aggiorna</button>
+        </div>`;
       } else {
-        vcBar.innerHTML = `<span class="muted" style="font-size:12px">🎧 <b>${_esc(s.channel_name || 'Vocale')}</b> (${vm.length}):</span>` +
-          vm.map(m => {
-            const st = m.is_bot ? '🤖' : (m.deafened ? '🎧🔇' : (m.muted ? '🔇' : '🎙️'));
-            const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
-            return `<span class="vc-pill${m.is_bot?' bot':''}">${av}${st} ${_esc(m.name)}</span>`;
-          }).join('');
+        const humans = vm.filter(m => !m.is_bot).length;
+        const pills = vm.map(m => {
+          const st = m.is_bot ? '🤖' : (m.deafened ? '🎧🔇' : (m.muted ? '🔇' : '🎙️'));
+          const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
+          const act = m.is_bot ? '' : `onclick="greetVoiceMember('${escAttr(m.name)}')" title="Clicca per salutare ${_esc(m.name)} a voce" style="cursor:pointer"`;
+          return `<span class="vc-pill${m.is_bot?' bot':''}" ${act}>${av}${st} ${_esc(m.name)}</span>`;
+        }).join('');
+        vcBar.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;width:100%">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <span style="font-size:12.5px;font-weight:700">🎧 ${_esc(s.channel_name || 'Vocale')} <span class="pill" style="margin-left:4px">${humans} online</span></span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="chip" style="padding:4px 9px;font-size:11px" onclick="quickDrawTeamsFromVoice()">🎲 Squadre</button>
+              <button class="chip" style="padding:4px 9px;font-size:11px" onclick="sendAiPrompt('Cosa mi sono perso?')">📝 Riepilogo</button>
+              <button class="chip" style="padding:4px 9px;font-size:11px" onclick="openApp('quiz')">🎮 Quiz</button>
+              <button class="chip" style="padding:4px 9px;font-size:11px" onclick="refreshState()">↻</button>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">${pills}</div>
+          <div class="muted" style="font-size:10.5px">Tocca un utente per mandargli un saluto vocale nel canale.</div>
+        </div>`;
       }
     }
     renderUserPill();
@@ -3037,6 +3068,7 @@ function clearAiChat() {
     <div class="muted" style="margin-bottom:14px">Scrivimi o premi il microfono 🎤 per parlare con me.</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
       <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
+      <button class="chip" onclick="openApp('quiz')">🎮 Quiz &amp; Giochi</button>
       <button class="chip" onclick="sendAiPrompt('Crea un sondaggio')">🗳️ Crea sondaggio</button>
       <button class="chip" onclick="sendAiPrompt('Che partite ci sono stasera?')">⚽ Partite stasera</button>
       <button class="chip" onclick="sendAiPrompt('Consigliami una build taming su Outlands')">⚔️ Build Taming</button>
@@ -3257,10 +3289,57 @@ function _esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
-// ---------- 1. 🎮 QUIZ LIVE (con interazione vocale nel canale) ----------
+// ---------- 1. 🎮 QUIZ LIVE (con setup iniziale, countdown & interazione vocale) ----------
 let _quizCat = '';
+let _quizTimeSec = 30;
 let _quizId = null;
 let _quizPollTimer = null;
+let _quizCountdownTimer = null;
+let _quizLeft = 0;
+
+function stopQuizCountdown() {
+  if (_quizCountdownTimer) { clearInterval(_quizCountdownTimer); _quizCountdownTimer = null; }
+}
+function startQuizCountdown() {
+  stopQuizCountdown();
+  const pill = document.getElementById('quizTimerPill');
+  if (!pill) return;
+  if (!_quizTimeSec || _quizTimeSec <= 0) { pill.style.display = 'none'; return; }
+  _quizLeft = _quizTimeSec;
+  pill.style.display = 'inline-flex';
+  pill.textContent = `⏱️ ${_quizLeft}s`;
+  pill.style.color = 'var(--gold)';
+  _quizCountdownTimer = setInterval(() => {
+    _quizLeft -= 1;
+    if (_quizLeft <= 5) pill.style.color = '#ff6961';
+    pill.textContent = `⏱️ ${Math.max(0, _quizLeft)}s`;
+    if (_quizLeft <= 0) {
+      stopQuizCountdown();
+      const fEl = document.getElementById('quizFeedback');
+      document.querySelectorAll('#quizOptions .quiz-opt-btn').forEach(b => b.disabled = true);
+      if (fEl) fEl.innerHTML = '⏱️ <b>Tempo scaduto!</b> Premi <b>Prossima</b> per un\'altra domanda.';
+    }
+  }, 1000);
+}
+function showQuizSetup() {
+  stopQuizPoll();
+  stopQuizCountdown();
+  const sBox = document.getElementById('quizSetupBox');
+  const card = document.getElementById('quizCard');
+  if (sBox) sBox.style.display = 'block';
+  if (card) card.style.display = 'none';
+}
+function startQuizGame() {
+  const catSel = document.getElementById('quizSetupCat');
+  const timeSel = document.getElementById('quizSetupTime');
+  _quizCat = catSel ? catSel.value : '';
+  _quizTimeSec = timeSel ? parseInt(timeSel.value, 10) : 30;
+  const sBox = document.getElementById('quizSetupBox');
+  const card = document.getElementById('quizCard');
+  if (sBox) sBox.style.display = 'none';
+  if (card) card.style.display = 'block';
+  loadQuizQuestion(_quizCat);
+}
 function stopQuizPoll() {
   if (_quizPollTimer) { clearInterval(_quizPollTimer); _quizPollTimer = null; }
 }
@@ -3269,7 +3348,7 @@ function startQuizPoll() {
   if (!_quizId) return;
   _quizPollTimer = setInterval(async () => {
     const scr = document.getElementById('screen-quiz');
-    if (!scr || !scr.classList.contains('active') || !_quizId) { stopQuizPoll(); return; }
+    if (!scr || !scr.classList.contains('active') || !_quizId) { stopQuizPoll(); stopQuizCountdown(); return; }
     try {
       const r = await api('/api/quiz/status?id=' + encodeURIComponent(_quizId));
       if (!r.ok) return;
@@ -3279,6 +3358,7 @@ function startQuizPoll() {
       if (r.last_feedback && fEl && !r.solved) fEl.innerHTML = _esc(r.last_feedback);
       if (r.solved) {
         stopQuizPoll();
+        stopQuizCountdown();
         const btns = document.querySelectorAll('#quizOptions .quiz-opt-btn');
         btns.forEach(b => b.disabled = true);
         if (r.answer_index !== null && btns[r.answer_index]) btns[r.answer_index].classList.add('ok');
@@ -3290,11 +3370,12 @@ function startQuizPoll() {
 }
 async function loadQuizQuestion(cat, btnEl) {
   if (cat !== undefined) _quizCat = cat;
-  if (btnEl) {
-    document.querySelectorAll('#quizCats .chip').forEach(c => c.classList.remove('active'));
-    btnEl.classList.add('active');
-  }
   stopQuizPoll();
+  stopQuizCountdown();
+  const sBox = document.getElementById('quizSetupBox');
+  const card = document.getElementById('quizCard');
+  if (sBox) sBox.style.display = 'none';
+  if (card) card.style.display = 'block';
   const qEl = document.getElementById('quizQuestion');
   const oEl = document.getElementById('quizOptions');
   const fEl = document.getElementById('quizFeedback');
@@ -3316,7 +3397,21 @@ async function loadQuizQuestion(cat, btnEl) {
   if (r.voice_active) {
     fEl.innerHTML = '🎤 Franchino sta leggendo la domanda in vocale: rispondete pure a voce nel canale!';
   }
+  startQuizCountdown();
   startQuizPoll();
+}
+async function greetVoiceMember(name) {
+  const u = getCurrentUser();
+  const r = await api('/api/voice/greet', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ name, user_name: u.user_name || 'la dashboard' })
+  });
+  toast(r.ok ? `👋 Saluto inviato a ${name}!` : (r.error || 'Errore'), !r.ok);
+}
+async function quickDrawTeamsFromVoice() {
+  const r = await api('/api/games/teams', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({players: []}) });
+  if (r.ok) toast(`⚔️ A: ${r.team_a.join(', ')} • B: ${r.team_b.join(', ')}`);
+  else toast(r.error || 'Servono almeno 2 utenti in vocale', true);
 }
 async function speakQuizQuestion() {
   if (!_quizId) return;
@@ -3856,9 +3951,9 @@ const _CMD_ACTIONS = [
   { ico: '🏠', label: 'Home & Franchino AI', sub: 'App', run: () => openApp('home') },
   { ico: '🎵', label: 'Musica & Radio Live', sub: 'App', run: () => openApp('music') },
   { ico: '🔊', label: 'Soundboard', sub: 'App', run: () => openApp('sfx') },
-  { ico: '⚽', label: 'Sport Live & Streaming', sub: 'App', run: () => openApp('sport') },
-  { ico: '🎮', label: 'Quiz Live & Mini-giochi', sub: 'App', run: () => openApp('quiz') },
-  { ico: '🎙️', label: 'Intro Vocali', sub: 'App', run: () => openApp('intro') },
+  { ico: '🏆', label: 'Arena Live & Dirette', sub: 'App', run: () => openApp('sport') },
+  { ico: '🎮', label: 'Quiz Live & Mini-giochi', sub: 'Franchino AI', run: () => openApp('quiz') },
+  { ico: '🎙️', label: 'Profilo & Intro Vocali', sub: 'Profilo', run: () => openUserModal() },
   { ico: '⚔️', label: 'UO Outlands Hub', sub: 'App', run: () => openApp('uo') },
   { ico: '⤢',  label: 'Now Playing a schermo intero', sub: 'Player', run: () => openNowPlaying() },
   { ico: '⏭',  label: 'Salta brano (Skip)', sub: 'Player', run: () => ctrl('skip') },
