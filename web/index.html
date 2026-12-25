@@ -1268,6 +1268,26 @@
   @media (max-width: 899px) {
     .viewport { padding-top: max(12px, env(safe-area-inset-top, 12px)) !important; }
   }
+  /* Original Discord voice status SVGs & Citofono styles */
+  .d-ico { width: 15px; height: 15px; display: inline-block; vertical-align: middle; flex-shrink: 0; }
+  .d-ico.ok { color: #b5bac1; }
+  .d-ico.muted { color: #f23f43; }
+  .d-bot-badge {
+    font-size: 9px; font-weight: 800; letter-spacing: .04em;
+    background: #5865F2; color: #fff; padding: 1px 4px; border-radius: 4px;
+  }
+  .svm-row, .vc-pill { cursor: pointer; transition: background .14s ease; }
+  .svm-row:hover { background: rgba(255,255,255,.10); }
+  .vc-pill:hover { background: rgba(255,255,255,.15); }
+  .cito-msg {
+    background: rgba(255,255,255,.045); border: 1px solid var(--border);
+    border-radius: 16px; padding: 12px; margin-bottom: 10px;
+  }
+  .cito-msg-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 6px; font-size: 12px;
+  }
+  .cito-msg audio { width: 100%; height: 34px; margin-top: 6px; }
 </style>
 </head>
 <body>
@@ -1282,6 +1302,7 @@
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Musica</button>
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg></span>Suoni</button>
     <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg></span>Diretta Sport</button>
+    <button class="side-nav" data-app="citofono" onclick="openApp('citofono')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></span>Citofono</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
     <div class="side-voice-card" id="sideVoiceCard">
       <div class="sv-row"><span class="side-voice-dot"></span><span id="sideVoiceTitle">Offline</span></div>
@@ -1415,6 +1436,40 @@
     </div>
   </div>
 
+  <!-- MODALE AZIONI SU UTENTE CONNESSO -->
+  <div class="modal-bg" id="memberActionModal" onclick="if(event.target===this)closeMemberActionModal()">
+    <div class="modal-card" style="max-width:390px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <div class="discord-profile-avatar" id="maAvatar" style="width:42px;height:42px;font-size:18px">👤</div>
+          <div style="min-width:0">
+            <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="maName">Utente</div>
+            <div class="muted" style="font-size:11px">Azioni rapide Discord</div>
+          </div>
+        </div>
+        <button class="btn sec" style="width:30px;height:30px;padding:0;border-radius:50%" onclick="closeMemberActionModal()">✕</button>
+      </div>
+
+      <div class="profile-sec">
+        <div class="profile-sec-title">💬 Manda un messaggio</div>
+        <div class="search-box" style="margin-bottom:0">
+          <input type="text" id="maDmText" placeholder="Scrivi un messaggio..." onkeydown="if(event.key==='Enter')sendMemberDm()">
+          <button class="btn" onclick="sendMemberDm()">Invia</button>
+        </div>
+      </div>
+
+      <div class="profile-sec">
+        <div class="profile-sec-title">🔀 Sposta di canale vocale</div>
+        <div class="search-box" style="margin-bottom:0">
+          <select id="maChannelSelect"><option value="">— Scegli canale —</option></select>
+          <button class="btn sec" onclick="moveMemberChannel()">Sposta</button>
+        </div>
+      </div>
+
+      <button class="btn" style="width:100%;background:#5865F2;color:#fff" onclick="openCitofonoForSelected()">📞 Apri nel Citofono</button>
+    </div>
+  </div>
+
   <!-- MODALE "ALTRO" PER MOBILE -->
   <div class="modal-bg" id="moreSheetModal" onclick="if(event.target===this)this.classList.remove('open')">
     <div class="modal-card" style="max-width:360px">
@@ -1525,6 +1580,7 @@
             <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center">
               <button class="chip" onclick="sendAiPrompt('Che cosa sai fare?')">✨ Cosa sai fare?</button>
               <button class="chip" onclick="openApp('quiz')">🎮 Quiz &amp; Giochi</button>
+              <button class="chip" onclick="openApp('citofono')">📞 Citofono</button>
               <button class="chip" onclick="sendAiPrompt('Cosa mi sono perso?')">📝 Cosa mi sono perso?</button>
               <button class="chip" onclick="sendAiPrompt('Crea un sondaggio')">🗳️ Crea sondaggio</button>
               <button class="chip" onclick="sendAiPrompt('Metti un timer di 5 minuti')">⏰ Timer 5 min</button>
@@ -2075,6 +2131,59 @@
       </div>
     </div>
 
+    <!-- APP: CITOFONO (Vocale & Testuale) -->
+    <div class="screen" id="screen-citofono">
+      <div class="home-hero-greet" style="padding-bottom:10px">
+        <div>
+          <h1 style="font-size:26px">Citofono</h1>
+          <p class="home-sub">Manda un vocale o un messaggio al volo al canale Discord o a un amico.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="profile-sec-title">Destinatario</div>
+        <select id="citoTarget" style="width:100%">
+          <option value="channel">📢 Tutto il canale Discord</option>
+        </select>
+      </div>
+
+      <div class="sfx-studio-card">
+        <div class="profile-sec-title">🎙️ Messaggio vocale</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+          <button class="btn red" id="citoRecBtn" style="border-radius:12px" onclick="toggleCitoRecord()">🎙️ Registra</button>
+          <label class="sfx-file-pill" for="citoFileInput" style="justify-content:center;border-radius:12px">📁 Carica audio</label>
+          <input type="file" id="citoFileInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.webm,.opus" style="display:none" onchange="onCitoFilePicked()">
+        </div>
+        <div id="citoPreviewBox" style="display:none;flex-direction:column;gap:8px">
+          <audio id="citoPreviewAudio" controls style="width:100%;height:34px"></audio>
+          <div style="display:flex;gap:8px">
+            <button class="btn" style="flex:1" onclick="sendCitoVoice()">📤 Invia vocale</button>
+            <button class="btn sec" onclick="discardCitoVoice()">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="profile-sec-title">💬 Messaggio testuale</div>
+        <div class="search-box" style="margin-bottom:0">
+          <input type="text" id="citoTextInput" placeholder="Scrivi un messaggio da inviare..." onkeydown="if(event.key==='Enter')sendCitoText()">
+          <button class="btn" onclick="sendCitoText()">Invia</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">📥 Messaggi &amp; Vocali</h3>
+          <div class="chips" id="citoFilters" style="padding:0">
+            <button class="chip active" onclick="setCitoFilter('all', this)">Tutti</button>
+            <button class="chip" onclick="setCitoFilter('mine', this)">Per me</button>
+            <button class="chip" onclick="setCitoFilter('channel', this)">Canale</button>
+          </div>
+        </div>
+        <div id="citoMessagesList" class="muted">Nessun messaggio nel Citofono.</div>
+      </div>
+    </div>
+
   </div>
   </div><!-- /.main-col -->
 
@@ -2301,6 +2410,7 @@ function openApp(id) {
   if (id === 'music') { loadMusicInsights(); loadRadiosIntoMusic(); loadServerPlaylists(); }
   if (id === 'sfx') loadSfx();
   if (id === 'sport') loadSports();
+  if (id === 'citofono') loadCitofono();
   if (id === 'quiz') { showQuizSetup(); loadQuizLeaderboard(); }
   else { stopQuizPoll(); stopQuizCountdown(); }
   if (id === 'uo') { loadAlerts(); loadMarketAlerts(); }
@@ -2337,9 +2447,9 @@ async function refreshState() {
       if (svMembers) {
         svMembers.innerHTML = (s.connected && vmList.length)
           ? vmList.map(m => {
-              const st = m.is_bot ? '🤖' : (m.deafened ? '🎧🔇' : (m.muted ? '🔇' : '🎙️'));
               const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
-              return `<div class="svm-row">${av}<span class="svm-name">${_esc(m.name)}</span><span>${st}</span></div>`;
+              const click = m.is_bot ? '' : `onclick="openMemberActions('${escAttr(m.id)}','${escAttr(m.name)}','${escAttr(m.avatar||'')}')"`;
+              return `<div class="svm-row" ${click}>${av}<span class="svm-name">${_esc(m.name)}</span>${_discordVoiceIcon(m)}</div>`;
             }).join('')
           : '';
       }
@@ -2410,9 +2520,9 @@ async function refreshState() {
       } else {
         const humans = vm.filter(m => !m.is_bot).length;
         const pills = vm.map(m => {
-          const st = m.is_bot ? '🤖' : (m.deafened ? '🎧🔇' : (m.muted ? '🔇' : '🎙️'));
           const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
-          return `<span class="vc-pill${m.is_bot?' bot':''}">${av}${st} ${_esc(m.name)}</span>`;
+          const click = m.is_bot ? '' : `onclick="openMemberActions('${escAttr(m.id)}','${escAttr(m.name)}','${escAttr(m.avatar||'')}')"`;
+          return `<span class="vc-pill${m.is_bot?' bot':''}" ${click}>${av}${_esc(m.name)}${_discordVoiceIcon(m)}</span>`;
         }).join('');
         vcBar.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px;width:100%">
           <div class="home-live-badge on" style="align-self:flex-start"><span class="home-live-dot"></span><span>${_esc(s.channel_name || 'Vocale')} • ${humans} online</span></div>
@@ -3994,6 +4104,7 @@ const _CMD_ACTIONS = [
   { ico: '🎵', label: 'Musica & Radio Live', sub: 'App', run: () => openApp('music') },
   { ico: '🔊', label: 'Suoni', sub: 'App', run: () => openApp('sfx') },
   { ico: '🏆', label: 'Diretta Sport', sub: 'App', run: () => openApp('sport') },
+  { ico: '📞', label: 'Citofono (Vocali & Testi)', sub: 'App', run: () => openApp('citofono') },
   { ico: '🎮', label: 'Quiz Live & Mini-giochi', sub: 'Franchino AI', run: () => openApp('quiz') },
   { ico: '🎙️', label: 'Profilo & Intro Vocali', sub: 'Profilo', run: () => openUserModal() },
   { ico: '⚔️', label: 'UO Outlands Hub', sub: 'App', run: () => openApp('uo') },
@@ -4112,6 +4223,195 @@ syncLyricsHighlight = function() {
   _origSyncLyricsHighlight();
   syncNowPlayingLyrics();
 };
+
+// ---------- ICONE ORIGINALI DISCORD, MENU UTENTE & CITOFONO ----------
+function _discordVoiceIcon(m) {
+  if (m.is_bot) return '<span class="d-bot-badge">BOT</span>';
+  if (m.deafened) {
+    return '<svg class="d-ico muted" viewBox="0 0 24 24" aria-label="Audio disattivato"><path fill="currentColor" d="M12 3a8 8 0 0 0-8 8v5a3 3 0 0 0 3 3h1.5v-6H6v-2a6 6 0 0 1 11.4-2.6l1.46-1.46A7.97 7.97 0 0 0 12 3zm5.5 13h-2v3H17a3 3 0 0 0 3-3v-2.4l-2.5 2.4z"/><path fill="currentColor" d="M21.7 3.7a1 1 0 0 0-1.4-1.4l-18 18a1 1 0 0 0 1.4 1.4l18-18z"/></svg>';
+  }
+  if (m.muted) {
+    return '<svg class="d-ico muted" viewBox="0 0 24 24" aria-label="Microfono mutato"><path fill="currentColor" d="M12 2a3 3 0 0 0-3 3v4.59l5.96-5.96A2.99 2.99 0 0 0 12 2zm3 8.41V11a3 3 0 0 1-5.12 2.12l-1.42 1.42A4.98 4.98 0 0 0 11 15.9V19H8v2h8v-2h-3v-3.1a5 5 0 0 0 4-4.9V8.41l-2 2zM6.1 10H4a8 8 0 0 0 .92 3.72l1.52-1.52A5.97 5.97 0 0 1 6.1 10z"/><path fill="currentColor" d="M21.7 3.7a1 1 0 0 0-1.4-1.4l-18 18a1 1 0 0 0 1.4 1.4l18-18z"/></svg>';
+  }
+  return '<svg class="d-ico ok" viewBox="0 0 24 24" aria-label="Microfono attivo"><path fill="currentColor" d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zm7 9h-2a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21H8v2h8v-2h-3v-3.08A7 7 0 0 0 19 11z"/></svg>';
+}
+
+let _selectedMember = { id: '', name: '', avatar: '' };
+function openMemberActions(id, name, avatar) {
+  _selectedMember = { id: String(id), name: String(name || 'Utente'), avatar: String(avatar || '') };
+  const avEl = document.getElementById('maAvatar');
+  avEl.innerHTML = avatar ? `<img src="${escAttr(avatar)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">` : _esc(_selectedMember.name.charAt(0).toUpperCase());
+  document.getElementById('maName').textContent = _selectedMember.name;
+  document.getElementById('maDmText').value = '';
+  const chSel = document.getElementById('maChannelSelect');
+  const vcs = (state && state.voice_channels) ? state.voice_channels : [];
+  chSel.innerHTML = vcs.length
+    ? vcs.map(c => `<option value="${escAttr(c.id)}">🔊 ${_esc(c.name)}</option>`).join('')
+    : '<option value="">Nessun canale</option>';
+  document.getElementById('memberActionModal').classList.add('open');
+}
+function closeMemberActionModal() {
+  document.getElementById('memberActionModal').classList.remove('open');
+}
+async function sendMemberDm() {
+  const text = document.getElementById('maDmText').value.trim();
+  if (!text || !_selectedMember.id) return;
+  const u = getCurrentUser();
+  const r = await api('/api/voice/dm', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ target_id: _selectedMember.id, text, user_id: u.user_id, user_name: u.user_name || 'Ospite' })
+  });
+  if (r.ok) {
+    document.getElementById('maDmText').value = '';
+    toast(r.sent_dm ? `💬 Messaggio inviato in DM a ${r.target_name}!` : `💬 Salvato nel Citofono di ${r.target_name}!`);
+    closeMemberActionModal();
+  } else toast(r.error || 'Errore', true);
+}
+async function moveMemberChannel() {
+  const channel_id = document.getElementById('maChannelSelect').value;
+  if (!channel_id || !_selectedMember.id) return;
+  const u = getCurrentUser();
+  const r = await api('/api/voice/move', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ target_id: _selectedMember.id, channel_id, user_name: u.user_name || 'Ospite' })
+  });
+  if (r.ok) {
+    toast(`🔀 ${r.target_name} spostato in ${r.channel_name}!`);
+    closeMemberActionModal();
+    refreshState();
+  } else toast(r.error || 'Permessi insufficienti', true);
+}
+function openCitofonoForSelected() {
+  const tid = _selectedMember.id;
+  closeMemberActionModal();
+  openApp('citofono');
+  setTimeout(() => {
+    const sel = document.getElementById('citoTarget');
+    if (sel && tid) sel.value = tid;
+  }, 150);
+}
+
+let _citoFilter = 'all';
+let _citoRec = null;
+let _citoChunks = [];
+let _citoBlob = null;
+
+function setCitoFilter(flt, btnEl) {
+  _citoFilter = flt;
+  document.querySelectorAll('#citoFilters .chip').forEach(c => c.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  loadCitofonoMessages();
+}
+async function loadCitofono() {
+  const sel = document.getElementById('citoTarget');
+  if (sel) {
+    const prev = sel.value || 'channel';
+    const members = (state && state.members) ? state.members : [];
+    sel.innerHTML = '<option value="channel">📢 Tutto il canale Discord</option>' +
+      members.map(m => `<option value="${escAttr(m.id)}">👤 ${_esc(m.name)}</option>`).join('');
+    sel.value = prev;
+  }
+  loadCitofonoMessages();
+}
+async function loadCitofonoMessages() {
+  const u = getCurrentUser();
+  const r = await api(`/api/citofono/messages?filter=${encodeURIComponent(_citoFilter)}&user_id=${encodeURIComponent(u.user_id || '')}`);
+  const el = document.getElementById('citoMessagesList');
+  if (!el) return;
+  const list = r.messages || [];
+  if (!list.length) {
+    el.innerHTML = '<div class="empty-state"><div class="es-ico">📞</div>Nessun messaggio nel Citofono.</div>';
+    return;
+  }
+  el.innerHTML = list.map(m => {
+    const dt = m.created_at ? new Date(m.created_at * 1000).toLocaleString('it-IT', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '';
+    const to = m.target_id === 'channel' ? '📢 Canale' : `👤 ${_esc(m.target_name)}`;
+    const body = m.kind === 'voice'
+      ? `<audio controls preload="none" src="${escAttr(m.audio_url)}"></audio>`
+      : `<div style="font-size:13.5px;line-height:1.45">${_esc(m.text)}</div>`;
+    return `<div class="cito-msg">
+      <div class="cito-msg-head">
+        <span><b>${_esc(m.sender_name)}</b> → <span class="pill">${to}</span></span>
+        <span style="display:flex;align-items:center;gap:6px"><small class="muted">${dt}</small><button class="btn sec" style="padding:2px 7px;font-size:10px" onclick="deleteCitoMsg('${_esc(m.id)}')">✕</button></span>
+      </div>
+      ${body}
+    </div>`;
+  }).join('');
+}
+async function toggleCitoRecord() {
+  const btn = document.getElementById('citoRecBtn');
+  if (_citoRec && _citoRec.state === 'recording') {
+    _citoRec.stop();
+    btn.textContent = '🎙️ Registra';
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    _citoChunks = [];
+    _citoRec = new MediaRecorder(stream);
+    _citoRec.ondataavailable = e => { if (e.data.size > 0) _citoChunks.push(e.data); };
+    _citoRec.onstop = () => {
+      _citoBlob = new Blob(_citoChunks, { type: 'audio/webm' });
+      const prev = document.getElementById('citoPreviewAudio');
+      prev.src = URL.createObjectURL(_citoBlob);
+      document.getElementById('citoPreviewBox').style.display = 'flex';
+      stream.getTracks().forEach(t => t.stop());
+    };
+    _citoRec.start();
+    btn.textContent = '⏹ Stop';
+  } catch (e) {
+    toast('Permesso microfono negato', true);
+  }
+}
+function onCitoFilePicked() {
+  const f = document.getElementById('citoFileInput').files[0];
+  if (!f) return;
+  _citoBlob = f;
+  document.getElementById('citoPreviewAudio').src = URL.createObjectURL(f);
+  document.getElementById('citoPreviewBox').style.display = 'flex';
+}
+function discardCitoVoice() {
+  _citoBlob = null;
+  document.getElementById('citoFileInput').value = '';
+  document.getElementById('citoPreviewBox').style.display = 'none';
+}
+async function sendCitoVoice() {
+  if (!_citoBlob) { toast('Registra o scegli un audio prima', true); return; }
+  const u = getCurrentUser();
+  const target = document.getElementById('citoTarget').value || 'channel';
+  const fd = new FormData();
+  fd.append('user_id', u.user_id || '0');
+  fd.append('user_name', u.user_name || 'Ospite');
+  fd.append('target', target);
+  fd.append('file', _citoBlob, _citoBlob.name || 'citofono.webm');
+  const res = await fetch('/api/citofono/send_voice', { method: 'POST', body: fd });
+  const r = await res.json();
+  if (r.ok) {
+    discardCitoVoice();
+    toast('📞 Vocale inviato dal Citofono!');
+    loadCitofonoMessages();
+  } else toast(r.error || 'Errore invio', true);
+}
+async function sendCitoText() {
+  const inp = document.getElementById('citoTextInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  const u = getCurrentUser();
+  const target = document.getElementById('citoTarget').value || 'channel';
+  const r = await api('/api/citofono/send_text', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ text, target, user_id: u.user_id || '0', user_name: u.user_name || 'Ospite' })
+  });
+  if (r.ok) {
+    inp.value = '';
+    toast('💬 Messaggio inviato dal Citofono!');
+    loadCitofonoMessages();
+  } else toast(r.error || 'Errore invio', true);
+}
+async function deleteCitoMsg(id) {
+  await api('/api/citofono/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });
+  loadCitofonoMessages();
+}
 </script>
 <script>
 /* PWA: registra il service worker minimale (nessuna cache: solo installabilità) */

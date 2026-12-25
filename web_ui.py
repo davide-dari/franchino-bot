@@ -452,6 +452,10 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
         "guilds": guilds_list,
         "members": members_list,
         "voice_members": voice_members,
+        "voice_channels": [
+            {"id": str(c.id), "name": getattr(c, "name", "")}
+            for c in list(getattr(guild, "voice_channels", []) or [])
+        ],
         "connected": is_conn,
         "channel_name": getattr(getattr(vc, "channel", None), "name", "") if is_conn else "",
         "is_playing": is_playing,
@@ -1603,6 +1607,8 @@ def create_web_app(bot, player_manager) -> web.Application:
     register_music_uo_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
     from discord_auth import register_discord_auth_routes
     register_discord_auth_routes(app)
+    from citofono import register_citofono_routes
+    register_citofono_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord)
     return app
 
 

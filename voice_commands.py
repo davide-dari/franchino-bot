@@ -674,6 +674,7 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
         # Memoria per chi ha detto "Franchino manda messaggio a <nome>" e deve dettare il testo del messaggio:
         # uid -> (timestamp, target_member)
         self._pending_dm: Dict[int, tuple[float, object]] = {}
+        self._pending_citofono_audio: Dict[int, tuple[float, object]] = {}
         self._dm_timeout_tasks: Dict[int, asyncio.Task] = {}
         self._running = True
 
@@ -1161,6 +1162,36 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                 record_transcript_line(self.player.guild.id, getattr(user, "display_name", "Utente"), all_candidates[0])
         except Exception:
             pass
+
+        # Se l'utente sta registrando un vocale da mandare nel Citofono di qualcuno
+        if uid in self._pending_citofono_audio:
+            c_time, c_target = self._pending_citofono_audio.pop(uid)
+            if (time.monotonic() - c_time) <= 40.0 and stereo_pcm_48k and len(stereo_pcm_48k) > 9600:
+                try:
+                    from citofono import pcm48k_stereo_to_wav, save_citofono_voice_message
+                    wav_bytes = await asyncio.to_thread(pcm48k_stereo_to_wav, stereo_pcm_48k)
+                    t_name = getattr(c_target, "display_name", None) or getattr(c_target, "name", "Utente")
+                    gid_s = str(self.player.guild.id) if getattr(self.player, "guild", None) else "default"
+                    save_citofono_voice_message(
+                        gid_s, str(uid), getattr(user, "display_name", "Utente"),
+                        str(getattr(c_target, "id", "0")), t_name, wav_bytes, ext=".wav",
+                    )
+                    await self._notify_channel(
+                        f"📞 **{user.display_name}** ha lasciato un **vocale nel Citofono** per **{t_name}**!"
+                    )
+                    if hasattr(c_target, "send"):
+                        try:
+                            await c_target.send(f"📞 **{user.display_name}** ti ha mandato un messaggio vocale nel **Citofono** di Franchino! Apri la dashboard per riascoltarlo.")
+                        except Exception:
+                            pass
+                    await self.player.speak_tts(
+                        f"Fatto! Vocale inviato nel citofono di {t_name}!",
+                        wait=False,
+                        interrupt_music=True,
+                    )
+                    return
+                except Exception as ce:
+                    logger.warning(f"Errore salvataggio vocale citofono: {ce}")
 
         # Se c'è una domanda di Quiz Live attiva nel server (e Franchino ha finito di leggerla),
         # ascolta subito le risposte vocali senza richiedere "Hey Franchino"
@@ -1958,6 +1989,42 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
             command_part.strip(),
             flags=re.IGNORECASE,
         )
+        # 0C-citofono. "manda audio a <UTENTE>" / "manda un vocale a <UTENTE>" (anche fuori dal canale vocale!)
+        cito_match = re.search(
+            r"\b(?:manda|invia|lascia|registra)\s+(?:un\s+)?(?:audio|vocale|messaggio\s+vocale)\s+(?:a|ad|per|nel\s+citofono\s+di)\s+(.+)",
+            command_part,
+            re.IGNORECASE,
+        )
+        if cito_match:
+            t_query = cito_match.group(1).strip(" ,.!?:;-").lower()
+            guild_obj = getattr(self.player, "guild", None)
+            target_member = None
+            for m in list(getattr(guild_obj, "members", []) or []):
+                if getattr(m, "bot", False):
+                    continue
+                dname = (getattr(m, "display_name", "") or "").lower()
+                uname = (getattr(m, "name", "") or "").lower()
+                if t_query in dname or dname in t_query or t_query in uname:
+                    target_member = m
+                    break
+            if not target_member:
+                await self._notify_channel(
+                    f"⚠️ **{user.display_name}**, non ho trovato nessun utente chiamato **\"{t_query}\"** nel server!"
+                )
+                return
+            t_name = getattr(target_member, "display_name", None) or getattr(target_member, "name", "Utente")
+            await self.player.speak_tts(
+                f"Registra pure il messaggio vocale per {t_name}!",
+                wait=True,
+                interrupt_music=True,
+                keep_paused_after=False,
+            )
+            self._pending_citofono_audio[uid] = (time.monotonic(), target_member)
+            await self._notify_channel(
+                f"🎙️ **{user.display_name}**, sto registrando il tuo vocale per il Citofono di **{t_name}**!"
+            )
+            return
+
         if dm_match:
             target_query = dm_match.group(1).strip(" ,.!?:;-")
             target_member, present_names = await self._find_member_in_voice_channel(target_query, exclude_uid=uid)
