@@ -1113,7 +1113,7 @@
     background: rgba(16,16,21,.86);
     border-top: 1px solid var(--border);
     backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
-    grid-template-columns: repeat(4, 1fr); gap: 2px;
+    grid-template-columns: repeat(5, 1fr); gap: 2px;
   }
   .mobile-tab {
     background: none; border: none; color: rgba(235,235,245,.58);
@@ -1121,7 +1121,10 @@
     font-size: 10px; font-weight: 700; padding: 5px 2px; border-radius: 10px; cursor: pointer;
   }
   .mobile-tab svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .mobile-tab img { width: 20px; height: 20px; object-fit: contain; opacity: .72; transition: opacity .15s ease, filter .15s ease; }
   .mobile-tab.active { color: var(--green); }
+  .mobile-tab[data-app="uo"].active { color: #e0b45c; }
+  .mobile-tab[data-app="uo"].active img { opacity: 1; filter: drop-shadow(0 0 6px rgba(224,180,92,.65)); }
   @media (max-width: 899px) {
     .mobile-tabbar { display: grid; }
     .dock { bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
@@ -3313,6 +3316,7 @@
     <button class="mobile-tab" data-app="music" onclick="openApp('music')"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Musica</span></button>
     <button class="mobile-tab" data-app="citofono" onclick="openApp('citofono')"><svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>Citofono</span><span class="nav-unread-badge mob" id="mobCitoBadge"></span></button>
     <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg><span>Diretta</span></button>
+    <button class="mobile-tab" data-app="uo" onclick="openApp('uo')"><img src="/assets/uo_outlands.png" alt="UO Outlands"><span>Outlands</span></button>
   </nav>
 </div>
 
