@@ -406,8 +406,23 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
         for k, v in DJ_EFFECTS.items()
     ]
 
+    def _member_avatar(m) -> str:
+        da = getattr(m, "display_avatar", None)
+        url = getattr(da, "url", None) if da else None
+        if url:
+            return str(url)
+        try:
+            from discord_auth import build_discord_avatar_url
+            return build_discord_avatar_url(str(getattr(m, "id", "0")), getattr(m, "avatar", None))
+        except Exception:
+            return ""
+
     members_list = [
-        {"id": str(m.id), "name": getattr(m, "display_name", None) or getattr(m, "name", "")}
+        {
+            "id": str(m.id),
+            "name": getattr(m, "display_name", None) or getattr(m, "name", ""),
+            "avatar": _member_avatar(m),
+        }
         for m in list(getattr(guild, "members", []) or [])
         if not getattr(m, "bot", False)
     ][:60]
@@ -419,6 +434,7 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
             voice_members.append({
                 "id": str(getattr(vm, "id", "")),
                 "name": getattr(vm, "display_name", None) or getattr(vm, "name", ""),
+                "avatar": _member_avatar(vm),
                 "is_bot": bool(getattr(vm, "bot", False)),
                 "muted": bool(getattr(vs, "mute", False) or getattr(vs, "self_mute", False)) if vs else False,
                 "deafened": bool(getattr(vs, "deaf", False) or getattr(vs, "self_deaf", False)) if vs else False,
@@ -578,7 +594,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             return await handler(request)
         path = request.path
         if (
-            path == "/auth"
+            path in ("/auth", "/auth/discord", "/auth/discord/callback", "/auth/logout", "/api/me")
             or path.startswith("/icons/")
             or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png")
         ):
@@ -1584,6 +1600,8 @@ def create_web_app(bot, player_manager) -> web.Application:
     register_smart_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
     from music_and_uo_extras import register_music_uo_routes
     register_music_uo_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
+    from discord_auth import register_discord_auth_routes
+    register_discord_auth_routes(app)
     return app
 
 

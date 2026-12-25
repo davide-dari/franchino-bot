@@ -1157,6 +1157,52 @@
 
   /* More Menu Sheet for Mobile */
   .more-sheet-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+  /* Discord Profile Pill & OAuth UI */
+  .user-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 3px 11px 3px 4px; border-radius: 99px;
+    background: rgba(255,255,255,.07); border: 1px solid var(--border);
+    color: var(--text); font-size: 12px; font-weight: 700;
+    cursor: pointer; max-width: 175px;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    transition: background .15s ease, border-color .15s ease, transform .12s ease;
+  }
+  .user-pill:hover { background: rgba(255,255,255,.13); border-color: rgba(255,255,255,.22); }
+  .user-pill:active { transform: scale(.97); }
+  .user-pill.discord-auth {
+    background: rgba(88,101,242,.16);
+    border-color: rgba(88,101,242,.42);
+  }
+  .user-pill-avatar {
+    width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+    background: rgba(255,255,255,.12);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
+    border: 1.5px solid rgba(255,255,255,.18);
+  }
+  .user-pill.discord-auth .user-pill-avatar { border-color: #30d158; }
+  .user-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .discord-profile-card {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px; border-radius: 16px; margin-bottom: 12px;
+    background: rgba(255,255,255,.05); border: 1px solid var(--border);
+  }
+  .discord-profile-avatar {
+    width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+    background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.18);
+    display: flex; align-items: center; justify-content: center; font-size: 22px;
+  }
+  .discord-btn {
+    width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    background: #5865F2; color: #fff; font-weight: 700; font-size: 13.5px;
+    border: none; border-radius: 13px; padding: 11px 16px; cursor: pointer;
+    text-decoration: none; box-shadow: 0 8px 20px rgba(88,101,242,.35);
+    transition: background .15s ease, transform .12s ease;
+  }
+  .discord-btn:hover { background: #4752C4; }
+  .discord-btn:active { transform: scale(.98); }
+  .discord-btn svg { width: 19px; height: 19px; fill: currentColor; flex-shrink: 0; }
+  .vc-avatar { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; vertical-align: middle; }
 </style>
 </head>
 <body>
@@ -1193,7 +1239,10 @@
       <button class="icon-btn" onclick="openCmdPalette()" title="Cerca comandi (⌘K)">🔎</button>
       <button class="icon-btn" id="notifBtn" onclick="togglePushNotifications()" title="Attiva notifiche push web">🔔</button>
       <button class="icon-btn" onclick="toggleThemeMode()" id="topThemeBtn" title="Cambia tema Chiaro/Scuro">🌙</button>
-      <button class="user-pill" id="userPill" onclick="openUserModal()" title="Profilo & Tema">👤 <span id="userPillName">Ospite</span></button>
+      <button class="user-pill" id="userPill" onclick="openUserModal()" title="Profilo Discord & Tema">
+        <span class="user-pill-avatar" id="userPillAvatar">👤</span>
+        <span class="user-pill-name" id="userPillName">Accedi</span>
+      </button>
       <span class="pill" id="roomPill">Non connesso</span>
     </div>
   </div>
@@ -1244,17 +1293,42 @@
     </div>
   </div>
 
-  <!-- MODALE PROFILO UTENTE & TEMA -->
+  <!-- MODALE PROFILO DISCORD & TEMA -->
   <div class="modal-bg" id="userModal" onclick="if(event.target===this)closeUserModal()">
     <div class="modal-card">
-      <h3 style="margin:0 0 8px">👤 Profilo &amp; Aspetto</h3>
-      <div class="muted" style="margin-bottom:12px">Seleziona il tuo nome Discord: così salvo i tuoi gusti, la tua Top e il tuo Wrapped!</div>
-      <div class="search-box">
-        <select id="memberSelect"><option value="">— Scegli membro Discord —</option></select>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">👤 Profilo &amp; Aspetto</h3>
+        <button class="btn sec" style="padding:4px 9px;font-size:11px" onclick="closeUserModal()">✕</button>
       </div>
-      <div class="search-box">
-        <input type="text" id="customUserName" placeholder="Oppure scrivi il tuo nome...">
+
+      <div class="discord-profile-card">
+        <div class="discord-profile-avatar" id="modalUserAvatar">👤</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="modalUserName">Ospite</div>
+          <div class="muted" style="font-size:11.5px" id="modalUserStatus">Non autenticato con Discord</div>
+        </div>
       </div>
+
+      <div id="discordAuthBox" style="margin-bottom:12px">
+        <a class="discord-btn" id="discordLoginBtn" href="/auth/discord">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>
+          Accedi con Discord
+        </a>
+        <button class="btn red" id="discordLogoutBtn" style="display:none;width:100%" onclick="logoutDiscord()">Esci dall'account Discord</button>
+        <div class="muted" id="discordOAuthHint" style="display:none;margin-top:6px;font-size:11px;line-height:1.4"></div>
+      </div>
+
+      <details style="margin-bottom:10px">
+        <summary class="muted" style="cursor:pointer;font-size:12px;margin-bottom:8px">Selezione manuale profilo (fallback)</summary>
+        <div class="search-box">
+          <select id="memberSelect"><option value="">— Scegli membro Discord —</option></select>
+        </div>
+        <div class="search-box" style="margin-bottom:4px">
+          <input type="text" id="customUserName" placeholder="Oppure scrivi il tuo nome...">
+          <button class="btn" onclick="saveUserProfile()">Salva</button>
+        </div>
+      </details>
+
       <div style="border-top:1px solid var(--border);margin:12px 0;padding-top:12px">
         <div style="font-size:12.5px;font-weight:700;margin-bottom:6px">🎨 Tema &amp; Colore accento</div>
         <div class="chips" style="margin-bottom:8px">
@@ -1268,10 +1342,6 @@
           <button class="swatch" data-acc="purple" style="background:#bf5af2" onclick="setAccent('purple')" title="Viola Notte"></button>
           <button class="swatch" data-acc="red"    style="background:#ff453a" onclick="setAccent('red')"    title="Rosso Live"></button>
         </div>
-      </div>
-      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">
-        <button class="btn sec" onclick="closeUserModal()">Annulla</button>
-        <button class="btn" onclick="saveUserProfile()">Salva</button>
       </div>
     </div>
   </div>
@@ -1993,28 +2063,122 @@
 let state = null;
 let localElapsed = 0;
 
-// Identità utente (da link Discord ?uid=&u= o salvata in localStorage)
+// Identità utente (Discord OAuth2 verificato, oppure link Discord ?uid=&u=, oppure selezione manuale)
+let _oauthInfo = { configured: false, authenticated: false, redirect_uri: '' };
+
 function initUserIdentity() {
   const params = new URLSearchParams(window.location.search);
   const qu = params.get('u');
   const quid = params.get('uid');
+  const authErr = params.get('auth_error');
   if (qu) localStorage.setItem('franchino_user_name', qu.trim());
   if (quid) localStorage.setItem('franchino_user_id', quid.trim());
-  if ((qu || quid) && window.history && window.history.replaceState) {
+  if (authErr) {
+    setTimeout(() => {
+      toast(authErr === 'not_configured'
+        ? 'Login Discord non ancora configurato (.env: DISCORD_CLIENT_ID / SECRET)'
+        : 'Login Discord non riuscito: ' + authErr, true);
+    }, 400);
+  }
+  if ((qu || quid || authErr) && window.history && window.history.replaceState) {
     window.history.replaceState({}, document.title, window.location.pathname);
   }
   renderUserPill();
+  syncDiscordSession();
+}
+async function syncDiscordSession() {
+  try {
+    const r = await api('/api/me');
+    _oauthInfo = {
+      configured: !!r.oauth_configured,
+      authenticated: !!r.authenticated,
+      redirect_uri: r.redirect_uri || '',
+    };
+    if (r.authenticated && r.user) {
+      localStorage.setItem('franchino_user_id', String(r.user.id));
+      localStorage.setItem('franchino_user_name', String(r.user.name));
+      localStorage.setItem('franchino_user_avatar', String(r.user.avatar_url || ''));
+      localStorage.setItem('franchino_auth_provider', 'discord');
+    } else if (localStorage.getItem('franchino_auth_provider') === 'discord') {
+      localStorage.removeItem('franchino_auth_provider');
+      localStorage.removeItem('franchino_user_avatar');
+    }
+    renderUserPill();
+    updateUserModalAuthUI();
+  } catch (e) {}
+}
+async function logoutDiscord() {
+  try { await api('/auth/logout', { method: 'POST' }); } catch (e) {}
+  localStorage.removeItem('franchino_auth_provider');
+  localStorage.removeItem('franchino_user_avatar');
+  localStorage.removeItem('franchino_user_id');
+  localStorage.removeItem('franchino_user_name');
+  _oauthInfo.authenticated = false;
+  renderUserPill();
+  updateUserModalAuthUI();
+  toast('👋 Disconnesso da Discord');
 }
 function getCurrentUser() {
   return {
     user_id: localStorage.getItem('franchino_user_id') || '0',
     user_name: localStorage.getItem('franchino_user_name') || '',
+    avatar_url: localStorage.getItem('franchino_user_avatar') || '',
+    auth_provider: localStorage.getItem('franchino_auth_provider') || '',
   };
+}
+function _findAvatarFromState(uid) {
+  if (!state || !uid || uid === '0') return '';
+  const m = (state.members || []).find(x => String(x.id) === String(uid));
+  if (m && m.avatar) return m.avatar;
+  const vm = (state.voice_members || []).find(x => String(x.id) === String(uid));
+  return (vm && vm.avatar) ? vm.avatar : '';
 }
 function renderUserPill() {
   const u = getCurrentUser();
-  document.getElementById('userPillName').textContent = u.user_name || 'Identificati';
+  const pill = document.getElementById('userPill');
+  const avEl = document.getElementById('userPillAvatar');
+  const nameEl = document.getElementById('userPillName');
+  const avUrl = u.avatar_url || _findAvatarFromState(u.user_id);
+  if (nameEl) nameEl.textContent = u.user_name || 'Accedi';
+  if (pill) pill.classList.toggle('discord-auth', u.auth_provider === 'discord');
+  if (avEl) {
+    avEl.innerHTML = avUrl
+      ? `<img src="${escAttr(avUrl)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`
+      : (u.user_name ? _esc(u.user_name.charAt(0).toUpperCase()) : '👤');
+  }
   updateHomeGreeting();
+}
+function updateUserModalAuthUI() {
+  const u = getCurrentUser();
+  const avUrl = u.avatar_url || _findAvatarFromState(u.user_id);
+  const mAv = document.getElementById('modalUserAvatar');
+  const mName = document.getElementById('modalUserName');
+  const mStat = document.getElementById('modalUserStatus');
+  const loginBtn = document.getElementById('discordLoginBtn');
+  const logoutBtn = document.getElementById('discordLogoutBtn');
+  const hint = document.getElementById('discordOAuthHint');
+  if (mAv) {
+    mAv.innerHTML = avUrl
+      ? `<img src="${escAttr(avUrl)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover">`
+      : (u.user_name ? _esc(u.user_name.charAt(0).toUpperCase()) : '👤');
+    mAv.style.borderColor = u.auth_provider === 'discord' ? '#30d158' : 'rgba(255,255,255,.18)';
+  }
+  if (mName) mName.textContent = u.user_name || 'Ospite';
+  if (mStat) {
+    mStat.innerHTML = u.auth_provider === 'discord'
+      ? '✅ Verificato tramite <b>Discord</b>'
+      : (u.user_name ? 'Profilo selezionato manualmente' : 'Accedi con Discord per salvare il tuo profilo');
+  }
+  if (loginBtn) loginBtn.style.display = _oauthInfo.authenticated ? 'none' : 'inline-flex';
+  if (logoutBtn) logoutBtn.style.display = _oauthInfo.authenticated ? 'block' : 'none';
+  if (hint) {
+    if (!_oauthInfo.configured && !_oauthInfo.authenticated) {
+      hint.style.display = 'block';
+      hint.innerHTML = `Per attivare il login ufficiale aggiungi <code>DISCORD_CLIENT_ID</code> e <code>DISCORD_CLIENT_SECRET</code> in <code>.env</code> (Redirect URI: <code>${_esc(_oauthInfo.redirect_uri || '')}</code>).`;
+    } else {
+      hint.style.display = 'none';
+    }
+  }
 }
 function updateHomeGreeting() {
   const hEl = document.getElementById('homeGreetTitle');
@@ -2029,8 +2193,9 @@ function openUserModal() {
   const members = (state && state.members) ? state.members : [];
   const cur = getCurrentUser();
   sel.innerHTML = '<option value="">— Scegli membro Discord —</option>' +
-    members.map(m => `<option value="${m.id}" data-name="${m.name.replace(/"/g,'&quot;')}" ${String(m.id)===String(cur.user_id)?'selected':''}>${m.name}</option>`).join('');
+    members.map(m => `<option value="${m.id}" data-name="${m.name.replace(/"/g,'&quot;')}" data-avatar="${escAttr(m.avatar||'')}" ${String(m.id)===String(cur.user_id)?'selected':''}>${m.name}</option>`).join('');
   document.getElementById('customUserName').value = '';
+  updateUserModalAuthUI();
   document.getElementById('userModal').classList.add('open');
 }
 function closeUserModal() {
@@ -2042,12 +2207,17 @@ function saveUserProfile() {
   if (custom) {
     localStorage.setItem('franchino_user_name', custom);
     localStorage.setItem('franchino_user_id', 'web_' + custom.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    localStorage.removeItem('franchino_user_avatar');
+    localStorage.removeItem('franchino_auth_provider');
   } else if (sel.value) {
     const opt = sel.options[sel.selectedIndex];
     localStorage.setItem('franchino_user_id', sel.value);
     localStorage.setItem('franchino_user_name', opt.dataset.name || opt.textContent);
+    if (opt.dataset.avatar) localStorage.setItem('franchino_user_avatar', opt.dataset.avatar);
+    localStorage.removeItem('franchino_auth_provider');
   }
   renderUserPill();
+  updateUserModalAuthUI();
   closeUserModal();
   toast('👤 Ciao ' + (getCurrentUser().user_name || 'Ospite') + '! Salvo i tuoi gusti.');
   loadMusicInsights();
@@ -2186,10 +2356,12 @@ async function refreshState() {
         vcBar.innerHTML = `<span class="muted" style="font-size:12px">🎧 <b>${_esc(s.channel_name || 'Vocale')}</b> (${vm.length}):</span>` +
           vm.map(m => {
             const st = m.is_bot ? '🤖' : (m.deafened ? '🎧🔇' : (m.muted ? '🔇' : '🎙️'));
-            return `<span class="vc-pill${m.is_bot?' bot':''}">${st} ${_esc(m.name)}</span>`;
+            const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
+            return `<span class="vc-pill${m.is_bot?' bot':''}">${av}${st} ${_esc(m.name)}</span>`;
           }).join('');
       }
     }
+    renderUserPill();
 
     renderProgress();
   } catch (e) {}
