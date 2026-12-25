@@ -97,12 +97,12 @@ def _norm_team(name: str) -> str:
 
 
 def _stage_priority(ccd: str, scd: str, cnm: str) -> int:
-    c = (ccd or "").lower()
-    s = (scd or "").lower()
-    n = (cnm or "").lower()
+    c = (ccd or "").lower().strip()
+    s = (scd or "").lower().strip()
+    n = (cnm or "").lower().strip()
     for idx, (pc, ps) in enumerate(_PRIORITY_STAGES):
         if ps:
-            if c == pc and ps in s:
+            if c == pc and (s == ps or s.startswith(f"{ps}-20") or s.startswith(f"{ps}-group")):
                 return idx
         else:
             if pc in c or pc in s or pc in n:
