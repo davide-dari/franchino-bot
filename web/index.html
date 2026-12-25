@@ -1382,7 +1382,7 @@
     <button class="np-close" onclick="closeNowPlaying()" title="Chiudi">✕</button>
     <div class="np-inner">
       <div style="text-align:center">
-        <div class="np-art" id="npArt">🎧</div>
+        <div class="np-art" id="npArt"><img src="/assets/franchino.jpg" alt="Franchino"></div>
         <div style="font-size:22px;font-weight:800;margin:16px 0 4px;color:#fff" id="npTitle">Nessun brano</div>
         <div style="font-size:13.5px;color:rgba(255,255,255,.68);margin-bottom:14px" id="npSub">Franchino Player</div>
         <div class="bar-bg" style="height:6px"><div class="bar-fill" id="npBarFill"></div></div>
@@ -1527,7 +1527,7 @@
       <!-- HERO NOW PLAYING (con sfondo ambient dinamico stile Apple Music) -->
       <div class="sp-hero">
         <div class="sp-hero-ambient" id="spHeroAmbient"></div>
-        <div class="sp-hero-art" id="coverWrap" onclick="openNowPlaying()" title="Apri Now Playing a schermo intero">🎧</div>
+        <div class="sp-hero-art" id="coverWrap" onclick="openNowPlaying()" title="Apri Now Playing a schermo intero"><img src="/assets/franchino.jpg" alt="Franchino"></div>
         <div class="sp-hero-body">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
             <div class="sp-badge"><span class="eq-wave" id="heroEqWave"><i></i><i></i><i></i></span><span id="spHeroBadge">IN ONDA • FRANCHINO PLAYER</span></div>
@@ -2039,7 +2039,7 @@
 
   <!-- MINI-PLAYER PERSISTENTE -->
   <div class="dock" id="miniDock">
-    <img class="mini-art" id="miniArt" src="" alt="" onerror="this.style.opacity='.25'" onclick="openNowPlaying()" style="cursor:pointer" title="Now Playing">
+    <img class="mini-art" id="miniArt" src="/assets/franchino.jpg" alt="Franchino" onerror="this.onerror=null;this.src='/assets/franchino.jpg'" onclick="openNowPlaying()" style="cursor:pointer;opacity:1" title="Now Playing">
     <div class="mini-meta" onclick="openApp('music')">
       <div class="t"><span class="eq-wave" id="miniEqWave"><i></i><i></i><i></i></span><span id="miniTitle">Nessun brano</span></div>
       <div class="s" id="miniSub">Tocca per aprire il lettore</div>
@@ -2308,13 +2308,17 @@ async function refreshState() {
 
     const wrap = document.getElementById('coverWrap');
     const amb = document.getElementById('spHeroAmbient');
+    const miniArt = document.getElementById('miniArt');
+    const defaultCover = '/assets/franchino.jpg';
     if (cover) {
-      wrap.innerHTML = `<img src="${cover}" alt="cover">`;
-      document.getElementById('miniArt').src = cover;
-      document.getElementById('miniArt').style.opacity = '1';
+      wrap.innerHTML = `<img src="${cover}" alt="cover" onerror="this.onerror=null;this.src='${defaultCover}'">`;
+      miniArt.src = cover;
+      miniArt.style.opacity = '1';
       if (amb) { amb.style.backgroundImage = `url("${cover}")`; amb.classList.add('on'); }
     } else {
-      wrap.innerHTML = '🎧';
+      wrap.innerHTML = `<img src="${defaultCover}" alt="Franchino" style="opacity:.92">`;
+      miniArt.src = defaultCover;
+      miniArt.style.opacity = '1';
       if (amb) amb.classList.remove('on');
     }
 
@@ -3936,10 +3940,10 @@ function updateNowPlayingOverlay(title, sub, cover, playIcon) {
   const art = document.getElementById('npArt');
   const bg = document.getElementById('npBg');
   if (cover) {
-    art.innerHTML = `<img src="${cover}" alt="cover">`;
+    art.innerHTML = `<img src="${cover}" alt="cover" onerror="this.onerror=null;this.src='/assets/franchino.jpg'">`;
     bg.style.backgroundImage = `url("${cover}")`;
   } else {
-    art.innerHTML = '🎧';
+    art.innerHTML = `<img src="/assets/franchino.jpg" alt="Franchino" style="opacity:.92">`;
     bg.style.backgroundImage = '';
   }
 }
