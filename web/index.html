@@ -1990,6 +1990,221 @@
     /* Evita auto-zoom iOS sui campi principali */
     #aiInput, #playQuery { font-size: 16px !important; }
   }
+
+  /* =====================================================================
+     UO OUTLANDS HUB — Obsidian, Tarnished Gold & Ember Fantasy-Glass
+     ===================================================================== */
+  #screen-uo {
+    --uo-gold: #e0b45c;
+    --uo-gold-hi: #f6d992;
+    --uo-bronze: #9c7a38;
+    --uo-ember: #d65a31;
+    --uo-border: rgba(224,180,92,.26);
+    --uo-border-soft: rgba(224,180,92,.14);
+    --uo-panel: linear-gradient(160deg, rgba(34,26,18,.84) 0%, rgba(18,15,12,.90) 68%, rgba(30,17,13,.84) 100%);
+    --uo-serif: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+  }
+  html[data-theme="light"] #screen-uo {
+    --uo-gold: #9a6d1f;
+    --uo-gold-hi: #7a5210;
+    --uo-border: rgba(154,109,31,.28);
+    --uo-border-soft: rgba(154,109,31,.16);
+    --uo-panel: linear-gradient(160deg, rgba(255,250,240,.96) 0%, rgba(246,238,220,.94) 100%);
+  }
+
+  .uo-hero {
+    position: relative; overflow: hidden;
+    border-radius: 24px; padding: 20px; margin-bottom: 14px;
+    border: 1px solid var(--uo-border);
+    background:
+      radial-gradient(520px 220px at 8% 0%, rgba(224,180,92,.20), transparent 65%),
+      radial-gradient(460px 220px at 96% 100%, rgba(214,90,49,.20), transparent 65%),
+      var(--uo-panel);
+    box-shadow: 0 20px 46px rgba(0,0,0,.44), inset 0 1px 0 rgba(246,217,146,.22);
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .uo-hero-top {
+    display: flex; align-items: center; gap: 16px; min-width: 0;
+  }
+  .uo-emblem-wrap {
+    width: 72px; height: 72px; border-radius: 20px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(224,180,92,.22) 0%, rgba(0,0,0,.35) 72%);
+    border: 1px solid var(--uo-border);
+    box-shadow: 0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(246,217,146,.28);
+  }
+  .uo-emblem-wrap img { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
+  .uo-hero-meta { flex: 1; min-width: 0; }
+  .uo-kicker {
+    font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
+    color: var(--uo-gold); margin-bottom: 3px;
+  }
+  .uo-hero-title {
+    margin: 0; font-family: var(--uo-serif);
+    font-size: clamp(24px, 3vw, 32px); font-weight: 700; line-height: 1.08;
+    letter-spacing: -.01em; color: var(--uo-gold-hi);
+  }
+  .uo-hero-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .uo-status-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .uo-status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 99px;
+    font-size: 11.5px; font-weight: 700;
+    background: rgba(0,0,0,.28); border: 1px solid var(--uo-border-soft);
+    color: var(--text); font-variant-numeric: tabular-nums;
+  }
+  html[data-theme="light"] .uo-status-pill { background: rgba(154,109,31,.09); }
+  .uo-status-pill.online { border-color: rgba(48,209,88,.42); color: #7dff9b; }
+  html[data-theme="light"] .uo-status-pill.online { color: #167a32; }
+  .uo-portal-strip {
+    display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none;
+  }
+  .uo-portal-strip::-webkit-scrollbar { display: none; }
+  .uo-portal-link {
+    display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    text-decoration: none; font-size: 12px; font-weight: 700;
+    padding: 7px 12px; border-radius: 12px;
+    background: rgba(224,180,92,.10); border: 1px solid var(--uo-border-soft);
+    color: var(--uo-gold-hi);
+    transition: background .15s ease, border-color .15s ease, transform .14s var(--ease-spring);
+  }
+  .uo-portal-link:hover {
+    background: rgba(224,180,92,.22); border-color: var(--uo-border);
+    transform: translateY(-1px);
+  }
+
+  /* Gilded Navigation Pills */
+  .uo-tabs {
+    display: flex; gap: 7px; overflow-x: auto; padding: 2px 2px 10px;
+    margin-bottom: 6px; scrollbar-width: none;
+  }
+  .uo-tabs::-webkit-scrollbar { display: none; }
+  .uo-tab {
+    flex-shrink: 0; white-space: nowrap;
+    border: 1px solid var(--uo-border-soft);
+    background: rgba(255,255,255,.045);
+    color: var(--text); font-size: 12.5px; font-weight: 700;
+    padding: 8px 13px; border-radius: 99px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 6px;
+    transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
+  }
+  html[data-theme="light"] .uo-tab { background: rgba(154,109,31,.06); }
+  .uo-tab:hover { border-color: var(--uo-border); background: rgba(224,180,92,.12); }
+  .uo-tab.active {
+    background: linear-gradient(145deg, #e0b45c 0%, #b5842e 100%);
+    border-color: rgba(246,217,146,.55);
+    color: #1c1306;
+    box-shadow: 0 6px 18px rgba(224,180,92,.30), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  .uo-tab:active { transform: scale(.95); }
+
+  /* Fantasy-Glass Cards inside #screen-uo */
+  #screen-uo .card {
+    background: var(--uo-panel) !important;
+    border: 1px solid var(--uo-border-soft) !important;
+    border-radius: 20px; padding: 16px;
+    box-shadow: 0 14px 32px rgba(0,0,0,.32), inset 0 1px 0 rgba(246,217,146,.14);
+  }
+  #screen-uo .card h3 {
+    font-family: var(--uo-serif);
+    font-size: 16px; font-weight: 700; color: var(--uo-gold-hi);
+    letter-spacing: -.01em; margin: 0 0 10px;
+    display: flex; align-items: center; gap: 7px;
+  }
+  #screen-uo .btn.uo-gold-btn {
+    background: linear-gradient(145deg, #e8be66 0%, #b8872e 100%);
+    color: #1c1306; font-weight: 800;
+    box-shadow: 0 6px 16px rgba(224,180,92,.28), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  #screen-uo .chip {
+    background: rgba(224,180,92,.08);
+    border-color: var(--uo-border-soft);
+    color: var(--text);
+  }
+  #screen-uo .chip:hover {
+    background: rgba(224,180,92,.18);
+    border-color: var(--uo-border);
+  }
+  .uo-field-label {
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--uo-gold); margin-bottom: 4px; opacity: .9;
+  }
+  .uo-fields-row {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px;
+  }
+  .uo-fields-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .uo-fields-row input { width: 100%; }
+  .uo-calc-out {
+    margin-top: 10px; padding: 11px 12px; border-radius: 14px;
+    background: rgba(0,0,0,.28); border: 1px solid var(--uo-border-soft);
+    font-size: 12.5px; line-height: 1.45; min-height: 42px;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-theme="light"] .uo-calc-out { background: rgba(154,109,31,.07); }
+  .uo-kpi { display: flex; flex-direction: column; gap: 1px; }
+  .uo-kpi b { font-size: 15px; color: var(--uo-gold-hi); }
+  .uo-kpi span { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+
+  /* Quick Reference Codex Cards (Aspects, Societies, Dungeons, Commands) */
+  .uo-ref-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px;
+  }
+  @media (min-width: 720px) { .uo-ref-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .uo-ref-card {
+    border: 1px solid var(--uo-border-soft);
+    background: rgba(255,255,255,.035);
+    border-radius: 14px; padding: 10px 11px; text-align: left;
+    color: var(--text); cursor: pointer;
+    display: flex; flex-direction: column; gap: 3px;
+    transition: background .15s ease, border-color .15s ease, transform .14s var(--ease-spring);
+  }
+  html[data-theme="light"] .uo-ref-card { background: rgba(154,109,31,.05); }
+  .uo-ref-card:hover {
+    background: rgba(224,180,92,.14); border-color: var(--uo-border);
+    transform: translateY(-2px);
+  }
+  .uo-ref-card .ur-top { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 12.8px; color: var(--uo-gold-hi); }
+  .uo-ref-card .ur-desc { font-size: 11px; color: var(--muted); line-height: 1.32; }
+  .uo-cmd-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px; font-weight: 700;
+    padding: 6px 10px; border-radius: 10px; cursor: pointer;
+    background: rgba(224,180,92,.10); border: 1px solid var(--uo-border-soft);
+    color: var(--uo-gold-hi); flex-shrink: 0; white-space: nowrap;
+    transition: background .14s ease, transform .12s ease;
+  }
+  .uo-cmd-chip:hover { background: rgba(224,180,92,.22); border-color: var(--uo-border); }
+  .uo-cmd-chip:active { transform: scale(.94); }
+
+  .uo-grid-2 {
+    display: grid; grid-template-columns: 1fr; gap: 12px;
+  }
+  @media (min-width: 900px) {
+    .uo-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .uo-hero { padding: 24px 26px; }
+    .uo-emblem-wrap { width: 82px; height: 82px; }
+    .uo-emblem-wrap img { width: 62px; height: 62px; }
+  }
+  @media (max-width: 899px) {
+    .uo-hero { padding: 15px; border-radius: 20px; gap: 11px; }
+    .uo-hero-top { gap: 12px; }
+    .uo-emblem-wrap { width: 56px; height: 56px; border-radius: 16px; }
+    .uo-emblem-wrap img { width: 42px; height: 42px; }
+    .uo-hero-sub { font-size: 11.5px; }
+    #screen-uo .card { padding: 13px; border-radius: 18px; }
+    #screen-uo .search-box { flex-wrap: wrap; }
+    #screen-uo .search-box input[type=text],
+    #screen-uo .search-box input[type=number] { font-size: 16px !important; }
+    .uo-fields-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  }
+  .uo-grid { grid-template-columns: 1fr; display: grid; gap: 12px; }
+  @media (min-width: 900px) {
+    .uo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .uo-grid .card:last-child { grid-column: span 2; }
+  }
 </style>
 </head>
 <body>
@@ -2009,10 +2224,6 @@
       <div class="sv-row"><span class="side-voice-dot"></span><span id="sideVoiceTitle">Offline</span></div>
       <div class="muted" id="sideVoiceSub" style="font-size:11px">Nessun canale connesso</div>
       <div class="side-voice-members" id="sideVoiceMembers"></div>
-      <div style="display:flex;gap:6px;margin-top:6px">
-        <button class="chip" style="flex:1;padding:4px 6px;font-size:10.5px" onclick="toggleThemeMode()" id="sideThemeBtn">🌙 Scuro</button>
-        <button class="chip" style="flex:1;padding:4px 6px;font-size:10.5px" onclick="openUserModal()">🎨 Tema</button>
-      </div>
     </div>
   </aside>
   <div class="main-col">
@@ -2500,50 +2711,79 @@
       </div>
     </div>
 
-    <!-- APP: UO OUTLANDS (Hub Completo) -->
+    <!-- APP: UO OUTLANDS (Hub Gilda Obsidian & Gold) -->
     <div class="screen" id="screen-uo">
-      <div class="sec-title"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:26px;height:26px;object-fit:contain"> UO Outlands • Hub Gilda</div>
-      <div class="chips" id="uoTabs" style="margin-bottom:12px">
-        <button class="chip active" onclick="openUoTab('calc', this)">📊 Calcolatori</button>
-        <button class="chip" onclick="openUoTab('alerts', this)">⏰ Alert Gilda</button>
-        <button class="chip" onclick="openUoTab('wiki', this)">📚 Wiki</button>
-        <button class="chip" onclick="openUoTab('builds', this)">⚔️ Build</button>
-        <button class="chip" onclick="openUoTab('scripts', this)">📜 Razor Scripts</button>
-        <button class="chip" onclick="openUoTab('news', this)">📰 Stato &amp; News</button>
-        <button class="chip" onclick="openUoTab('vendor', this)">🏪 Vendor</button>
-        <button class="chip" onclick="openUoTab('loot', this)">💰 Split Loot</button>
-        <button class="chip" onclick="openUoTab('spawns', this)">🐉 Spawn Timer</button>
-        <button class="chip" onclick="openUoTab('notes', this)">📓 Diario Gilda</button>
+      <div class="uo-hero">
+        <div class="uo-hero-top">
+          <div class="uo-emblem-wrap">
+            <img src="/assets/uo_outlands.png" alt="UO Outlands">
+          </div>
+          <div class="uo-hero-meta">
+            <div class="uo-kicker">Ultima Online • Custom Shard</div>
+            <h1 class="uo-hero-title">UO Outlands</h1>
+            <p class="uo-hero-sub">Console di Gilda: calcolatori, vendor live, Wiki, build, boss timer &amp; diario.</p>
+          </div>
+        </div>
+        <div class="uo-status-row">
+          <span class="uo-status-pill" id="uoHeroStatus">⏳ Controllo shard...</span>
+          <span class="uo-status-pill" id="uoSocietyCountdown">🔁 Reset Society: --</span>
+        </div>
+        <div class="uo-portal-strip">
+          <a class="uo-portal-link" href="https://uooutlands.com" target="_blank" rel="noopener noreferrer">🌐 Sito Ufficiale ↗</a>
+          <a class="uo-portal-link" href="https://portal.uooutlands.com" target="_blank" rel="noopener noreferrer">🏪 Portal Vendor ↗</a>
+          <a class="uo-portal-link" href="https://wiki.uooutlands.com" target="_blank" rel="noopener noreferrer">📚 Wiki ↗</a>
+          <a class="uo-portal-link" href="https://forums.uooutlands.com" target="_blank" rel="noopener noreferrer">💬 Forum ↗</a>
+          <a class="uo-portal-link" href="https://wiki.uooutlands.com/wiki/World_Map" target="_blank" rel="noopener noreferrer">🗺️ Mappa ↗</a>
+          <a class="uo-portal-link" href="https://discord.uooutlands.com" target="_blank" rel="noopener noreferrer">🎮 Discord ↗</a>
+        </div>
+      </div>
+
+      <div class="uo-tabs" id="uoTabs">
+        <button class="uo-tab active" data-uotab="calc" onclick="openUoTab('calc', this)">📊 Calcolatori</button>
+        <button class="uo-tab" data-uotab="vendor" onclick="openUoTab('vendor', this)">🏪 Vendor &amp; Market</button>
+        <button class="uo-tab" data-uotab="wiki" onclick="openUoTab('wiki', this)">📚 Wiki &amp; Codex</button>
+        <button class="uo-tab" data-uotab="builds" onclick="openUoTab('builds', this)">⚔️ Build</button>
+        <button class="uo-tab" data-uotab="scripts" onclick="openUoTab('scripts', this)">📜 Script Razor</button>
+        <button class="uo-tab" data-uotab="spawns" onclick="openUoTab('spawns', this)">🐉 Boss Timer</button>
+        <button class="uo-tab" data-uotab="alerts" onclick="openUoTab('alerts', this)">⏰ Alert Gilda</button>
+        <button class="uo-tab" data-uotab="loot" onclick="openUoTab('loot', this)">💰 Split Loot</button>
+        <button class="uo-tab" data-uotab="notes" onclick="openUoTab('notes', this)">📓 Diario</button>
+        <button class="uo-tab" data-uotab="news" onclick="openUoTab('news', this)">📰 Stato &amp; News</button>
       </div>
 
       <div class="uo-pane active" id="uo-calc">
         <div class="uo-grid">
           <div class="card">
-            <h3>📊 Calcolatore Aspect Tier</h3>
-            <div class="search-box">
-              <input type="number" id="aspFrom" value="0" min="0" max="14" placeholder="Da">
-              <input type="number" id="aspTo" value="10" min="1" max="15" placeholder="A">
-              <button class="btn" onclick="calcAspect()">Calcola</button>
+            <h3>✨ Aspect Tier Upgrade</h3>
+            <div class="uo-fields-row">
+              <div><div class="uo-field-label">Da Tier</div><input type="number" id="aspFrom" value="0" min="0" max="14"></div>
+              <div><div class="uo-field-label">A Tier</div><input type="number" id="aspTo" value="10" min="1" max="15"></div>
             </div>
-            <div id="aspOut" class="muted"></div>
+            <div class="chips" style="margin-bottom:8px;padding-bottom:2px">
+              <button class="chip" onclick="presetAspect(0,10)">0 → 10</button>
+              <button class="chip" onclick="presetAspect(10,15)">10 → 15</button>
+              <button class="chip" onclick="presetAspect(0,15)">0 → 15</button>
+            </div>
+            <button class="btn uo-gold-btn" style="width:100%" onclick="calcAspect()">Calcola Core &amp; Distillati</button>
+            <div id="aspOut" class="uo-calc-out"><span class="muted">Seleziona i tier e premi calcola.</span></div>
           </div>
           <div class="card">
-            <h3>💥 Calcolatore DPS</h3>
-            <div class="search-box">
-              <input type="number" id="dpsBase" value="100" placeholder="DPS Base">
-              <input type="number" id="dpsTier" value="10" placeholder="Tier">
-              <input type="number" id="dpsLinks" value="5" placeholder="Links">
-              <button class="btn red" onclick="calcDps()">DPS</button>
+            <h3>⚔️ Stima Scaling DPS</h3>
+            <div class="uo-fields-row three">
+              <div><div class="uo-field-label">DPS Base</div><input type="number" id="dpsBase" value="100"></div>
+              <div><div class="uo-field-label">Aspect</div><input type="number" id="dpsTier" value="10" min="0" max="15"></div>
+              <div><div class="uo-field-label">Links</div><input type="number" id="dpsLinks" value="5" min="0" max="30"></div>
             </div>
-            <div id="dpsOut" class="muted"></div>
+            <button class="btn red" style="width:100%" onclick="calcDps()">Stima DPS Finale</button>
+            <div id="dpsOut" class="uo-calc-out"><span class="muted">Inserisci DPS base, tier Aspect e link Mastery Chain.</span></div>
           </div>
           <div class="card">
-            <h3>🔮 Upgrade Echoes</h3>
-            <div class="search-box">
+            <h3>🔮 Upgrade Echoes (Build Swap)</h3>
+            <div class="search-box" style="margin-bottom:0">
               <input type="number" id="echoOwned" value="1" min="0" max="20" placeholder="Echoes posseduti">
-              <button class="btn gold" onclick="calcEcho()">Calcola</button>
+              <button class="btn uo-gold-btn" onclick="calcEcho()">Calcola Costo</button>
             </div>
-            <div id="echoOut" class="muted"></div>
+            <div id="echoOut" class="uo-calc-out"><span class="muted">Stima oro e XP Mastery per il prossimo slot Echo.</span></div>
           </div>
         </div>
       </div>
@@ -2552,49 +2792,152 @@
         <div class="card">
           <h3>⏰ Alert Boss &amp; Society</h3>
           <div class="search-box">
-            <input type="number" id="alertMin" value="30" style="max-width:74px" placeholder="Min">
-            <input type="text" id="alertLbl" placeholder="Nome evento (es. Omni)">
-            <button class="btn" onclick="addAlert()">+</button>
+            <input type="number" id="alertMin" value="30" style="max-width:78px" placeholder="Min">
+            <input type="text" id="alertLbl" placeholder="Nome evento (es. Omni, Boss, Society)">
+            <button class="btn uo-gold-btn" onclick="addAlert()">+ Avvisa</button>
           </div>
-          <button class="btn sec" style="width:100%;margin-bottom:8px" onclick="addSocietyReset()">🔁 Attiva Reset Settimanale Society</button>
+          <button class="btn sec" style="width:100%;margin-bottom:10px" onclick="addSocietyReset()">🔁 Attiva Reset Settimanale Society (Lun 00:00)</button>
           <div id="alertsList" class="muted">Nessun alert attivo.</div>
         </div>
       </div>
 
       <div class="uo-pane" id="uo-wiki">
-        <div class="search-box">
-          <input type="text" id="uoWikiInput" placeholder="Cerca nella Wiki (2.212 pagine, es. Taming, Eldritch, Pulma)..." onkeydown="if(event.key==='Enter')searchUoWiki()">
-          <button class="btn" onclick="searchUoWiki()">Cerca</button>
+        <div class="card">
+          <h3>📚 Ricerca Wiki Ufficiale (2.200+ pagine)</h3>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="uoWikiInput" placeholder="Es. Aspect Mastery, Taming, Pulma, Mastery Chain..." onkeydown="if(event.key==='Enter')searchUoWiki()">
+            <button class="btn uo-gold-btn" onclick="searchUoWiki()">Cerca</button>
+          </div>
+          <div class="chips" style="padding-bottom:2px">
+            <button class="chip" onclick="quickWiki('Aspect Mastery')">✨ Aspect</button>
+            <button class="chip" onclick="quickWiki('Mastery Chain')">⛓️ Mastery Chain</button>
+            <button class="chip" onclick="quickWiki('Echoes')">🔮 Echoes</button>
+            <button class="chip" onclick="quickWiki('Societies')">🏛️ Societies</button>
+            <button class="chip" onclick="quickWiki('Animal Taming')">🐾 Taming</button>
+            <button class="chip" onclick="quickWiki('Armor & Weapons')">🛡️ Gear</button>
+          </div>
         </div>
-        <div class="card" id="uoWikiOut"><div class="muted">Cerca qualsiasi meccanica, skill, aspetto, creatura o dungeon di UO Outlands.</div></div>
+        <div class="card" id="uoWikiOut"><div class="muted">Cerca qualsiasi meccanica, skill, aspetto, creatura o dungeon di UO Outlands oppure scegli una scheda qui sotto.</div></div>
+
+        <div class="card">
+          <h3>⚡ Comandi in-game Rapidi (tocca per copiare)</h3>
+          <div class="chips" style="flex-wrap:wrap;overflow-x:visible;padding-bottom:0">
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Wiki')">[Wiki</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Stats')">[Stats</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[DamageTracker')">[DamageTracker</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Atlas')">[Atlas</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Commands')">[Commands</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Aspect')">[Aspect</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[MasteryChain')">[MasteryChain</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Echoes')">[Echoes</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Forums')">[Forums</button>
+            <button class="uo-cmd-chip" onclick="copyUoCmd('[Discord')">[Discord</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>✨ Aspect Popolari (clicca per guida Wiki)</h3>
+          <div class="uo-ref-grid">
+            <button class="uo-ref-card" onclick="quickWiki('Air Aspect')"><span class="ur-top">💨 Air</span><span class="ur-desc">Whirlwind AoE, velocità attacco e regen mana.</span></button>
+            <button class="uo-ref-card" onclick="quickWiki('Fire Aspect')"><span class="ur-top">🔥 Fire</span><span class="ur-desc">Fire Nova AoE, proc Flamestrike e riflesso danni.</span></button>
+            <button class="uo-ref-card" onclick="quickWiki('Water Aspect')"><span class="ur-top">💧 Water</span><span class="ur-desc">Tidal Boon: purifica veleno/bleed e potenzia cure.</span></button>
+            <button class="uo-ref-card" onclick="quickWiki('Earth Aspect')"><span class="ur-top">🪨 Earth</span><span class="ur-desc">Danno fisico, armatura e controllo bersagli.</span></button>
+            <button class="uo-ref-card" onclick="quickWiki('Void Aspect')"><span class="ur-top">🌀 Void</span><span class="ur-desc">Progressione specializzata PvM &amp; utility arcane.</span></button>
+            <button class="uo-ref-card" onclick="quickWiki('Eldritch Aspect')"><span class="ur-top">🔮 Eldritch</span><span class="ur-desc">Potenzia incantesimi, mana pool e summon.</span></button>
+            <button class="uo-ref-card" onclick="quickWiki('Death Aspect')"><span class="ur-top">💀 Death</span><span class="ur-desc">Sinergie Necromancy, danni nel tempo e drain.</span></button>
+            <button class="uo-ref-card" onclick="quickWiki('Shadow Aspect')"><span class="ur-top">🌑 Shadow</span><span class="ur-desc">Backstab, stealth e colpi critici rapidi.</span></button>
+          </div>
+        </div>
+
+        <div class="uo-grid-2">
+          <div class="card">
+            <h3>🏛️ Società di Prevalia</h3>
+            <div class="chips" style="flex-wrap:wrap;overflow-x:visible;padding-bottom:0">
+              <button class="chip" onclick="quickWiki('Monster Hunter Society')">🗡️ Monster Hunter</button>
+              <button class="chip" onclick="quickWiki('Adventurer Lodge')">🧭 Adventurer Lodge</button>
+              <button class="chip" onclick="quickWiki('Order of Armorers')">🛡️ Armorers</button>
+              <button class="chip" onclick="quickWiki('Tradesman Union')">⚒️ Tradesman Union</button>
+              <button class="chip" onclick="quickWiki('Artificer Enclave')">🧪 Artificer Enclave</button>
+              <button class="chip" onclick="quickWiki('Seafarer League')">⛵ Seafarer League</button>
+            </div>
+          </div>
+          <div class="card">
+            <h3>🏰 Dungeon Principali</h3>
+            <div class="chips" style="flex-wrap:wrap;overflow-x:visible;padding-bottom:0">
+              <button class="chip" onclick="quickWiki('Inferno')">🔥 Inferno</button>
+              <button class="chip" onclick="quickWiki('Ossuary')">🦴 Ossuary</button>
+              <button class="chip" onclick="quickWiki('Pulma')">🦑 Pulma</button>
+              <button class="chip" onclick="quickWiki('Cavernam')">🕳️ Cavernam</button>
+              <button class="chip" onclick="quickWiki('Aegis Keep')">🛡️ Aegis Keep</button>
+              <button class="chip" onclick="quickWiki('Mausoleum')">⚰️ Mausoleum</button>
+              <button class="chip" onclick="quickWiki('Nusero')">⚔️ Nusero</button>
+              <button class="chip" onclick="quickWiki('Darkmire Temple')">🌿 Darkmire</button>
+              <button class="chip" onclick="quickWiki('Mount Petram')">🌋 Mount Petram</button>
+              <button class="chip" onclick="quickWiki('Prevalia Sewers')">🐀 Sewers</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="uo-pane" id="uo-builds">
-        <div class="search-box">
-          <input type="text" id="uoBuildInput" placeholder="Cerca build (es. Tamer, Dexxer, Bard, Necro)..." onkeydown="if(event.key==='Enter')searchUoBuilds()">
-          <button class="btn" onclick="searchUoBuilds()">Cerca</button>
+        <div class="card">
+          <h3>⚔️ Build Popolari (UOAddicts)</h3>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="uoBuildInput" placeholder="Cerca build (es. Tamer, Dexxer, Bard, Necro)..." onkeydown="if(event.key==='Enter')searchUoBuilds()">
+            <button class="btn uo-gold-btn" onclick="searchUoBuilds()">Cerca</button>
+          </div>
+          <div class="chips" style="padding-bottom:2px">
+            <button class="chip" onclick="quickBuild('Tamer')">🐾 Tamer</button>
+            <button class="chip" onclick="quickBuild('Dexxer')">⚔️ Dexxer</button>
+            <button class="chip" onclick="quickBuild('Bard')">🎵 Bard</button>
+            <button class="chip" onclick="quickBuild('Necro')">💀 Necro</button>
+            <button class="chip" onclick="quickBuild('Mage')">🔮 Mage</button>
+            <button class="chip" onclick="quickBuild('Stealth')">🌑 Stealth</button>
+          </div>
         </div>
         <div class="card" id="uoBuildsOut"><div class="muted">Caricamento build popolari...</div></div>
       </div>
 
       <div class="uo-pane" id="uo-scripts">
-        <div class="search-box">
-          <input type="text" id="uoScriptInput" placeholder="Cerca script Razor (es. healing, mining, magery)..." onkeydown="if(event.key==='Enter')searchUoScripts()">
-          <button class="btn" onclick="searchUoScripts()">Cerca</button>
+        <div class="card">
+          <h3>📜 Script Razor &amp; ClassicUO</h3>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="uoScriptInput" placeholder="Cerca script (es. healing, mining, magery)..." onkeydown="if(event.key==='Enter')searchUoScripts()">
+            <button class="btn uo-gold-btn" onclick="searchUoScripts()">Cerca</button>
+          </div>
+          <div class="chips" style="padding-bottom:2px">
+            <button class="chip" onclick="quickScript('healing')">💚 Healing</button>
+            <button class="chip" onclick="quickScript('mining')">⛏️ Mining</button>
+            <button class="chip" onclick="quickScript('magery')">✨ Magery</button>
+            <button class="chip" onclick="quickScript('taming')">🐾 Taming</button>
+            <button class="chip" onclick="quickScript('loot')">💰 Auto-Loot</button>
+          </div>
         </div>
         <div class="card" id="uoScriptsOut"><div class="muted">Caricamento script...</div></div>
       </div>
 
       <div class="uo-pane" id="uo-news">
-        <div class="card" id="uoStatusOut"><div class="muted">Caricamento stato server...</div></div>
-        <div class="card" id="uoPatchOut"><div class="muted">Caricamento ultima patch...</div></div>
+        <div class="uo-grid-2">
+          <div class="card" id="uoStatusOut"><div class="muted">Caricamento stato server...</div></div>
+          <div class="card" id="uoPatchOut"><div class="muted">Caricamento ultima patch...</div></div>
+        </div>
         <div class="card"><h3>📰 News UOAddicts</h3><div id="uoNewsOut" class="muted">Caricamento news...</div></div>
       </div>
 
       <div class="uo-pane" id="uo-vendor">
-        <div class="search-box">
-          <input type="text" id="uoVendorInput" placeholder="Cerca oggetto sui vendor (es. Aspect Core, Skill Orb)..." onkeydown="if(event.key==='Enter')searchUoVendor()">
-          <button class="btn" onclick="searchUoVendor()">Cerca</button>
+        <div class="card">
+          <h3>🏪 Ricerca Vendor Live</h3>
+          <div class="search-box" style="margin-bottom:8px">
+            <input type="text" id="uoVendorInput" placeholder="Oggetto sui vendor (es. Aspect Core, Skill Orb)..." onkeydown="if(event.key==='Enter')searchUoVendor()">
+            <button class="btn uo-gold-btn" onclick="searchUoVendor()">Cerca</button>
+          </div>
+          <div class="chips" style="padding-bottom:2px">
+            <button class="chip" onclick="quickVendor('Aspect Core')">✨ Aspect Core</button>
+            <button class="chip" onclick="quickVendor('Skill Orb')">🔮 Skill Orb</button>
+            <button class="chip" onclick="quickVendor('Mastery Chain Link')">⛓️ Chain Link</button>
+            <button class="chip" onclick="quickVendor('Arcane Essence')">🧪 Arcane Essence</button>
+            <button class="chip" onclick="quickVendor('Aspect Distillate')">⚗️ Distillate</button>
+          </div>
         </div>
         <div class="card" id="uoVendorOut"><div class="muted">Inserisci il nome di un oggetto per cercarlo nei vendor dei giocatori.</div></div>
 
@@ -2606,7 +2949,7 @@
           <div class="search-box" style="margin-bottom:8px">
             <input type="text" id="mktAlertItem" placeholder="Oggetto (es. Aspect Core)" style="flex:2">
             <input type="number" id="mktAlertPrice" placeholder="Max gp" min="1" style="flex:1;max-width:110px">
-            <button class="btn" onclick="addMarketAlert()">+ Avvisa</button>
+            <button class="btn uo-gold-btn" onclick="addMarketAlert()">+ Avvisa</button>
           </div>
           <div id="mktAlertsOut" class="muted">Nessun allarme attivo.</div>
         </div>
@@ -3167,7 +3510,7 @@ function openApp(id) {
   syncMobileChatFocus();
   if (id === 'quiz') { showQuizSetup(); loadQuizLeaderboard(); }
   else { stopQuizPoll(); stopQuizCountdown(); }
-  if (id === 'uo') { loadAlerts(); loadMarketAlerts(); }
+  if (id === 'uo') { loadAlerts(); loadMarketAlerts(); updateUoSocietyCountdown(); loadUoStatus(); }
   // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
   try {
     const url = new URL(window.location.href);
@@ -3859,26 +4202,73 @@ async function unfollowTeam(team) {
   loadSports();
 }
 
+function presetAspect(f, t) {
+  document.getElementById('aspFrom').value = f;
+  document.getElementById('aspTo').value = t;
+  calcAspect();
+}
 async function calcAspect() {
   const r = await api('/api/uo/calc', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'aspect', from_tier:+document.getElementById('aspFrom').value, to_tier:+document.getElementById('aspTo').value}) });
-  document.getElementById('aspOut').innerHTML = `📦 <b>${r.total_cores}</b> Core • 🧪 <b>${r.total_distillates}</b> Distillati • ✨ <b>${r.total_xp.toLocaleString()}</b> XP`;
+  document.getElementById('aspOut').innerHTML = `<div class="uo-kpi"><b>${Number(r.total_cores||0).toLocaleString('it-IT')}</b><span>📦 Core</span></div><div class="uo-kpi"><b>${Number(r.total_distillates||0).toLocaleString('it-IT')}</b><span>🧪 Distillati</span></div><div class="uo-kpi"><b>${Number(r.total_xp||0).toLocaleString('it-IT')}</b><span>✨ XP</span></div>`;
 }
 async function calcDps() {
   const r = await api('/api/uo/calc', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'dps', base_dps:+document.getElementById('dpsBase').value, aspect_tier:+document.getElementById('dpsTier').value, links:+document.getElementById('dpsLinks').value}) });
-  document.getElementById('dpsOut').innerHTML = `Moltiplicatore <b>x${r.total_multiplier.toFixed(2)}</b> → <b>${r.final_dps.toFixed(1)} DPS</b>`;
+  document.getElementById('dpsOut').innerHTML = `<div class="uo-kpi"><b>x${Number(r.total_multiplier||1).toFixed(2)}</b><span>Moltiplicatore</span></div><div class="uo-kpi"><b>${Number(r.final_dps||0).toFixed(1)} DPS</b><span>Stimato Finale</span></div>`;
 }
 async function calcEcho() {
   const r = await api('/api/uo/calc', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({kind:'echo', owned:+document.getElementById('echoOwned').value}) });
-  document.getElementById('echoOut').innerHTML = r.next_cost_gold !== undefined
-    ? `Prossimo Echo: <b>${Number(r.next_cost_gold).toLocaleString()} gold</b> (totale speso: ${Number(r.total_spent||0).toLocaleString()}g)`
-    : JSON.stringify(r);
+  if (r.estimated_gold !== undefined || r.next_cost_gold !== undefined) {
+    const gold = Number(r.estimated_gold ?? r.next_cost_gold ?? 0).toLocaleString('it-IT');
+    const xp = r.mastery_xp_needed !== undefined ? `<div class="uo-kpi"><b>${Number(r.mastery_xp_needed).toLocaleString('it-IT')}</b><span>✨ Mastery XP</span></div>` : '';
+    const slot = r.next_slot ? `<div class="uo-kpi"><b>#${r.next_slot}</b><span>Prossimo Slot</span></div>` : '';
+    document.getElementById('echoOut').innerHTML = `${slot}<div class="uo-kpi"><b>${gold} gp</b><span>Costo stimato</span></div>${xp}`;
+  } else {
+    document.getElementById('echoOut').innerHTML = `<span class="muted">${_esc(r.error || 'Valore non disponibile')}</span>`;
+  }
 }
+function updateUoSocietyCountdown() {
+  const el = document.getElementById('uoSocietyCountdown');
+  if (!el) return;
+  try {
+    const now = new Date();
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Rome', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(now);
+    const map = {};
+    parts.forEach(p => { map[p.type] = p.value; });
+    const wdMap = { Mon: 0, Tue: 1, Wed: 2, Thu: 3, Fri: 4, Sat: 5, Sun: 6 };
+    const wd = wdMap[map.weekday] ?? 0;
+    const hr = parseInt(map.hour || '0', 10) % 24;
+    const mn = parseInt(map.minute || '0', 10);
+    const minsPassed = wd * 1440 + hr * 60 + mn;
+    const minsLeft = Math.max(0, 7 * 1440 - minsPassed);
+    const d = Math.floor(minsLeft / 1440);
+    const h = Math.floor((minsLeft % 1440) / 60);
+    const m = minsLeft % 60;
+    el.textContent = `🔁 Society reset: ${d}g ${h}h ${m}m`;
+  } catch (e) {
+    el.textContent = '🔁 Reset Society: Lun 00:00';
+  }
+}
+function copyUoCmd(cmd) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cmd).then(() => toast(`📋 Copiato: ${cmd}`)).catch(() => toast(`Comando: ${cmd}`));
+  } else {
+    toast(`Comando: ${cmd}`);
+  }
+}
+function quickWiki(q) { document.getElementById('uoWikiInput').value = q; searchUoWiki(); document.getElementById('uoWikiOut').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+function quickBuild(q) { document.getElementById('uoBuildInput').value = q; searchUoBuilds(); }
+function quickScript(q) { document.getElementById('uoScriptInput').value = q; searchUoScripts(); }
+function quickVendor(q) { document.getElementById('uoVendorInput').value = q; searchUoVendor(); }
+
 function openUoTab(tab, btnEl) {
   document.querySelectorAll('.uo-pane').forEach(p => p.classList.remove('active'));
   const el = document.getElementById('uo-' + tab);
   if (el) el.classList.add('active');
-  document.querySelectorAll('#uoTabs .chip').forEach(c => c.classList.remove('active'));
-  if (btnEl) btnEl.classList.add('active');
+  document.querySelectorAll('#uoTabs .uo-tab').forEach(c => {
+    c.classList.toggle('active', btnEl ? c === btnEl : c.dataset.uotab === tab);
+  });
   if (tab === 'alerts') loadAlerts();
   if (tab === 'vendor') loadMarketAlerts();
   if (tab === 'loot') loadUoLoot();
@@ -3922,6 +4312,13 @@ async function searchUoScripts() {
 async function loadUoStatus() {
   const r = await api('/api/uo/status');
   const st = r.status || {};
+  const heroSt = document.getElementById('uoHeroStatus');
+  if (heroSt) {
+    heroSt.classList.toggle('online', !!st.online);
+    heroSt.textContent = st.online
+      ? `🟢 ONLINE${st.players ? ' • ' + st.players + ' player' : ''}`
+      : '🔴 Stato shard non disponibile';
+  }
   document.getElementById('uoStatusOut').innerHTML = `<h3>🌐 Stato Server UO Outlands</h3><div>${st.online ? '🟢 <b>ONLINE</b>' : '🔴 <b>Controllo non disponibile</b>'} ${st.players ? '• ' + st.players + ' giocatori' : ''}<div class="muted" style="margin-top:4px">${st.summary || ''}</div></div>`;
   const p = r.patch || {};
   document.getElementById('uoPatchOut').innerHTML = p.title
