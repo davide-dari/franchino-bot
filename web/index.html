@@ -1213,7 +1213,7 @@
     <button class="side-nav active" data-app="home" onclick="openApp('home')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span>Home</button>
     <button class="side-nav" data-app="music" onclick="openApp('music')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>Musica</button>
     <button class="side-nav" data-app="sfx" onclick="openApp('sfx')"><span class="ni"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg></span>Soundboard</button>
-    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg></span>Arena Live</button>
+    <button class="side-nav" data-app="sport" onclick="openApp('sport')"><span class="ni"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg></span>Diretta Sport</button>
     <button class="side-nav" data-app="uo" onclick="openApp('uo')"><span class="ni"><img src="/assets/uo_outlands.png" alt="UO Outlands" style="width:20px;height:20px;object-fit:contain;vertical-align:middle"></span>UO Outlands</button>
     <div class="side-voice-card" id="sideVoiceCard">
       <div class="sv-row"><span class="side-voice-dot"></span><span id="sideVoiceTitle">Offline</span></div>
@@ -1429,10 +1429,10 @@
           <h1 id="homeGreetTitle">Ciao</h1>
           <p class="home-sub" id="homeGreetSub">Controllo vocale, musica e community in un unico posto.</p>
         </div>
-        <div class="home-live-badge" id="homeLiveBadge">
-          <span class="home-live-dot"></span>
-          <span id="homeLiveText">Offline</span>
-        </div>
+      </div>
+
+      <div class="vc-bar" id="voiceMembersBar">
+        <span class="muted" style="font-size:12px">🎧 Offline • Nessuno connesso</span>
       </div>
 
       <div class="ai-shell">
@@ -1492,11 +1492,6 @@
           <button class="mic-btn" id="aiMicBtn" onclick="toggleAiMic()" title="Parla col microfono">🎤</button>
           <button class="btn" style="border-radius:50%;width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px" onclick="askFranchino()" title="Invia">➤</button>
         </div>
-      </div>
-
-      <div class="vc-bar" id="voiceMembersBar">
-        <span class="muted" style="font-size:12px">🎧 In vocale:</span>
-        <span class="muted" style="font-size:12px">Nessuno connesso</span>
       </div>
     </div>
 
@@ -1737,9 +1732,9 @@
       </div>
     </div>
 
-    <!-- APP: ARENA LIVE (ex Sport Live) -->
+    <!-- APP: DIRETTA SPORT -->
     <div class="screen" id="screen-sport">
-      <div class="sec-title">🏆 Arena Live &amp; Dirette</div>
+      <div class="sec-title">🏆 Diretta Sport</div>
       <div class="search-box">
         <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
         <button class="btn" onclick="followTeam()">Segui</button>
@@ -2050,7 +2045,7 @@
     <button class="mobile-tab active" data-app="home" onclick="openApp('home')"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
     <button class="mobile-tab" data-app="music" onclick="openApp('music')"><svg viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Musica</span></button>
     <button class="mobile-tab" data-app="sfx" onclick="openApp('sfx')"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>Sound</span></button>
-    <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg><span>Arena</span></button>
+    <button class="mobile-tab" data-app="sport" onclick="openApp('sport')"><svg viewBox="0 0 24 24"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z"/><path d="M6 6H3v2a3 3 0 0 0 3 3"/><path d="M18 6h3v2a3 3 0 0 1-3 3"/><path d="M12 14v5m-4 2h8"/></svg><span>Diretta</span></button>
     <button class="mobile-tab" data-app="more" onclick="document.getElementById('moreSheetModal').classList.add('open')"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg><span>Altro</span></button>
   </nav>
 </div>
@@ -2346,13 +2341,13 @@ async function refreshState() {
       ? q.map((item, i) => `<div class="row-item"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${item.title}</span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="ctrl('remove_queue',${i})">✕</button></div>`).join('')
       : 'La coda è vuota.';
 
-    // Stato Canale Vocale in Home (mini-console con azioni rapide + saluto cliccabile)
+    // Stato Canale Vocale unificato in cima (sopra Franchino AI, senza saluto click)
     const vcBar = document.getElementById('voiceMembersBar');
     if (vcBar) {
       const vm = s.voice_members || [];
       if (!s.connected || !vm.length) {
         vcBar.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap">
-          <span class="muted" style="font-size:12px">🎧 In vocale: Nessuno connesso</span>
+          <div class="home-live-badge"><span class="home-live-dot"></span><span>Offline • Nessuno in vocale</span></div>
           <button class="chip" style="padding:4px 9px;font-size:11px" onclick="refreshState()">↻ Aggiorna</button>
         </div>`;
       } else {
@@ -2360,12 +2355,11 @@ async function refreshState() {
         const pills = vm.map(m => {
           const st = m.is_bot ? '🤖' : (m.deafened ? '🎧🔇' : (m.muted ? '🔇' : '🎙️'));
           const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
-          const act = m.is_bot ? '' : `onclick="greetVoiceMember('${escAttr(m.name)}')" title="Clicca per salutare ${_esc(m.name)} a voce" style="cursor:pointer"`;
-          return `<span class="vc-pill${m.is_bot?' bot':''}" ${act}>${av}${st} ${_esc(m.name)}</span>`;
+          return `<span class="vc-pill${m.is_bot?' bot':''}">${av}${st} ${_esc(m.name)}</span>`;
         }).join('');
         vcBar.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;width:100%">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <span style="font-size:12.5px;font-weight:700">🎧 ${_esc(s.channel_name || 'Vocale')} <span class="pill" style="margin-left:4px">${humans} online</span></span>
+            <div class="home-live-badge on"><span class="home-live-dot"></span><span>${_esc(s.channel_name || 'Vocale')} • ${humans} online</span></div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button class="chip" style="padding:4px 9px;font-size:11px" onclick="quickDrawTeamsFromVoice()">🎲 Squadre</button>
               <button class="chip" style="padding:4px 9px;font-size:11px" onclick="sendAiPrompt('Cosa mi sono perso?')">📝 Riepilogo</button>
@@ -2374,7 +2368,6 @@ async function refreshState() {
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">${pills}</div>
-          <div class="muted" style="font-size:10.5px">Tocca un utente per mandargli un saluto vocale nel canale.</div>
         </div>`;
       }
     }
@@ -3951,7 +3944,7 @@ const _CMD_ACTIONS = [
   { ico: '🏠', label: 'Home & Franchino AI', sub: 'App', run: () => openApp('home') },
   { ico: '🎵', label: 'Musica & Radio Live', sub: 'App', run: () => openApp('music') },
   { ico: '🔊', label: 'Soundboard', sub: 'App', run: () => openApp('sfx') },
-  { ico: '🏆', label: 'Arena Live & Dirette', sub: 'App', run: () => openApp('sport') },
+  { ico: '🏆', label: 'Diretta Sport', sub: 'App', run: () => openApp('sport') },
   { ico: '🎮', label: 'Quiz Live & Mini-giochi', sub: 'Franchino AI', run: () => openApp('quiz') },
   { ico: '🎙️', label: 'Profilo & Intro Vocali', sub: 'Profilo', run: () => openUserModal() },
   { ico: '⚔️', label: 'UO Outlands Hub', sub: 'App', run: () => openApp('uo') },

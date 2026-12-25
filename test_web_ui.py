@@ -399,12 +399,13 @@ class TestWebExtras(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(rpdel.status, 200)
                     self.assertEqual(len((await rpdel.json())["polls"]), 0)
 
-                    # 6. HTML contiene le nuove sezioni (Intro spostato in Profilo, Quiz setup, Arena Live)
+                    # 6. HTML contiene le nuove sezioni (Intro in Profilo, Quiz setup, Diretta Sport)
                     html = await (await client.get("/")).text()
-                    for marker in ("voiceMembersBar", "screen-quiz", "quizSetupBox", "Arena Live", "serverPlaylistsOut", "mktAlertsOut", "quizVoiceBadge", "appendPollComposerInAi", "greetVoiceMember"):
+                    for marker in ("voiceMembersBar", "screen-quiz", "quizSetupBox", "Diretta Sport", "serverPlaylistsOut", "mktAlertsOut", "quizVoiceBadge", "appendPollComposerInAi"):
                         self.assertIn(marker, html)
                     self.assertNotIn('id="screen-polls"', html)
                     self.assertNotIn('id="screen-intro"', html)
+                    self.assertNotIn('onclick="greetVoiceMember', html)
 
                     # 6b. Saluto vocale rapido dalla console utenti connessi
                     r_gr = await client.post("/api/voice/greet", json={"name": "Marco", "user_name": "Davide"})
