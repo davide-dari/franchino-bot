@@ -2482,6 +2482,15 @@
     margin: 0; font-size: 14.5px; font-weight: 800; letter-spacing: -.015em;
     display: inline-flex; align-items: center; gap: 7px;
   }
+  .ls-hero-group { margin-bottom: 12px; }
+  .ls-hero-group:last-child { margin-bottom: 0; }
+  .ls-hero-group-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12.2px; font-weight: 800; color: var(--text);
+    margin: 2px 2px 7px; padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255,255,255,.08);
+  }
+  html[data-theme="light"] .ls-hero-group-head { border-bottom-color: rgba(0,0,0,.08); }
   .ls-hero-grid {
     display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
     gap: 10px;
@@ -3212,7 +3221,8 @@
             <h3><span class="live-badge-pulse">● LIVE</span> In diretta streaming ora</h3>
             <span class="muted" id="lsHeroCount" style="font-size:11.5px;font-weight:700"></span>
           </div>
-          <div class="ls-hero-grid" id="lsHeroGrid"></div>
+          <div class="chips" id="lsHeroCatChips" style="margin-bottom:8px;padding-bottom:2px;display:none"></div>
+          <div id="lsHeroGrid"></div>
         </div>
 
         <div class="chips" style="margin-bottom:8px;padding-bottom:2px">
@@ -4838,6 +4848,10 @@ function toggleLsStreamOnly() {
   if (stBtn) stBtn.classList.toggle('active', _lsStreamOnly);
   renderUnifiedSportView();
 }
+function selectHeroSport(cat) {
+  window._lsHeroCat = cat || 'ALL';
+  renderUnifiedSportView();
+}
 function refreshCurrentSportView() {
   if (document.getElementById('sportPaneStandings').classList.contains('active')) loadLsStandings(_lsLeague);
   else { loadLsScores(); loadSportsStreamOnly(); }
@@ -4897,16 +4911,37 @@ function renderUnifiedSportView() {
     }
   }
 
-  // Spotlight in primo piano: TUTTE le partite LIVE in streaming (con loghi PNG + punteggio se disponibili)
+  // Spotlight in primo piano: TUTTE le partite LIVE in streaming DIVISE PER SPORT
   const heroWrap = document.getElementById('lsLiveStreamHero');
   const heroGrid = document.getElementById('lsHeroGrid');
   const heroCnt = document.getElementById('lsHeroCount');
+  const heroChips = document.getElementById('lsHeroCatChips');
   const liveStreams = (_allSportMatches || []).filter(sm => sm.is_live && sm.url);
   if (heroWrap && heroGrid) {
     if (liveStreams.length) {
       heroWrap.style.display = 'block';
-      if (heroCnt) heroCnt.textContent = `${liveStreams.length} ${liveStreams.length === 1 ? 'partita' : 'partite'}`;
-      heroGrid.innerHTML = liveStreams.map(sm => {
+      if (heroCnt) heroCnt.textContent = `${liveStreams.length} ${liveStreams.length === 1 ? 'diretta' : 'dirette'}`;
+      const groups = {};
+      for (const sm of liveStreams) {
+        const cat = _sportCategoryLabel(sm);
+        if (!groups[cat]) groups[cat] = [];
+        groups[cat].push(sm);
+      }
+      const cats = Object.keys(groups);
+      if (window._lsHeroCat && window._lsHeroCat !== 'ALL' && !groups[window._lsHeroCat]) window._lsHeroCat = 'ALL';
+      const activeCat = window._lsHeroCat || 'ALL';
+      if (heroChips) {
+        if (cats.length > 1) {
+          heroChips.style.display = 'flex';
+          heroChips.innerHTML = `<button class="chip${activeCat==='ALL'?' active':''}" onclick="selectHeroSport('ALL')">Tutti (${liveStreams.length})</button>` +
+            cats.map(c => `<button class="chip${activeCat===c?' active':''}" onclick="selectHeroSport('${escAttr(c)}')">${_esc(c)} (${groups[c].length})</button>`).join('');
+        } else {
+          heroChips.style.display = 'none';
+          heroChips.innerHTML = '';
+        }
+      }
+      const visibleCats = activeCat === 'ALL' ? cats : [activeCat];
+      const renderHeroCard = (sm) => {
         const parts = String(sm.title || '').split(/\s+vs\.?\s+|\s+-\s+/i);
         let bodyHtml = '';
         if (parts.length === 2) {
@@ -4931,10 +4966,17 @@ function renderUnifiedSportView() {
           ${bodyHtml}
           <button class="ls-hero-cta" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">▶ Guarda Ora</button>
         </div>`;
-      }).join('');
+      };
+      heroGrid.innerHTML = visibleCats.map(c => `
+        <div class="ls-hero-group">
+          <div class="ls-hero-group-head"><span>${_esc(c)}</span><span class="muted">${groups[c].length}</span></div>
+          <div class="ls-hero-grid">${groups[c].map(renderHeroCard).join('')}</div>
+        </div>
+      `).join('');
     } else {
       heroWrap.style.display = 'none';
       heroGrid.innerHTML = '';
+      if (heroChips) { heroChips.style.display = 'none'; heroChips.innerHTML = ''; }
     }
   }
 
