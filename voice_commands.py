@@ -2883,10 +2883,17 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                     continue
                 parola = chiave.replace("franchino_", "")
                 if parola in cmd_lower:
+                    from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
+                    gid = getattr(getattr(self.player, "guild", None), "id", None) or "default"
+                    allowed, rem_s, _ = check_sfx_cooldown(gid)
+                    if not allowed:
+                        await self._notify_channel(f"⏳ {format_cooldown_message(rem_s)}")
+                        return
                     await self._notify_channel(
                         f"✨ **{user.display_name}** — ecco la voce originale di Franchino!"
                     )
                     await self.player.play_sound_effect(chiave)
+                    mark_sfx_used(gid)
                     return
 
         # 0G. Comando 12 EFFETTI SONORI SOUNDBOARD ISTANTANEI ("trombetta", "sirena", "applausi", "rullo di tamburi", ecc.)
@@ -2908,12 +2915,19 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
             # Evita falsi positivi se l'utente dice "metti la canzone..."
             if not cmd_lower.startswith(("metti ", "riproduci ", "suona la canzone", "cerca ")):
                 if any(k in cmd_lower for k in sfx_keywords):
+                    from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
                     from sound_effects import SOUNDBOARD_EFFECTS
+                    gid = getattr(getattr(self.player, "guild", None), "id", None) or "default"
+                    allowed, rem_s, _ = check_sfx_cooldown(gid)
+                    if not allowed:
+                        await self._notify_channel(f"⏳ {format_cooldown_message(rem_s)}")
+                        return
                     meta = SOUNDBOARD_EFFECTS[sfx_key]
                     await self._notify_channel(
                         f"{meta['emoji']} **{user.display_name}** ha attivato con la voce l'effetto sonoro: **{meta['label']}**!"
                     )
                     await self.player.play_sound_effect(sfx_key)
+                    mark_sfx_used(gid)
                     return
 
         # 1A. Comando AGGIUNGI IN CODA ("metti in coda...", "aggiungi...")

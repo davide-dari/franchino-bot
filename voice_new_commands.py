@@ -88,13 +88,21 @@ async def try_handle_new_voice_command(
     if m_sfx:
         sfx_query = (m_sfx.group(1) or "").strip(" .,!?\"'")
         if sfx_query:
+            from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
             from web_ui import find_and_play_sfx
             vc = getattr(player, "voice_client", None)
             if not vc or not vc.is_connected():
                 await sink._notify_channel("⚠️ Non sono connesso in vocale!")
                 return True
+            gid = getattr(getattr(player, "guild", None), "id", None) or "default"
+            allowed, rem_s, _ = check_sfx_cooldown(gid)
+            if not allowed:
+                await sink._notify_channel(f"⏳ {format_cooldown_message(rem_s)}")
+                _speak(format_cooldown_message(rem_s, voice=True))
+                return True
             played_label = await find_and_play_sfx(player, sfx_query)
             if played_label:
+                mark_sfx_used(gid)
                 logger.info("🔊 Audio Soundboard avviato a voce da %s: '%s' -> '%s'", uname, sfx_query, played_label)
                 await sink._notify_channel(f"🔊 **{uname}** ha avviato **{played_label}** dalla Soundboard!")
             else:

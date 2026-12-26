@@ -1830,6 +1830,104 @@
     padding-bottom: 18px; -webkit-overflow-scrolling: touch;
   }
 
+  /* Animated SFX Cooldown Timer (Apple-grade circular ring + linear progress) */
+  .sfx-cooldown-bar {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 0 14px; margin-bottom: 0;
+    max-height: 0; opacity: 0; overflow: hidden;
+    transform: translateY(-6px) scale(.98);
+    border-radius: 16px;
+    border: 1px solid transparent;
+    background: linear-gradient(135deg, rgba(255,159,10,.14), rgba(255,69,58,.10));
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    pointer-events: none;
+    transition: max-height .28s cubic-bezier(.22,1,.36,1), opacity .22s ease,
+                padding .24s ease, margin .24s ease, transform .26s cubic-bezier(.22,1,.36,1),
+                border-color .22s ease;
+  }
+  .sfx-cooldown-bar.active {
+    max-height: 92px; opacity: 1;
+    padding: 10px 14px; margin-bottom: 12px;
+    transform: translateY(0) scale(1);
+    border-color: rgba(255,159,10,.34);
+    box-shadow: 0 8px 24px rgba(255,149,0,.14), inset 0 1px 0 rgba(255,255,255,.12);
+    pointer-events: auto;
+  }
+  .sfx-cooldown-bar.compact {
+    border-radius: 12px; gap: 6px;
+  }
+  .sfx-cooldown-bar.compact.active {
+    max-height: 68px; padding: 7px 10px; margin-bottom: 6px;
+  }
+  .sfx-cd-row {
+    display: flex; align-items: center; gap: 11px; min-width: 0;
+  }
+  .sfx-cd-ring-wrap {
+    position: relative; width: 34px; height: 34px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .sfx-cooldown-bar.compact .sfx-cd-ring-wrap { width: 28px; height: 28px; }
+  .sfx-cd-ring {
+    width: 100%; height: 100%; transform: rotate(-90deg);
+  }
+  .sfx-cd-ring circle { fill: none; stroke-width: 3; }
+  .sfx-cd-ring-bg { stroke: rgba(255,255,255,.14); }
+  html[data-theme="light"] .sfx-cd-ring-bg { stroke: rgba(0,0,0,.10); }
+  .sfx-cd-ring-fg {
+    stroke: #ff9f0a;
+    stroke-linecap: round;
+    stroke-dasharray: 87.96;
+    stroke-dashoffset: 0;
+    filter: drop-shadow(0 0 4px rgba(255,159,10,.55));
+    transition: stroke-dashoffset .08s linear;
+  }
+  .sfx-cd-num {
+    position: absolute; font-size: 10.5px; font-weight: 800;
+    font-variant-numeric: tabular-nums; color: var(--text);
+    letter-spacing: -.02em;
+  }
+  .sfx-cooldown-bar.compact .sfx-cd-num { font-size: 9.5px; }
+  .sfx-cd-copy { flex: 1; min-width: 0; }
+  .sfx-cd-title {
+    font-size: 12.5px; font-weight: 700; letter-spacing: -.01em; color: var(--text);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sfx-cooldown-bar.compact .sfx-cd-title { font-size: 11.5px; }
+  .sfx-cd-sub {
+    font-size: 11px; color: var(--sub);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .sfx-cd-badge {
+    font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(255,159,10,.20); color: #ffb340;
+    border: 1px solid rgba(255,159,10,.34);
+    flex-shrink: 0;
+  }
+  html[data-theme="light"] .sfx-cd-badge { color: #c76b00; background: rgba(255,159,10,.16); }
+  .sfx-cd-track {
+    width: 100%; height: 4px; border-radius: 999px;
+    background: rgba(255,255,255,.10); overflow: hidden;
+  }
+  html[data-theme="light"] .sfx-cd-track { background: rgba(0,0,0,.08); }
+  .sfx-cd-fill {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, #ff9f0a, #ff5e3a);
+    box-shadow: 0 0 10px rgba(255,159,10,.45);
+    transition: width .08s linear;
+  }
+  #screen-citofono.sfx-on-cooldown .sfx-pad,
+  #screen-citofono.sfx-on-cooldown .cito-qsfx-pill {
+    opacity: .46;
+    filter: saturate(.45);
+    cursor: not-allowed;
+    transition: opacity .2s ease, filter .2s ease;
+  }
+  #screen-citofono.sfx-on-cooldown .sfx-pad:active,
+  #screen-citofono.sfx-on-cooldown .cito-qsfx-pill:active {
+    transform: none;
+  }
+
   .wa-shell {
     flex: 1; min-height: 0; min-width: 0; width: 100%; max-width: 100%; height: 100%;
     display: grid;
@@ -3786,6 +3884,19 @@
                 <span class="profile-sec-title" style="margin:0">⚡ Invia un suono in chat</span>
                 <button class="sp-link-btn" style="font-size:10.5px" onclick="openCitoTab('sounds')">Gestisci tutti ›</button>
               </div>
+              <div class="sfx-cooldown-bar compact" id="citoTrayCooldownBar" aria-live="polite">
+                <div class="sfx-cd-row">
+                  <div class="sfx-cd-ring-wrap">
+                    <svg class="sfx-cd-ring" viewBox="0 0 36 36"><circle class="sfx-cd-ring-bg" cx="18" cy="18" r="14"/><circle class="sfx-cd-ring-fg" id="citoTrayCdRing" cx="18" cy="18" r="14"/></svg>
+                    <span class="sfx-cd-num" id="citoTrayCdNum">0s</span>
+                  </div>
+                  <div class="sfx-cd-copy">
+                    <div class="sfx-cd-title">Timer suoni attivo</div>
+                  </div>
+                  <span class="sfx-cd-badge" id="citoTrayCdBadge">0.0s</span>
+                </div>
+                <div class="sfx-cd-track"><div class="sfx-cd-fill" id="citoTrayCdFill"></div></div>
+              </div>
               <div class="cito-quick-sfx-strip" id="citoQuickSfx"></div>
             </div>
 
@@ -3823,6 +3934,20 @@
 
       <!-- TAB 2: SUONI (Soundboard integrata nel Citofono) -->
       <div class="cito-pane" id="citoPaneSounds">
+        <div class="sfx-cooldown-bar" id="sfxCooldownBar" aria-live="polite">
+          <div class="sfx-cd-row">
+            <div class="sfx-cd-ring-wrap">
+              <svg class="sfx-cd-ring" viewBox="0 0 36 36"><circle class="sfx-cd-ring-bg" cx="18" cy="18" r="14"/><circle class="sfx-cd-ring-fg" id="sfxCooldownRing" cx="18" cy="18" r="14"/></svg>
+              <span class="sfx-cd-num" id="sfxCooldownNum">0s</span>
+            </div>
+            <div class="sfx-cd-copy">
+              <div class="sfx-cd-title">⏳ Attendi prima del prossimo suono</div>
+              <div class="sfx-cd-sub" id="sfxCooldownSub">Sincronizzato con bot vocale, comandi testuali e Citofono</div>
+            </div>
+            <span class="sfx-cd-badge" id="sfxCooldownBadge">0.0s</span>
+          </div>
+          <div class="sfx-cd-track"><div class="sfx-cd-fill" id="sfxCooldownFill"></div></div>
+        </div>
         <div class="sfx-toolbar">
           <div class="sfx-seg" id="sfxTabs" style="flex:1;min-width:0;margin-bottom:0">
             <button class="sfx-seg-btn active" onclick="setSfxTab('all', this)">Tutti <span class="sfx-seg-count" id="sfxCntAll">0</span></button>
@@ -4497,9 +4622,77 @@ function renderSfxSections() {
     </button>`).join('');
 }
 
+let _sfxCdEndMs = 0;
+let _sfxCdTotalSec = 15;
+let _sfxCdTimer = null;
+const _SFX_RING_CIRC = 2 * Math.PI * 14; // 87.964
+
+function startSfxCooldown(cd) {
+  if (!cd || !cd.active || !(cd.remaining > 0)) {
+    _stopSfxCooldownUI();
+    return;
+  }
+  const remSec = Math.max(0.05, Number(cd.remaining) || 0);
+  const totSec = Math.max(remSec, Number(cd.total) || 15);
+  _sfxCdTotalSec = totSec;
+  _sfxCdEndMs = Date.now() + remSec * 1000;
+  _tickSfxCooldown();
+  if (!_sfxCdTimer) {
+    _sfxCdTimer = setInterval(_tickSfxCooldown, 60);
+  }
+}
+
+function _stopSfxCooldownUI() {
+  if (_sfxCdTimer) {
+    clearInterval(_sfxCdTimer);
+    _sfxCdTimer = null;
+  }
+  _sfxCdEndMs = 0;
+  const scr = document.getElementById('screen-citofono');
+  if (scr) scr.classList.remove('sfx-on-cooldown');
+  ['sfxCooldownBar', 'citoTrayCooldownBar'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+}
+
+function _tickSfxCooldown() {
+  const remMs = _sfxCdEndMs - Date.now();
+  if (remMs <= 0) {
+    _stopSfxCooldownUI();
+    return;
+  }
+  const remSec = remMs / 1000;
+  const frac = Math.max(0, Math.min(1, remSec / Math.max(0.1, _sfxCdTotalSec)));
+  const intTxt = Math.ceil(remSec) + 's';
+  const decTxt = remSec.toFixed(1) + 's';
+  const offset = (_SFX_RING_CIRC * (1 - frac)).toFixed(2);
+  const pct = (frac * 100).toFixed(2) + '%';
+
+  const scr = document.getElementById('screen-citofono');
+  if (scr) scr.classList.add('sfx-on-cooldown');
+
+  [
+    ['sfxCooldownBar', 'sfxCooldownRing', 'sfxCooldownNum', 'sfxCooldownBadge', 'sfxCooldownFill'],
+    ['citoTrayCooldownBar', 'citoTrayCdRing', 'citoTrayCdNum', 'citoTrayCdBadge', 'citoTrayCdFill'],
+  ].forEach(([barId, ringId, numId, badgeId, fillId]) => {
+    const bar = document.getElementById(barId);
+    const ring = document.getElementById(ringId);
+    const num = document.getElementById(numId);
+    const badge = document.getElementById(badgeId);
+    const fill = document.getElementById(fillId);
+    if (bar) bar.classList.add('active');
+    if (ring) ring.style.strokeDashoffset = offset;
+    if (num) num.textContent = intTxt;
+    if (badge) badge.textContent = decTxt;
+    if (fill) fill.style.width = pct;
+  });
+}
+
 async function loadSfx() {
   const r = await api('/api/sfx');
   _sfxCache = r.effects || [];
+  if (r.cooldown) startSfxCooldown(r.cooldown);
   renderSfxSections();
   renderQuickSfxInCito();
 }
@@ -4614,7 +4807,8 @@ async function submitSfxEdit() {
 }
 async function playSfx(key) {
   const r = await api('/api/sfx', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });
-  toast(r.ok ? '🔊 ' + r.label : (r.error||'Errore'), !r.ok);
+  if (r.cooldown) startSfxCooldown(r.cooldown);
+  toast(r.ok ? '🔊 ' + r.label : ('⏳ ' + (r.error || 'Errore')), !r.ok);
 }
 async function deleteCustomSfx(key) {
   const r = await api('/api/sfx/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({key}) });
@@ -6530,7 +6724,7 @@ function toggleWaSfxTray(forceState) {
   tray.classList.toggle('open', open);
   if (b1) b1.classList.toggle('active', open);
   if (b2) b2.classList.toggle('active', open);
-  if (open && (!_sfxCache || !_sfxCache.length)) loadSfx();
+  if (open) loadSfx();
 }
 function syncMobileChatFocus() {
   const isMobile = window.innerWidth < 900;
@@ -6883,12 +7077,13 @@ async function sendCitoSfx(key, label, emoji) {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ key, label, emoji, target, user_id: u.user_id || '0', user_name: u.user_name || 'Ospite' })
   });
+  if (r.cooldown) startSfxCooldown(r.cooldown);
   if (r.ok) {
     toggleWaSfxTray(false);
     toast(`${emoji} ${label}${r.played ? ' • in onda!' : ' inviato!'}`);
     await loadCitoConversations(true);
     await openCitoThread(target, null, false);
-  } else toast(r.error || 'Errore invio suono', true);
+  } else toast('⏳ ' + (r.error || 'Errore invio suono'), true);
 }
 async function deleteCitoMsg(id) {
   await api('/api/citofono/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({id}) });

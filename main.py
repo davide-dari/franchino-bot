@@ -1526,11 +1526,17 @@ async def suono_cmd(
     if not vc:
         return
     await ctx.defer()
+    from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
+    allowed, rem_s, _ = check_sfx_cooldown(ctx.guild.id)
+    if not allowed:
+        await ctx.send(f"⏳ {format_cooldown_message(rem_s)}")
+        return
     player = player_manager.get_player(ctx.guild)
     from sound_effects import SOUNDBOARD_EFFECTS
     meta = SOUNDBOARD_EFFECTS.get(suono, SOUNDBOARD_EFFECTS["airhorn"])
     await ctx.send(f"{meta['emoji']} **{ctx.author.display_name}** ha suonato l'effetto **{meta['label']}**!")
     await player.play_sound_effect(suono)
+    mark_sfx_used(ctx.guild.id)
 
 
 @bot.hybrid_command(
@@ -3025,9 +3031,15 @@ async def playaudio_cmd(ctx: commands.Context, *, nome: str):
     if not player.voice_client or not player.voice_client.is_connected():
         await ctx.send("⚠️ Franchino non è in un canale vocale al momento.")
         return
+    from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
+    allowed, rem_s, _ = check_sfx_cooldown(ctx.guild.id)
+    if not allowed:
+        await ctx.send(f"⏳ {format_cooldown_message(rem_s)}")
+        return
     from web_ui import find_and_play_sfx
     played = await find_and_play_sfx(player, nome)
     if played:
+        mark_sfx_used(ctx.guild.id)
         await ctx.send(f"🔊 **{ctx.author.display_name}** ha avviato **{played}** dalla Soundboard!")
     else:
         await ctx.send(f"⚠️ Non ho trovato nessun suono chiamato **\"{nome}\"** nella Soundboard.")

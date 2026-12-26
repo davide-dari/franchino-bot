@@ -369,6 +369,7 @@ def register_citofono_routes(
 
     # --- Invia un suono della Soundboard direttamente nella chat ---
     async def api_citofono_send_sfx(request: web.Request):
+        from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, get_sfx_cooldown_state, mark_sfx_used
         data = await request.json()
         key = (data.get("key") or "").strip()
         label = (data.get("label") or key).strip()[:60]
@@ -379,15 +380,33 @@ def register_citofono_routes(
         gid = str(guild.id) if guild else "default"
         sender_id, sender_name = _verified_sender(request, str(data.get("user_id") or "0"), str(data.get("user_name") or "Ospite"))
         target_id, target_name, target_member = _resolve_target(guild, data.get("target") or "channel")
+
+        live_channel = bool(
+            target_id == "channel"
+            and player
+            and getattr(player, "voice_client", None)
+            and player.voice_client.is_connected()
+        )
+        if live_channel:
+            allowed, rem_s, cd_state = check_sfx_cooldown(gid)
+            if not allowed:
+                return web.json_response(
+                    {"ok": False, "error": format_cooldown_message(rem_s), "cooldown": cd_state},
+                    status=429,
+                )
+
         entry = save_citofono_sfx_message(gid, sender_id, sender_name, target_id, target_name, key, label, emoji)
 
         # Riproduci subito dal vivo su Discord se il canale è connesso
         played = False
-        if target_id == "channel" and player and getattr(player, "voice_client", None) and player.voice_client.is_connected():
+        cd_out = get_sfx_cooldown_state(gid)
+        if live_channel:
             try:
                 from web_ui import find_and_play_sfx
                 res_lbl = await find_and_play_sfx(player, key)
                 played = bool(res_lbl)
+                if played:
+                    cd_out = mark_sfx_used(gid)
             except Exception as e:
                 logger.debug(f"Play SFX da chat non riuscito: {e}")
         if target_id != "channel" and target_member and hasattr(target_member, "send"):
@@ -395,7 +414,7 @@ def register_citofono_routes(
                 await target_member.send(f"{emoji} **{sender_name}** ti ha mandato il suono **{label}** nella chat di Franchino!")
             except Exception:
                 pass
-        return web.json_response({"ok": True, "entry": entry, "played": played})
+        return web.json_response({"ok": True, "entry": entry, "played": played, "cooldown": cd_out})
 
     # --- Lista messaggi Citofono (legacy / globale) ---
     async def api_citofono_messages(request: web.Request):

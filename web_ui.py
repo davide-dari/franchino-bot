@@ -935,8 +935,11 @@ def create_web_app(bot, player_manager) -> web.Application:
             await player.add_songs([song], text_channel=text_ch)
         return web.json_response({"ok": True, "name": stream.station, "logo": logo or ""})
 
-    async def api_sfx_list(_request: web.Request):
+    async def api_sfx_list(request: web.Request):
+        from sfx_cooldown import get_sfx_cooldown_state
         from sound_effects import soundboard_effects
+        guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
+        gid = str(guild.id) if guild else "default"
         custom_items = _load_custom_sfx()
         all_fx = soundboard_effects()
         # Prima le voci reali di Franchino + i suoni realistici curati (niente effetti sci-fi datati)
@@ -960,14 +963,26 @@ def create_web_app(bot, player_manager) -> web.Application:
                     "custom": False,
                     "description": v.get("description", ""),
                 })
-        return web.json_response({"effects": items, "custom_count": len(custom_items)})
+        return web.json_response({
+            "effects": items,
+            "custom_count": len(custom_items),
+            "cooldown": get_sfx_cooldown_state(gid),
+        })
 
     async def api_sfx_play(request: web.Request):
+        from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
         data = await request.json()
         key = (data.get("key") or "").strip()
         guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        gid = str(guild.id) if guild else "default"
         if not player or not player.voice_client or not player.voice_client.is_connected():
             return web.json_response({"ok": False, "error": "Franchino non è in vocale"}, status=400)
+        allowed, rem_s, cd_state = check_sfx_cooldown(gid)
+        if not allowed:
+            return web.json_response(
+                {"ok": False, "error": format_cooldown_message(rem_s), "cooldown": cd_state},
+                status=429,
+            )
         if key.startswith("custom:"):
             from player import play_custom_audio_file
             cid = key.split("custom:", 1)[1]
@@ -981,8 +996,9 @@ def create_web_app(bot, player_manager) -> web.Application:
             if not ok:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre il suono in vocale"}, status=500)
             label = meta["label"]
+            new_cd = mark_sfx_used(gid)
             await _notify_discord(player, f"🎙️ Suono custom **{label}** lanciato dalla **Web App**!")
-            return web.json_response({"ok": True, "label": label})
+            return web.json_response({"ok": True, "label": label, "cooldown": new_cd})
         if key == "spumante_pop":
             from christmas_utils import generate_champagne_pop_wav
             from player import play_custom_audio_file
@@ -990,11 +1006,13 @@ def create_web_app(bot, player_manager) -> web.Application:
             ok = await play_custom_audio_file(player, wav_path, interrupt_music=True, resume=True)
             if not ok:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre lo spumante in vocale"}, status=500)
+            new_cd = mark_sfx_used(gid)
             await _notify_discord(player, "🍾 **Stappo Spumante** lanciato dalla **Web App**!")
-            return web.json_response({"ok": True, "label": "Stappo Spumante"})
+            return web.json_response({"ok": True, "label": "Stappo Spumante", "cooldown": new_cd})
         label = await player.play_sound_effect(key, resume=True)
+        new_cd = mark_sfx_used(gid)
         await _notify_discord(player, f"🔊 Effetto **{label}** lanciato dalla **Web App**!")
-        return web.json_response({"ok": True, "label": label})
+        return web.json_response({"ok": True, "label": label, "cooldown": new_cd})
 
     async def api_sfx_upload(request: web.Request):
         reader = await request.multipart()
@@ -1534,12 +1552,23 @@ def create_web_app(bot, player_manager) -> web.Application:
         # Action-calling 6: Spara effetto soundboard ("spara airhorn", "suona applausi")
         m_sfx = _re.search(r"\b(?:spara|lancia\s+effetto|suona\s+effetto)\s+(.+)", text, _re.IGNORECASE)
         if m_sfx and player and player.voice_client and player.voice_client.is_connected():
+            from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
+            gid_s = str(guild.id) if guild else "default"
+            allowed, rem_s, cd_state = check_sfx_cooldown(gid_s)
+            if not allowed:
+                return web.json_response({
+                    "ok": False,
+                    "intent": "sfx_cooldown",
+                    "reply": f"⏳ {format_cooldown_message(rem_s)}",
+                    "cooldown": cd_state,
+                }, status=429)
             sfx_name = m_sfx.group(1).strip()
             played = await find_and_play_sfx(player, sfx_name)
             if played:
+                new_cd = mark_sfx_used(gid_s)
                 reply = f"🔊 Effetto **{played}** lanciato in vocale!"
                 await _notify_discord(player, reply)
-                return web.json_response({"ok": True, "intent": "sfx_play", "reply": reply, "voice_reply": ""})
+                return web.json_response({"ok": True, "intent": "sfx_play", "reply": reply, "voice_reply": "", "cooldown": new_cd})
 
         res = await franchino_router.route(
             text=text,
