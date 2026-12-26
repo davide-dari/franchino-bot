@@ -3250,22 +3250,22 @@
       </div>
     </div>
 
-    <!-- APP: DIRETTA SPORT (Live Scores, Streaming, Loghi, Statistiche & Classifiche) -->
+    <!-- APP: DIRETTA SPORT (Solo Sezione Live — Design Apple Sports × DAZN) -->
     <div class="screen" id="screen-sport">
       <div class="ls-header">
         <div>
           <h1>Diretta Sport</h1>
-          <div class="muted" style="font-size:12px">Risultati live, streaming, loghi squadre, statistiche &amp; classifiche</div>
+          <div class="muted" style="font-size:12px">Risultati e dirette in corso</div>
         </div>
         <button class="btn sec" style="border-radius:99px;padding:7px 12px;font-size:12px" onclick="refreshCurrentSportView()">↻ Aggiorna</button>
       </div>
 
-      <div class="sfx-seg" id="sportMainTabs" style="grid-template-columns:1fr 1fr;margin-bottom:12px">
-        <button class="sfx-seg-btn active" data-stab="scores" onclick="openSportTab('scores', this)">⚡ Live &amp; Streaming</button>
+      <div class="sfx-seg" id="sportMainTabs" style="display:none">
+        <button class="sfx-seg-btn active" data-stab="scores" onclick="openSportTab('scores', this)">⚡ Live</button>
         <button class="sfx-seg-btn" data-stab="standings" onclick="openSportTab('standings', this)">🏆 Classifiche</button>
       </div>
 
-      <!-- TAB 1: RISULTATI LIVE & STREAMING UNIFICATI (Apple Sports × DAZN) -->
+      <!-- UNICA SEZIONE: SOLO LIVE & DIRETTE STREAMING -->
       <div class="ls-pane active" id="sportPaneScores">
         <!-- Ricerca rapida unificata (squadre, leghe, streaming) -->
         <div class="dazn-search-row">
@@ -3276,10 +3276,10 @@
           </div>
         </div>
 
-        <!-- Chip categoria sport unificati (filtrano SIA dirette SIA calendario) -->
+        <!-- Chip categoria sport unificati -->
         <div class="chips" id="lsHeroCatChips" style="margin-bottom:8px;padding-bottom:2px"></div>
 
-        <!-- Rail compatto ad 1 riga: Dirette streaming live (non invade lo schermo!) -->
+        <!-- Rail compatto ad 1 riga: Dirette streaming live -->
         <div class="ls-hero-wrap" id="lsLiveStreamHero" style="display:none">
           <div class="ls-hero-head">
             <h3><span style="color:#ff3b30">●</span> In diretta ora</h3>
@@ -3288,48 +3288,22 @@
           <div class="dazn-rail" id="lsHeroGrid"></div>
         </div>
 
-        <!-- Barra compatta giorno + Solo Live / Solo Streaming -->
-        <div class="dazn-ctrl-bar">
-          <div class="dazn-day-seg">
-            <button id="lsDayPrev" onclick="setLsDay(-1)">Ieri</button>
-            <button class="active" id="lsDayToday" onclick="setLsDay(0)">Oggi</button>
-            <button id="lsDayNext" onclick="setLsDay(1)">Domani</button>
-          </div>
-          <button class="dazn-filter-pill" id="lsLiveToggle" onclick="toggleLsLiveOnly()">● Live</button>
-          <button class="dazn-filter-pill" id="lsStreamToggle" onclick="toggleLsStreamOnly()">▶ Streaming</button>
-          <!-- Legacy hidden hooks mantenuti per compatibilità JS -->
-          <button id="lsSportSoccer" style="display:none"></button>
-          <button id="lsSportBasket" style="display:none"></button>
+        <!-- Hook nascosti per compatibilità JS -->
+        <div style="display:none">
+          <button id="lsDayPrev"></button><button id="lsDayToday"></button><button id="lsDayNext"></button>
+          <button id="lsLiveToggle"></button><button id="lsStreamToggle"></button>
+          <button id="lsSportSoccer"></button><button id="lsSportBasket"></button>
+          <div id="lsExtraStreamCard"><div id="matchesList"></div></div>
+          <input id="teamInput"><div id="followedList"></div>
         </div>
 
         <div id="lsScoresOut"><div class="card"><div class="skel"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:60%"></div></div></div>
-
-        <div class="ls-stage-card" id="lsExtraStreamCard" style="display:none;margin-top:10px">
-          <div class="ls-stage-head"><span>📺 Altri eventi in streaming</span></div>
-          <div id="matchesList" class="muted" style="padding:2px 10px"></div>
-        </div>
-
-        <div class="card" style="margin-top:10px">
-          <h3 style="margin:0 0 8px">🔔 Squadre Seguite</h3>
-          <div class="search-box" style="margin-bottom:8px">
-            <input type="text" id="teamInput" placeholder="Squadra da seguire (es. Milan)" onkeydown="if(event.key==='Enter')followTeam()">
-            <button class="btn" onclick="followTeam()">Segui</button>
-          </div>
-          <div id="followedList" class="muted">Nessuna.</div>
-        </div>
       </div>
 
-      <!-- TAB 2: CLASSIFICHE COMPLETE CON LOGHI -->
-      <div class="ls-pane" id="sportPaneStandings">
-        <div class="chips" id="lsLeagueChips" style="margin-bottom:10px;padding-bottom:2px">
-          <button class="chip active" onclick="loadLsStandings('serie-a', this)">🇮🇹 Serie A</button>
-          <button class="chip" onclick="loadLsStandings('premier-league', this)">🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier</button>
-          <button class="chip" onclick="loadLsStandings('laliga', this)">🇪🇸 La Liga</button>
-          <button class="chip" onclick="loadLsStandings('bundesliga', this)">🇩🇪 Bundesliga</button>
-          <button class="chip" onclick="loadLsStandings('ligue-1', this)">🇫🇷 Ligue 1</button>
-          <button class="chip" onclick="loadLsStandings('serie-b', this)">🇮🇹 Serie B</button>
-        </div>
-        <div class="card" style="padding:8px 6px" id="lsStandingsOut"><div class="skel" style="margin:12px"></div></div>
+      <!-- Pane classifiche nascosto (mantenuto per retrocompatibilità API/test) -->
+      <div class="ls-pane" id="sportPaneStandings" style="display:none">
+        <div id="lsLeagueChips"></div>
+        <div id="lsStandingsOut"></div>
       </div>
     </div>
 
@@ -4831,7 +4805,7 @@ function renderSportsList() {
 // === DIRETTA SPORT: Risultati Live, Loghi Squadre, Statistiche & Classifiche ===
 let _lsSport = 'soccer';
 let _lsDayOffset = 0;
-let _lsLiveOnly = false;
+let _lsLiveOnly = true;
 let _lsStreamOnly = false;
 let _lsLeague = 'serie-a';
 let _lsPollTimer = null;
