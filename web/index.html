@@ -3279,13 +3279,15 @@
         <!-- Chip categoria sport unificati -->
         <div class="chips" id="lsHeroCatChips" style="margin-bottom:8px;padding-bottom:2px"></div>
 
-        <!-- Rail compatto ad 1 riga: Dirette streaming live -->
+        <!-- Lista verticale dirette streaming live (stesso stile pulito di sotto) -->
         <div class="ls-hero-wrap" id="lsLiveStreamHero" style="display:none">
-          <div class="ls-hero-head">
-            <h3><span style="color:#ff3b30">●</span> In diretta ora</h3>
-            <span class="muted" id="lsHeroCount" style="font-size:11px;font-weight:700"></span>
+          <div class="ls-stage-card" style="margin-bottom:0">
+            <div class="ls-stage-head">
+              <span><span style="color:#ff3b30">●</span> In diretta ora</span>
+              <span class="muted" id="lsHeroCount"></span>
+            </div>
+            <div id="lsHeroGrid"></div>
           </div>
-          <div class="dazn-rail" id="lsHeroGrid"></div>
         </div>
 
         <!-- Hook nascosti per compatibilità JS -->
@@ -4966,7 +4968,7 @@ function renderUnifiedSportView() {
   const matchesQuery = (text) => !q || String(text || '').toLowerCase().includes(q);
   const activeScoreCat = _lsSport === 'basketball' ? '🏀 Basket' : '⚽ Calcio';
 
-  // 1. Rail compatto ad UNA SOLA RIGA di dirette live (filtrato per sport & ricerca!)
+  // 1. Lista verticale dirette live (stesso stile .ls-match-row delle partite sotto, niente carosello!)
   const visibleHeroStreams = liveStreamsAll.filter(sm =>
     matchesCatFilter(_sportCategoryLabel(sm)) &&
     matchesQuery(`${sm.title} ${sm.league || ''} ${sm.sport_name || ''}`)
@@ -4977,33 +4979,31 @@ function renderUnifiedSportView() {
       if (heroCnt) heroCnt.textContent = `${visibleHeroStreams.length} live`;
       heroGrid.innerHTML = visibleHeroStreams.map(sm => {
         const parts = String(sm.title || '').split(/\s+vs\.?\s+|\s+-\s+/i);
-        let bodyHtml = '';
+        let teamsHtml = '';
+        let scoresHtml = '';
         if (parts.length === 2) {
           const hName = parts[0].trim(), aName = parts[1].trim();
-          const scoreTxt = sm.score ? `<small style="color:#ff6961;font-weight:900;font-variant-numeric:tabular-nums">${_esc(sm.score)}</small>` : '';
-          bodyHtml = `<div class="dazn-mc-body">
-            <div class="dazn-mc-teams">
-              <div class="dazn-mc-row">${_lsLogoTag(sm.home_logo, hName)}<span>${_esc(hName)}</span></div>
-              <div class="dazn-mc-row">${_lsLogoTag(sm.away_logo, aName)}<span>${_esc(aName)}</span></div>
-            </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-              ${scoreTxt}
-              <span class="dazn-mc-play">▶</span>
-            </div>
-          </div>`;
+          const sc = sm.score ? String(sm.score).split(/\s*-\s*/) : ['', ''];
+          teamsHtml = `<span class="ls-teams">
+            <span class="ls-team-line">${_lsLogoTag(sm.home_logo, hName)}<span class="ls-team-name">${_esc(hName)}</span></span>
+            <span class="ls-team-line">${_lsLogoTag(sm.away_logo, aName)}<span class="ls-team-name">${_esc(aName)}</span></span>
+          </span>`;
+          scoresHtml = (sc.length === 2 && (sc[0] || sc[1]))
+            ? `<span class="ls-scores live"><span>${_esc(sc[0])}</span><span>${_esc(sc[1])}</span></span>`
+            : `<span class="ls-scores"><span>-</span><span>-</span></span>`;
         } else {
-          bodyHtml = `<div class="dazn-mc-body">
-            <div class="dazn-mc-single">${_esc(sm.title)}</div>
-            <span class="dazn-mc-play">▶</span>
-          </div>`;
+          teamsHtml = `<span class="ls-teams">
+            <span class="ls-team-line win"><span class="ls-team-name">${_esc(sm.title)}</span></span>
+            <span class="ls-team-line"><span class="ls-team-name muted" style="font-size:11px;font-weight:600">${_esc(sm.league || _sportCategoryLabel(sm))}</span></span>
+          </span>`;
+          scoresHtml = `<span class="ls-scores"></span>`;
         }
-        return `<button class="dazn-mini-card" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">
-          <div class="dazn-mc-top">
-            <span class="dazn-live-tag"><i></i>LIVE</span>
-            <span class="dazn-mc-sport">${_esc(sm.league || _sportCategoryLabel(sm))}</span>
-          </div>
-          ${bodyHtml}
-        </button>`;
+        return `<div class="ls-match-row" role="button" tabindex="0" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">
+          <span class="ls-status live">LIVE</span>
+          ${teamsHtml}
+          <button class="ls-watch-btn" onclick="event.stopPropagation();openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">▶ Guarda</button>
+          ${scoresHtml}
+        </div>`;
       }).join('');
     } else {
       heroWrap.style.display = 'none';
