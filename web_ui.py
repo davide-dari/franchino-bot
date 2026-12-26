@@ -600,7 +600,7 @@ def create_web_app(bot, player_manager) -> web.Application:
         if (
             path in ("/auth", "/auth/discord", "/auth/discord/callback", "/auth/logout", "/api/me")
             or path.startswith("/icons/")
-            or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png")
+            or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png", "/assets/default_cover.jpg")
         ):
             return await handler(request)
         cookie = request.cookies.get(AUTH_COOKIE, "")
@@ -705,6 +705,12 @@ def create_web_app(bot, player_manager) -> web.Application:
         logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "uo_outlands.png")
         if os.path.isfile(logo_path):
             return web.FileResponse(logo_path, headers={"Cache-Control": "public, max-age=86400"})
+        return web.Response(status=404)
+
+    async def default_cover_asset(_request: web.Request):
+        cover_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "default_cover.jpg")
+        if os.path.isfile(cover_path):
+            return web.FileResponse(cover_path, headers={"Cache-Control": "public, max-age=86400"})
         return web.Response(status=404)
 
     async def api_state(request: web.Request):
@@ -1572,6 +1578,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_post("/auth", auth_submit)
     app.router.add_get("/assets/franchino.jpg", logo_asset)
     app.router.add_get("/assets/uo_outlands.png", uo_logo_asset)
+    app.router.add_get("/assets/default_cover.jpg", default_cover_asset)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/play", api_play)
     app.router.add_get("/api/search", api_search)

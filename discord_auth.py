@@ -219,6 +219,7 @@ async def discord_auth_middleware(request: web.Request, handler):
             "/sw.js",
             "/assets/franchino.jpg",
             "/assets/uo_outlands.png",
+            "/assets/default_cover.jpg",
         )
         or path.startswith("/icons/")
     ):
