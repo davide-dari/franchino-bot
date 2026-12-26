@@ -170,7 +170,7 @@ class TestWebUIEndpoints(unittest.IsolatedAsyncioTestCase):
             kwargs = sink._notify_channel.call_args.kwargs
             self.assertIn("view", kwargs)
             self.assertEqual(kwargs["view"].children[0].custom_id, "franchino:open_web_app")
-            self.assertNotIn("http", kwargs["embed"].description or "")
+            self.assertIn("Link diretto:", kwargs["embed"].description or "")
 
     async def test_voice_command_plays_soundboard_audio(self):
         vc = SimpleNamespace(is_connected=lambda: True)

@@ -3034,19 +3034,21 @@ async def playaudio_cmd(ctx: commands.Context, *, nome: str):
 
 
 async def _send_web_dashboard(ctx: commands.Context):
-    from web_ui import build_web_ui_url_for_user, make_web_app_launcher_view
+    from web_ui import build_web_ui_url_for_user, get_web_ui_url, make_web_app_launcher_view
     author = getattr(ctx, "author", None)
+    base_url = get_web_ui_url()
     embed = discord.Embed(
-        title="📱 Franchino App • Lettore Web Spotify Style",
+        title="📱 Franchino App • Console Web",
         description=(
-            "Controlla **tutte le funzioni di Franchino** da smartphone o PC:\n"
-            "• 🎧 **Lettore Spotify Style** (con audio YouTube, copertine HD, barra minutaggio, effetti DJ e coda)\n"
-            "• 📻 **Radio Live** • 🔊 **Soundboard** • 🏆 **Top & Wrapped**\n"
-            "• ⚽ **Sport Live** • ⚔️ **UO Outlands** • 🎄 **Feste** • 🕵️ **Dove Sei?** • 🧠 **AI**"
+            f"🔗 **Link diretto:** {base_url}\n\n"
+            "• 🎧 **Musica** (stile Spotify + Radio Live)\n"
+            "• 💬 **Citofono** (chat, vocali e Suoni)\n"
+            "• 🏆 **Diretta Sport** (risultati live e streaming)\n"
+            "• ⚔️ **UO Outlands** • 🧠 **Franchino AI** • 🎮 **Quiz**"
         ),
         color=0x1DB954,
     )
-    embed.set_footer(text="Franchino Web App • Premi il pulsante qui sotto per entrare già riconosciuto!")
+    embed.set_footer(text="Franchino Web App • Premi il pulsante qui sotto per entrare!")
     if getattr(ctx, "interaction", None) is not None:
         # Slash command (/app, /web): risposta effimera 1-click già personalizzata sull'utente
         url = build_web_ui_url_for_user(
