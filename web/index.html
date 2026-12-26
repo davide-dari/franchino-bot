@@ -1488,6 +1488,42 @@
     background: rgba(255,255,255,.04);
   }
   .svm-row .svm-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .side-voice-members { display: flex; flex-direction: column; gap: 6px; max-height: 290px; overflow-y: auto; padding-right: 2px; }
+  .svc-group {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 6px 6px 5px; border-radius: 10px;
+    background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.05);
+  }
+  .svc-group.bot-here {
+    background: rgba(48,209,88,.07); border-color: rgba(48,209,88,.22);
+  }
+  .svc-head {
+    display: flex; align-items: center; gap: 6px;
+    padding: 1px 3px 3px; font-size: 10.5px; font-weight: 700;
+    color: var(--sub); letter-spacing: .01em;
+  }
+  .svc-group.bot-here .svc-head { color: #30d158; }
+  .svc-dot {
+    width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    background: rgba(255,255,255,.28);
+  }
+  .svc-group.bot-here .svc-dot {
+    background: #30d158; box-shadow: 0 0 7px rgba(48,209,88,.8);
+  }
+  .svc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .svc-cnt {
+    font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px;
+    background: rgba(255,255,255,.09); color: var(--text); font-variant-numeric: tabular-nums;
+  }
+  .home-vc-list { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+  .home-vc-group {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 8px 10px; border-radius: 14px;
+    background: rgba(255,255,255,.04); border: 1px solid var(--border);
+  }
+  .home-vc-group.bot-here {
+    background: rgba(48,209,88,.07); border-color: rgba(48,209,88,.24);
+  }
   .mobile-tab-avatar {
     width: 22px; height: 22px; border-radius: 50%; object-fit: cover;
     display: inline-flex; align-items: center; justify-content: center; font-size: 13px;
@@ -4096,7 +4132,12 @@ function _findAvatarFromState(uid) {
   const m = (state.members || []).find(x => String(x.id) === String(uid));
   if (m && m.avatar) return m.avatar;
   const vm = (state.voice_members || []).find(x => String(x.id) === String(uid));
-  return (vm && vm.avatar) ? vm.avatar : '';
+  if (vm && vm.avatar) return vm.avatar;
+  for (const ch of (state.active_voice_channels || [])) {
+    const cm = (ch.members || []).find(x => String(x.id) === String(uid));
+    if (cm && cm.avatar) return cm.avatar;
+  }
+  return '';
 }
 function renderUserPill() {
   const u = getCurrentUser();
@@ -4267,28 +4308,55 @@ async function refreshState() {
     const rPill = document.getElementById('roomPill');
     if (rPill) rPill.textContent = s.connected ? `${s.channel_name} • ${s.guild_name}` : (s.guild_name || 'Offline');
     const vmList = s.voice_members || [];
-    const humansCnt = vmList.filter(m => !m.is_bot).length;
+    const activeChs = (s.active_voice_channels || []).filter(ch => ch && (ch.members || []).length > 0);
+    const totalHumans = (typeof s.total_voice_online === 'number')
+      ? s.total_voice_online
+      : (activeChs.length
+          ? activeChs.reduce((acc, ch) => acc + (ch.members || []).filter(m => !m.is_bot).length, 0)
+          : vmList.filter(m => !m.is_bot).length);
     const svCard = document.getElementById('sideVoiceCard');
     if (svCard) {
-      svCard.classList.toggle('on', !!s.connected);
-      document.getElementById('sideVoiceTitle').textContent = s.connected ? (s.channel_name || 'In vocale') : 'Offline';
-      document.getElementById('sideVoiceSub').textContent = s.connected ? `${humansCnt} utenti online` : 'Nessun canale attivo';
+      const hasAny = activeChs.length > 0 || (s.connected && vmList.length > 0);
+      svCard.classList.toggle('on', !!s.connected || activeChs.length > 0);
+      document.getElementById('sideVoiceTitle').textContent = hasAny
+        ? (activeChs.length > 1 ? `${activeChs.length} canali attivi` : ((activeChs[0] && activeChs[0].name) || s.channel_name || 'In vocale'))
+        : 'Offline';
+      document.getElementById('sideVoiceSub').textContent = hasAny
+        ? `${totalHumans} ${totalHumans === 1 ? 'utente' : 'utenti'} online`
+        : 'Nessun canale attivo';
       const svMembers = document.getElementById('sideVoiceMembers');
       if (svMembers) {
-        svMembers.innerHTML = (s.connected && vmList.length)
-          ? vmList.map(m => {
+        if (activeChs.length) {
+          svMembers.innerHTML = activeChs.map(ch => {
+            const rows = (ch.members || []).map(m => {
               const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
               const click = m.is_bot ? '' : `onclick="openMemberActions('${escAttr(m.id)}','${escAttr(m.name)}','${escAttr(m.avatar||'')}')"`;
               return `<div class="svm-row" ${click}>${av}<span class="svm-name">${_esc(m.name)}</span>${_discordVoiceIcon(m)}</div>`;
-            }).join('')
-          : '';
+            }).join('');
+            const hCnt = (ch.members || []).filter(m => !m.is_bot).length;
+            return `<div class="svc-group${ch.is_bot_here ? ' bot-here' : ''}">
+              <div class="svc-head"><span class="svc-dot"></span><span class="svc-name">🔊 ${_esc(ch.name)}</span><span class="svc-cnt">${hCnt}</span></div>
+              ${rows}
+            </div>`;
+          }).join('');
+        } else if (s.connected && vmList.length) {
+          svMembers.innerHTML = vmList.map(m => {
+            const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
+            const click = m.is_bot ? '' : `onclick="openMemberActions('${escAttr(m.id)}','${escAttr(m.name)}','${escAttr(m.avatar||'')}')"`;
+            return `<div class="svm-row" ${click}>${av}<span class="svm-name">${_esc(m.name)}</span>${_discordVoiceIcon(m)}</div>`;
+          }).join('');
+        } else {
+          svMembers.innerHTML = '';
+        }
       }
     }
     const cBadge = document.getElementById('citoLiveBadge');
     const cText = document.getElementById('citoLiveText');
     if (cBadge && cText) {
-      cBadge.classList.toggle('on', !!s.connected);
-      cText.textContent = s.connected ? `${s.channel_name || 'Vocale'} • ${humansCnt} online` : 'Offline';
+      cBadge.classList.toggle('on', !!s.connected || activeChs.length > 0);
+      cText.textContent = (activeChs.length || s.connected)
+        ? (activeChs.length > 1 ? `${activeChs.length} canali • ${totalHumans} online` : `${(activeChs[0] && activeChs[0].name) || s.channel_name || 'Vocale'} • ${totalHumans} online`)
+        : 'Offline';
     }
 
     const cur = s.current;
@@ -4350,23 +4418,38 @@ async function refreshState() {
       ? q.map((item, i) => `<div class="row-item"><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${i+1}. ${item.title}</span><button class="btn sec" style="padding:3px 8px;font-size:11px" onclick="ctrl('remove_queue',${i})">✕</button></div>`).join('')
       : 'La coda è vuota.';
 
-    // Stato Canale Vocale (visibile solo su mobile < 900px; su desktop sta nella sidebar)
+    // Stato Canali Vocali attivi (visibile solo su mobile < 900px; su desktop sta nella sidebar)
     const vcBar = document.getElementById('voiceMembersBar');
     if (vcBar) {
-      const vm = s.voice_members || [];
-      if (!s.connected || !vm.length) {
-        vcBar.innerHTML = `<div class="home-live-badge"><span class="home-live-dot"></span><span>Offline • Nessuno in vocale</span></div>`;
+      if (activeChs.length) {
+        vcBar.innerHTML = `<div class="home-vc-list">${activeChs.map(ch => {
+          const hCnt = (ch.members || []).filter(m => !m.is_bot).length;
+          const pills = (ch.members || []).map(m => {
+            const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
+            const click = m.is_bot ? '' : `onclick="openMemberActions('${escAttr(m.id)}','${escAttr(m.name)}','${escAttr(m.avatar||'')}')"`;
+            return `<span class="vc-pill${m.is_bot?' bot':''}" ${click}>${av}${_esc(m.name)}${_discordVoiceIcon(m)}</span>`;
+          }).join('');
+          return `<div class="home-vc-group${ch.is_bot_here ? ' bot-here' : ''}">
+            <div class="home-live-badge${ch.is_bot_here ? ' on' : ''}" style="align-self:flex-start"><span class="home-live-dot"></span><span>🔊 ${_esc(ch.name)} • ${hCnt} online</span></div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pills}</div>
+          </div>`;
+        }).join('')}</div>`;
       } else {
-        const humans = vm.filter(m => !m.is_bot).length;
-        const pills = vm.map(m => {
-          const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
-          const click = m.is_bot ? '' : `onclick="openMemberActions('${escAttr(m.id)}','${escAttr(m.name)}','${escAttr(m.avatar||'')}')"`;
-          return `<span class="vc-pill${m.is_bot?' bot':''}" ${click}>${av}${_esc(m.name)}${_discordVoiceIcon(m)}</span>`;
-        }).join('');
-        vcBar.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px;width:100%">
-          <div class="home-live-badge on" style="align-self:flex-start"><span class="home-live-dot"></span><span>${_esc(s.channel_name || 'Vocale')} • ${humans} online</span></div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pills}</div>
-        </div>`;
+        const vm = s.voice_members || [];
+        if (!s.connected || !vm.length) {
+          vcBar.innerHTML = `<div class="home-live-badge"><span class="home-live-dot"></span><span>Offline • Nessuno in vocale</span></div>`;
+        } else {
+          const humans = vm.filter(m => !m.is_bot).length;
+          const pills = vm.map(m => {
+            const av = m.avatar ? `<img class="vc-avatar" src="${escAttr(m.avatar)}" alt="">` : '';
+            const click = m.is_bot ? '' : `onclick="openMemberActions('${escAttr(m.id)}','${escAttr(m.name)}','${escAttr(m.avatar||'')}')"`;
+            return `<span class="vc-pill${m.is_bot?' bot':''}" ${click}>${av}${_esc(m.name)}${_discordVoiceIcon(m)}</span>`;
+          }).join('');
+          vcBar.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px;width:100%">
+            <div class="home-live-badge on" style="align-self:flex-start"><span class="home-live-dot"></span><span>${_esc(s.channel_name || 'Vocale')} • ${humans} online</span></div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${pills}</div>
+          </div>`;
+        }
       }
     }
     renderUserPill();

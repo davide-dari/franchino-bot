@@ -427,18 +427,55 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
         if not getattr(m, "bot", False)
     ][:60]
 
+    def _serialize_voice_member(vm, ch_id: str = "", ch_name: str = ""):
+        vs = getattr(vm, "voice", None)
+        return {
+            "id": str(getattr(vm, "id", "")),
+            "name": getattr(vm, "display_name", None) or getattr(vm, "name", ""),
+            "avatar": _member_avatar(vm),
+            "is_bot": bool(getattr(vm, "bot", False)),
+            "muted": bool(getattr(vs, "mute", False) or getattr(vs, "self_mute", False)) if vs else False,
+            "deafened": bool(getattr(vs, "deaf", False) or getattr(vs, "self_deaf", False)) if vs else False,
+            "channel_id": ch_id,
+            "channel_name": ch_name,
+        }
+
+    bot_ch = getattr(vc, "channel", None) if is_conn else None
+    bot_ch_id = str(getattr(bot_ch, "id", "")) if bot_ch else ""
+
     voice_members = []
-    if is_conn and getattr(vc, "channel", None):
-        for vm in list(getattr(vc.channel, "members", []) or []):
-            vs = getattr(vm, "voice", None)
-            voice_members.append({
-                "id": str(getattr(vm, "id", "")),
-                "name": getattr(vm, "display_name", None) or getattr(vm, "name", ""),
-                "avatar": _member_avatar(vm),
-                "is_bot": bool(getattr(vm, "bot", False)),
-                "muted": bool(getattr(vs, "mute", False) or getattr(vs, "self_mute", False)) if vs else False,
-                "deafened": bool(getattr(vs, "deaf", False) or getattr(vs, "self_deaf", False)) if vs else False,
-            })
+    if bot_ch:
+        voice_members = [
+            _serialize_voice_member(vm, bot_ch_id, getattr(bot_ch, "name", ""))
+            for vm in list(getattr(bot_ch, "members", []) or [])
+        ]
+
+    # Tutti i canali vocali (e stage) che hanno almeno 1 utente online (esclude canali vuoti)
+    all_v_chans = list(getattr(guild, "voice_channels", []) or []) + list(getattr(guild, "stage_channels", []) or [])
+    active_voice_channels = []
+    total_voice_online = 0
+    seen_ch_ids = set()
+    for ch in all_v_chans:
+        ch_id = str(getattr(ch, "id", ""))
+        if not ch_id or ch_id in seen_ch_ids:
+            continue
+        seen_ch_ids.add(ch_id)
+        ch_mems_raw = list(getattr(ch, "members", []) or [])
+        if not ch_mems_raw:
+            continue
+        ch_name = getattr(ch, "name", "")
+        ch_mems = [_serialize_voice_member(vm, ch_id, ch_name) for vm in ch_mems_raw]
+        humans_cnt = sum(1 for m in ch_mems if not m["is_bot"])
+        total_voice_online += humans_cnt
+        active_voice_channels.append({
+            "id": ch_id,
+            "name": ch_name,
+            "is_bot_here": bool(bot_ch_id and ch_id == bot_ch_id),
+            "humans_count": humans_cnt,
+            "members": ch_mems,
+        })
+    # Ordina: prima il canale dove si trova Franchino, poi per numero utenti decrescente
+    active_voice_channels.sort(key=lambda c: (0 if c["is_bot_here"] else 1, -c["humans_count"], c["name"].lower()))
 
     try:
         from smart_features import update_live_context
@@ -452,6 +489,8 @@ def _build_state_payload(bot, player_manager, guild_id: Optional[str] = None) ->
         "guilds": guilds_list,
         "members": members_list,
         "voice_members": voice_members,
+        "active_voice_channels": active_voice_channels,
+        "total_voice_online": total_voice_online,
         "voice_channels": [
             {"id": str(c.id), "name": getattr(c, "name", "")}
             for c in list(getattr(guild, "voice_channels", []) or [])
