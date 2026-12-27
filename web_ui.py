@@ -1485,6 +1485,7 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def api_uo_vendor(request: web.Request):
         from uo_outlands_service import search_vendor
+        from wiki_hub import resolve_item_image_url
         q = (request.query.get("q") or "").strip()
         if not q:
             return web.json_response({"items": [], "error": "Inserisci il nome di un oggetto"}, status=400)
@@ -1495,13 +1496,15 @@ def create_web_app(bot, player_manager) -> web.Application:
                 lx = getattr(it, "location_x", None)
                 ly = getattr(it, "location_y", None)
                 loc = f"({lx}, {ly})" if lx is not None and ly is not None else ""
+                nm = getattr(it, "item_name", "") or str(it)
                 items.append({
-                    "name": getattr(it, "item_name", "") or str(it),
+                    "name": nm,
                     "price": int(getattr(it, "price", 0) or 0),
                     "amount": int(getattr(it, "amount", 1) or 1),
                     "vendor": getattr(it, "vendor_name", "") or "",
                     "owner": getattr(it, "owner_name", "") or "",
                     "location": loc,
+                    "image_url": resolve_item_image_url(nm),
                 })
             summary = getattr(res, "error_message", None) or ""
             return web.json_response({

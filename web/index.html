@@ -3017,6 +3017,11 @@
   .mkt-thumb.cat-tome   { background: radial-gradient(circle at 50% 35%, rgba(244,63,94,.26), rgba(22,12,16,.94)); }
   .mkt-thumb.cat-map    { background: radial-gradient(circle at 50% 35%, rgba(234,179,8,.28), rgba(20,17,10,.94)); }
 
+  .mkt-thumb-img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: transform .22s var(--ease-spring);
+  }
+  .mkt-card:hover .mkt-thumb-img { transform: scale(1.06); }
   .mkt-thumb-ico {
     font-size: 38px; line-height: 1;
     filter: drop-shadow(0 8px 14px rgba(0,0,0,.45));
@@ -7117,7 +7122,7 @@ function openVendorDetail(idx) {
   if (!body) return;
   body.innerHTML = `
     <div class="mkt-detail-hero">
-      <div class="mkt-detail-ico">${meta.ico}</div>
+      <div class="mkt-detail-ico" style="overflow:hidden">${it.image_url ? `<img src="${escAttr(it.image_url)}" alt="" style="width:100%;height:100%;object-fit:cover" onerror="this.remove();this.nextElementSibling.style.display=''"><span style="display:none">${meta.ico}</span>` : meta.ico}</div>
       <div style="flex:1;min-width:0">
         <div style="font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--uo-gold)">${_esc(meta.cat)}</div>
         <div style="font-size:15px;font-weight:800;color:var(--text);line-height:1.25;margin:2px 0 4px">${_esc(it.name)}</div>
@@ -7183,7 +7188,9 @@ function renderUoVendor() {
     const unitTxt = it._qty > 1 && it._price > 0 ? `${Math.round(it._unit).toLocaleString('it-IT')} gp/u` : '';
     return `<article class="mkt-card${isBest ? ' best-deal' : ''}" onclick="openVendorDetail(${it._origIdx})">
       <div class="mkt-thumb ${meta.cls}">
-        <span class="mkt-thumb-ico">${meta.ico}</span>
+        ${it.image_url
+          ? `<img class="mkt-thumb-img" src="${escAttr(it.image_url)}" alt="${escAttr(it.name)}" loading="lazy" onerror="this.remove();this.nextElementSibling.style.display=''"><span class="mkt-thumb-ico" style="display:none">${meta.ico}</span>`
+          : `<span class="mkt-thumb-ico">${meta.ico}</span>`}
         ${isBest ? '<span class="mkt-badge-top">Miglior prezzo</span>' : ''}
         ${it._qty > 1 ? `<span class="mkt-badge-qty">x${it._qty}</span>` : ''}
         ${unitTxt ? `<span class="mkt-unit-pill">${unitTxt}</span>` : ''}

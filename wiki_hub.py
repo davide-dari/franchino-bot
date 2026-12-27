@@ -81,6 +81,73 @@ def _open_db() -> Optional[sqlite3.Connection]:
     return conn
 
 
+_ITEM_IMG_CACHE: Dict[str, str] = {}
+_VERIFIED_WIKI_SPRITES: List[Tuple[Tuple[str, ...], str]] = [
+    (("arcane essence",), "https://wiki.uooutlands.com/Special:FilePath/arcaneessence.png"),
+    (("arcane rune",), "https://wiki.uooutlands.com/Special:FilePath/arcanerunetome.jpg"),
+    (("aspect item tome", "aspect core tome", "aspect extract tome"), "https://wiki.uooutlands.com/Special:FilePath/aspectitemtome.jpg"),
+    (("aspect core", "aspect extract", "aspect distillate", "aspect mould", "phylactery"), "https://wiki.uooutlands.com/Special:FilePath/aspectphylacteries16.jpg"),
+    (("aspect",), "https://wiki.uooutlands.com/Special:FilePath/aspectbook.png"),
+    (("treasure map", "t-map", "tmap"), "https://wiki.uooutlands.com/Special:FilePath/treasuremaptome.png"),
+    (("fishing map",), "https://wiki.uooutlands.com/Special:FilePath/fishingmaptome.jpg"),
+    (("resource map", "blank map", "lumber map", "ore map", "skinning map"), "https://wiki.uooutlands.com/Special:FilePath/blankmap.png"),
+    (("blank scroll", "skill mastery scroll", "arcane scroll", "recall scroll", "gate travel scroll", "scroll"), "https://wiki.uooutlands.com/Special:FilePath/blankscroll.png"),
+    (("dye tome", "dye"), "https://wiki.uooutlands.com/Special:FilePath/dyestome.jpg"),
+    (("collectable", "card tome"), "https://wiki.uooutlands.com/Special:FilePath/collectablecardtome.jpg"),
+    (("codex", "grimoire", "tome"), "https://wiki.uooutlands.com/Special:FilePath/codexof.jpg"),
+]
+
+
+def resolve_item_image_url(item_name: str) -> str:
+    """Risolve l'URL immagine reale dalla Wiki UO Outlands per un oggetto del Vendor Search."""
+    clean = (item_name or "").strip()
+    if not clean:
+        return ""
+    key = clean.lower()
+    if key in _ITEM_IMG_CACHE:
+        return _ITEM_IMG_CACHE[key]
+
+    url = ""
+    # 1. Cerca thumbnail_url reale salvata in data/outlands_knowledge.db
+    conn = _open_db()
+    if conn:
+        try:
+            row = conn.execute(
+                "SELECT thumbnail_url FROM pages WHERE LOWER(title) = ? AND thumbnail_url IS NOT NULL AND thumbnail_url != '' AND thumbnail_url != 'None' LIMIT 1",
+                (key,),
+            ).fetchone()
+            if row and row[0]:
+                url = str(row[0])
+            else:
+                red = conn.execute(
+                    "SELECT to_title FROM redirects WHERE LOWER(from_title) = ? LIMIT 1",
+                    (key,),
+                ).fetchone()
+                if red and red[0]:
+                    row2 = conn.execute(
+                        "SELECT thumbnail_url FROM pages WHERE LOWER(title) = ? AND thumbnail_url IS NOT NULL AND thumbnail_url != '' AND thumbnail_url != 'None' LIMIT 1",
+                        (str(red[0]).lower(),),
+                    ).fetchone()
+                    if row2 and row2[0]:
+                        url = str(row2[0])
+        except Exception:
+            pass
+        finally:
+            conn.close()
+
+    # 2. Fallback su sprite verificati ufficiali della Wiki Outlands
+    if not url:
+        for keywords, sprite_url in _VERIFIED_WIKI_SPRITES:
+            if any(kw in key for kw in keywords):
+                url = sprite_url
+                break
+
+    if len(_ITEM_IMG_CACHE) > 2000:
+        _ITEM_IMG_CACHE.clear()
+    _ITEM_IMG_CACHE[key] = url
+    return url
+
+
 def _get_stats_sync() -> Dict[str, Any]:
     pages = 0
     creatures = 0
