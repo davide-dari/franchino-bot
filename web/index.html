@@ -2447,6 +2447,100 @@
     transform: translateY(-1px);
   }
 
+  /* =====================================================================
+     UO OUTLANDS 3D WORLD MAP (exploreoutlands.com Interactive Atlas)
+     ===================================================================== */
+  .uo-map-card {
+    background: var(--uo-panel);
+    border: 1px solid var(--uo-border-soft);
+    border-radius: 22px; padding: 14px;
+    box-shadow: 0 16px 36px rgba(0,0,0,.36), inset 0 1px 0 rgba(246,217,146,.14);
+    margin-bottom: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .uo-map-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap;
+  }
+  .uo-map-title-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .uo-map-ico {
+    width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+    background: linear-gradient(145deg, rgba(224,180,92,.26), rgba(181,132,46,.12));
+    border: 1px solid var(--uo-border);
+    display: flex; align-items: center; justify-content: center; font-size: 17px;
+  }
+  .uo-map-title {
+    font-family: var(--uo-serif); font-size: 16px; font-weight: 700;
+    color: var(--uo-gold-hi); line-height: 1.15;
+  }
+  .uo-map-sub { font-size: 11px; color: var(--muted); }
+  .uo-map-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .uo-map-btn {
+    border: 1px solid var(--uo-border-soft); background: rgba(255,255,255,.06);
+    color: var(--text); font-size: 11.5px; font-weight: 700;
+    padding: 6px 10px; border-radius: 99px; cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, transform .12s ease;
+    white-space: nowrap;
+  }
+  .uo-map-btn:hover { background: rgba(224,180,92,.18); border-color: var(--uo-border); }
+  .uo-map-btn.active {
+    background: linear-gradient(145deg, #e0b45c 0%, #b5842e 100%);
+    color: #1c1306; border-color: rgba(246,217,146,.55);
+  }
+  .uo-map-stage {
+    perspective: 1150px;
+    border-radius: 16px;
+    padding: 4px;
+    background: radial-gradient(circle at 50% 0%, rgba(224,180,92,.12), rgba(0,0,0,.35) 75%);
+  }
+  .uo-map-frame-wrap {
+    position: relative;
+    width: 100%; height: 340px;
+    border-radius: 14px; overflow: hidden;
+    border: 1px solid var(--uo-border-soft);
+    background: #0d0f12;
+    transform-origin: center 65%;
+    transition: transform .42s cubic-bezier(.22,1,.36,1), box-shadow .42s ease, height .3s ease;
+    box-shadow: 0 12px 28px rgba(0,0,0,.45);
+  }
+  @media (min-width: 900px) { .uo-map-frame-wrap { height: 420px; } }
+  .uo-map-stage.mode-3d .uo-map-frame-wrap {
+    transform: rotateX(13deg) scale(.985);
+    box-shadow: 0 26px 48px rgba(0,0,0,.62), 0 0 0 1px rgba(224,180,92,.32), inset 0 1px 0 rgba(246,217,146,.28);
+  }
+  .uo-map-frame-wrap iframe {
+    width: 100%; height: 100%; border: 0; display: block;
+    background: #0d0f12;
+  }
+  .uo-map-glare {
+    pointer-events: none; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(246,217,146,.08) 0%, transparent 26%, transparent 78%, rgba(0,0,0,.22) 100%);
+    opacity: 0; transition: opacity .35s ease;
+  }
+  .uo-map-stage.mode-3d .uo-map-glare { opacity: 1; }
+  .uo-map-pins {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  }
+  @media (min-width: 720px) { .uo-map-pins { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .uo-map-pin {
+    border: 1px solid var(--uo-border-soft); background: rgba(255,255,255,.04);
+    color: var(--text); font-size: 11px; font-weight: 700;
+    padding: 6px 8px; border-radius: 10px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: background .15s ease, border-color .15s ease;
+  }
+  .uo-map-pin:hover { background: rgba(224,180,92,.18); border-color: var(--uo-border); }
+  .uo-map-card.expanded {
+    position: fixed; inset: 10px; z-index: 95; margin: 0;
+    border-radius: 20px; background: rgba(14,13,12,.97);
+    backdrop-filter: blur(20px);
+    box-shadow: 0 32px 90px rgba(0,0,0,.85);
+  }
+  .uo-map-card.expanded .uo-map-stage { flex: 1; display: flex; }
+  .uo-map-card.expanded .uo-map-frame-wrap {
+    height: 100%; transform: none !important;
+  }
+
   /* 2-Level Category Deck (Apple / Linear Progressive Disclosure) */
   .uo-cat-deck {
     display: grid;
@@ -4039,14 +4133,6 @@
           <span class="uo-status-pill" id="uoHeroStatus">⏳ Controllo shard...</span>
           <span class="uo-status-pill" id="uoSocietyCountdown">🔁 Reset Society: --</span>
         </div>
-        <div class="uo-portal-strip">
-          <a class="uo-portal-link" href="https://uooutlands.com" target="_blank" rel="noopener noreferrer">🌐 Sito Ufficiale ↗</a>
-          <a class="uo-portal-link" href="https://portal.uooutlands.com" target="_blank" rel="noopener noreferrer">🏪 Portal Vendor ↗</a>
-          <a class="uo-portal-link" href="https://wiki.uooutlands.com" target="_blank" rel="noopener noreferrer">📚 Wiki ↗</a>
-          <a class="uo-portal-link" href="https://forums.uooutlands.com" target="_blank" rel="noopener noreferrer">💬 Forum ↗</a>
-          <a class="uo-portal-link" href="https://wiki.uooutlands.com/wiki/World_Map" target="_blank" rel="noopener noreferrer">🗺️ Mappa ↗</a>
-          <a class="uo-portal-link" href="https://discord.uooutlands.com" target="_blank" rel="noopener noreferrer">🎮 Discord ↗</a>
-        </div>
       </div>
 
       <!-- LEVEL 1: 4 Category Pillars -->
@@ -4081,6 +4167,38 @@
           </span>
           <span class="uo-cat-pill" id="uoCatServerPill" style="display:none">ON</span>
         </button>
+      </div>
+
+      <!-- MAPPA MONDO 3D INTERATTIVA (Home di UO Outlands) -->
+      <div class="uo-map-card" id="uoMap3dCard">
+        <div class="uo-map-head">
+          <div class="uo-map-title-wrap">
+            <div class="uo-map-ico">🌍</div>
+            <div>
+              <div class="uo-map-title">Mappa Mondo 3D</div>
+              <div class="uo-map-sub" id="uoMapPosLabel">Posizione: 2721, 1641 (zoom 3)</div>
+            </div>
+          </div>
+          <div class="uo-map-actions">
+            <button class="uo-map-btn active" id="uoMap3dToggle" onclick="toggleUoMap3d()">🧊 3D</button>
+            <button class="uo-map-btn" onclick="jumpUoMap(2721,1641,3,'Prevalia')" title="Centra su 2721, 1641">↺ Centra</button>
+            <button class="uo-map-btn" id="uoMapExpandBtn" onclick="toggleUoMapExpand()">⛶ Espandi</button>
+          </div>
+        </div>
+        <div class="uo-map-stage mode-3d" id="uoMapStage">
+          <div class="uo-map-frame-wrap">
+            <iframe id="uoMapIframe" title="Mappa 3D UO Outlands" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+            <div class="uo-map-glare"></div>
+          </div>
+        </div>
+        <div class="uo-map-pins">
+          <button class="uo-map-pin" onclick="jumpUoMap(2721,1641,3,'Prevalia')">🏠 Prevalia</button>
+          <button class="uo-map-pin" onclick="jumpUoMap(1910,2060,3,'Outpost')">⚓ Outpost</button>
+          <button class="uo-map-pin" onclick="jumpUoMap(3345,1470,4,'Inferno')">🌋 Inferno</button>
+          <button class="uo-map-pin" onclick="jumpUoMap(1922,1266,4,'Mausoleum')">💀 Mausoleum</button>
+          <button class="uo-map-pin" onclick="jumpUoMap(2564,2595,4,'Pulma')">🌊 Pulma</button>
+          <button class="uo-map-pin" onclick="jumpUoMap(2048,2048,1,'Mappa intera')">🌐 Tutto</button>
+        </div>
       </div>
 
       <!-- LEVEL 2: Contextual Sub-Navigation -->
@@ -4982,7 +5100,7 @@ function openApp(id) {
   syncMobileChatFocus();
   if (id === 'quiz') { showQuizSetup(); loadQuizLeaderboard(); }
   else { stopQuizPoll(); stopQuizCountdown(); }
-  if (id === 'uo') { loadAlerts(); loadMarketAlerts(); updateUoSocietyCountdown(); loadUoStatus(); }
+  if (id === 'uo') { loadAlerts(); loadMarketAlerts(); updateUoSocietyCountdown(); loadUoStatus(); ensureUoMapLoaded(); }
   // URL condivisibile: i meta OpenGraph del server leggono il parametro ?app=
   try {
     const url = new URL(window.location.href);
@@ -6247,6 +6365,39 @@ function quickWiki(q) { document.getElementById('uoWikiInput').value = q; search
 function quickBuild(q) { document.getElementById('uoBuildInput').value = q; searchUoBuilds(); }
 function quickScript(q) { document.getElementById('uoScriptInput').value = q; searchUoScripts(); }
 function quickVendor(q) { document.getElementById('uoVendorInput').value = q; searchUoVendor(); }
+
+const _UO_MAP_DEFAULT_POS = '2721,1641,3';
+let _uoMapLoaded = false;
+function ensureUoMapLoaded() {
+  const frame = document.getElementById('uoMapIframe');
+  if (!frame || _uoMapLoaded) return;
+  _uoMapLoaded = true;
+  frame.src = `https://exploreoutlands.com/#pos:${_UO_MAP_DEFAULT_POS}`;
+}
+function jumpUoMap(x, y, z, label) {
+  const frame = document.getElementById('uoMapIframe');
+  const lbl = document.getElementById('uoMapPosLabel');
+  _uoMapLoaded = true;
+  if (frame) frame.src = `https://exploreoutlands.com/#pos:${x},${y},${z}`;
+  if (lbl) lbl.textContent = `${label ? label + ' • ' : ''}${x}, ${y} (zoom ${z})`;
+}
+function toggleUoMap3d() {
+  const stage = document.getElementById('uoMapStage');
+  const btn = document.getElementById('uoMap3dToggle');
+  if (!stage) return;
+  const is3d = stage.classList.toggle('mode-3d');
+  if (btn) {
+    btn.classList.toggle('active', is3d);
+    btn.textContent = is3d ? '🧊 3D' : '🗺️ 2D';
+  }
+}
+function toggleUoMapExpand() {
+  const card = document.getElementById('uoMap3dCard');
+  const btn = document.getElementById('uoMapExpandBtn');
+  if (!card) return;
+  const exp = card.classList.toggle('expanded');
+  if (btn) btn.textContent = exp ? '✕ Chiudi' : '⛶ Espandi';
+}
 
 const _UO_TAB_CAT = {
   vendor: 'market',
