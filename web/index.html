@@ -2676,6 +2676,9 @@
   .mkt-suggest-item .ms-tag.mkt {
     background: rgba(224,180,92,.18); color: var(--uo-gold-hi);
   }
+  .mkt-suggest-item .ms-tag.live {
+    background: rgba(48,209,88,.18); color: #7dff9b;
+  }
   html[data-theme="light"] .mkt-search-bar { background: rgba(255,255,255,.82); border-color: rgba(0,0,0,.10); }
   .mkt-search-bar:focus-within {
     border-color: var(--uo-gold);
@@ -6148,18 +6151,21 @@ function renderVendorSuggest(items, q) {
   }
   box.innerHTML = _vSugItems.map((it, i) => {
     const meta = _vendorCatMeta(it.name);
+    const isLive = it.source === 'live';
     const isMkt = it.source === 'market';
+    const tagCls = isLive ? ' live' : (isMkt ? ' mkt' : '');
+    const tagLbl = isLive ? 'Live' : (isMkt ? 'Popolare' : 'Outlands');
     return `<button type="button" class="mkt-suggest-item" role="option" data-idx="${i}" onmousedown="event.preventDefault();pickVendorSuggestion(${i})">
       <span class="ms-ico">${meta.ico}</span>
       <span class="ms-txt">${_highlightMatch(it.name, q)}</span>
-      <span class="ms-tag${isMkt ? ' mkt' : ''}">${isMkt ? 'Popolare' : 'Outlands'}</span>
+      <span class="ms-tag${tagCls}">${tagLbl}</span>
     </button>`;
   }).join('');
   box.classList.add('open');
 }
 async function fetchVendorSuggestions(q) {
   try {
-    const r = await api('/api/uo/vendor/suggest?limit=9&q=' + encodeURIComponent(q || ''));
+    const r = await api('/api/uo/vendor/suggest?limit=15&q=' + encodeURIComponent(q || ''));
     const curInp = document.getElementById('uoVendorInput');
     if (curInp && curInp.value.trim().toLowerCase() !== (q || '').trim().toLowerCase()) return;
     renderVendorSuggest(r.suggestions || [], q);
@@ -6170,7 +6176,7 @@ function onVendorInput() {
   const inp = document.getElementById('uoVendorInput');
   const q = inp ? inp.value.trim() : '';
   if (_vSugTimer) clearTimeout(_vSugTimer);
-  _vSugTimer = setTimeout(() => fetchVendorSuggestions(q), 90);
+  _vSugTimer = setTimeout(() => fetchVendorSuggestions(q), q.length >= 2 ? 150 : 60);
 }
 function onVendorSuggestFocus() {
   const inp = document.getElementById('uoVendorInput');

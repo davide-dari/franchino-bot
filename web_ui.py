@@ -1544,13 +1544,49 @@ def create_web_app(bot, player_manager) -> web.Application:
             return _uo_suggest_cache["items"]
         seen = set()
         items = []
+        base_dir = os.path.dirname(os.path.abspath(__file__))
         for nm in _UO_MARKET_ITEMS:
             k = nm.lower()
             if k not in seen:
                 seen.add(k)
                 items.append((nm, "market"))
+        # Oggetti reali appresi dal portale Vendor Search
         try:
-            wiki_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "outlands_wiki_index.json")
+            from uo_outlands_service import get_known_vendor_items
+            for nm in get_known_vendor_items():
+                k = nm.lower()
+                if nm and k not in seen:
+                    seen.add(k)
+                    items.append((nm, "live"))
+        except Exception:
+            pass
+        # Tutti i titoli e redirect da outlands_knowledge.db
+        try:
+            import sqlite3
+            db_path = os.path.join(base_dir, "data", "outlands_knowledge.db")
+            if os.path.isfile(db_path):
+                conn = sqlite3.connect(db_path)
+                cur = conn.cursor()
+                for (nm,) in cur.execute("SELECT title FROM pages").fetchall():
+                    if isinstance(nm, str):
+                        nc = nm.strip()
+                        k = nc.lower()
+                        if nc and len(nc) <= 72 and k not in seen:
+                            seen.add(k)
+                            items.append((nc, "wiki"))
+                for (nm,) in cur.execute("SELECT from_title FROM redirects").fetchall():
+                    if isinstance(nm, str):
+                        nc = nm.strip()
+                        k = nc.lower()
+                        if nc and len(nc) <= 72 and k not in seen:
+                            seen.add(k)
+                            items.append((nc, "wiki"))
+                conn.close()
+        except Exception:
+            pass
+        # Eventuali altre voci dall'indice wiki JSON
+        try:
+            wiki_path = os.path.join(base_dir, "data", "outlands_wiki_index.json")
             if os.path.isfile(wiki_path):
                 with open(wiki_path, "r", encoding="utf-8") as fh:
                     raw = json.load(fh)
@@ -1560,7 +1596,7 @@ def create_web_app(bot, player_manager) -> web.Application:
                             continue
                         nm_clean = nm.strip()
                         k = nm_clean.lower()
-                        if nm_clean and len(nm_clean) <= 60 and k not in seen:
+                        if nm_clean and len(nm_clean) <= 72 and k not in seen:
                             seen.add(k)
                             items.append((nm_clean, "wiki"))
         except Exception:
@@ -1571,35 +1607,59 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def api_uo_vendor_suggest(request: web.Request):
         q = (request.query.get("q") or "").strip().lower()
+        want_live = (request.query.get("live") or "1").strip() != "0"
         try:
-            limit = max(1, min(20, int(request.query.get("limit") or "10")))
+            limit = max(1, min(30, int(request.query.get("limit") or "15")))
         except ValueError:
-            limit = 10
+            limit = 15
         catalog = _load_uo_suggest_catalog()
         if not q:
             picks = [{"name": nm, "source": src} for nm, src in catalog if src == "market"][:limit]
             return web.json_response({"suggestions": picks})
+
+        # Unisce i suggerimenti live da portal.uooutlands.com (TUTTI gli oggetti in vendita)
+        merged: list[tuple[str, str]] = []
+        seen_keys: set[str] = set()
+        if want_live and len(q) >= 2:
+            try:
+                from uo_outlands_service import suggest_vendor_items
+                live_names = await suggest_vendor_items(q, limit=limit)
+                for nm in live_names:
+                    k = nm.lower()
+                    if k not in seen_keys:
+                        seen_keys.add(k)
+                        merged.append((nm, "live"))
+                        # Aggiungi al volo anche alla cache locale in RAM
+                        if _uo_suggest_cache["loaded"] and all(x[0].lower() != k for x in _uo_suggest_cache["items"]):
+                            _uo_suggest_cache["items"].append((nm, "live"))
+            except Exception:
+                pass
+
         scored = []
         for nm, src in catalog:
             nl = nm.lower()
-            if q not in nl:
+            if q not in nl or nl in seen_keys:
                 continue
-            is_mkt = 0 if src == "market" else 1
-            if nl == q and is_mkt == 0:
-                rank = (0, 0, len(nm))
+            prio = 0 if src == "live" else (1 if src == "market" else 2)
+            if nl == q and prio <= 1:
+                rank = (0, prio, len(nm))
             elif nl.startswith(q):
-                rank = (1, is_mkt, len(nm))
+                rank = (1, prio, len(nm))
             elif f" {q}" in nl:
-                rank = (2, is_mkt, len(nm))
+                rank = (2, prio, len(nm))
             elif nl == q:
-                rank = (3, 1, len(nm))
+                rank = (3, prio, len(nm))
             else:
-                rank = (4, is_mkt, len(nm))
+                rank = (4, prio, len(nm))
             scored.append((rank, nm, src))
         scored.sort(key=lambda x: x[0])
-        return web.json_response({
-            "suggestions": [{"name": nm, "source": src} for _, nm, src in scored[:limit]]
-        })
+
+        out = [{"name": nm, "source": src} for nm, src in merged]
+        for _, nm, src in scored:
+            if len(out) >= limit:
+                break
+            out.append({"name": nm, "source": src})
+        return web.json_response({"suggestions": out[:limit]})
 
     async def api_holiday(request: web.Request):
         from christmas_utils import play_holiday_response

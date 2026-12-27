@@ -1583,6 +1583,9 @@ async def get_latest_restart_patch() -> Optional[UOPatchItem]:
 # FEATURE 5: UO OUTLANDS PORTAL VENDOR SEARCH SERVICE
 # ==============================================================================
 
+VENDOR_ITEMS_CACHE_FILE = os.path.join(DATA_DIR, "uo_vendor_items_cache.json")
+
+
 class VendorSearchService:
     """Gestisce la ricerca prezzi e articoli sui Player Vendor di UO Outlands tramite portal.uooutlands.com."""
 
@@ -1593,6 +1596,131 @@ class VendorSearchService:
         self._cache: Dict[str, Tuple[VendorSearchResult, float]] = {}
         self._cache_ttl = 300.0  # 5 minuti di cache per evitare spam e rate limit 429
         self._rate_limited_until: float = 0.0
+        self._suggest_cache: Dict[str, Tuple[List[str], float]] = {}
+        self._suggest_cache_ttl = 300.0
+        self._known_items: Set[str] = set()
+        self._known_items_loaded: bool = False
+        self._known_items_last_save: float = 0.0
+
+    def _load_known_items(self) -> Set[str]:
+        if self._known_items_loaded:
+            return self._known_items
+        self._known_items_loaded = True
+        try:
+            if os.path.isfile(VENDOR_ITEMS_CACHE_FILE):
+                with open(VENDOR_ITEMS_CACHE_FILE, "r", encoding="utf-8") as fh:
+                    raw = json.load(fh)
+                if isinstance(raw, list):
+                    for nm in raw:
+                        if isinstance(nm, str) and nm.strip():
+                            self._known_items.add(nm.strip())
+        except Exception as e:
+            logger.debug(f"Impossibile leggere cache nomi vendor: {e}")
+        return self._known_items
+
+    def _record_known_items(self, names: List[str]) -> None:
+        known = self._load_known_items()
+        changed = False
+        for nm in names:
+            clean = (nm or "").strip()
+            if clean and len(clean) <= 80 and clean not in known:
+                known.add(clean)
+                changed = True
+        if changed and len(known) > 6000:
+            # Mantieni la cache snella
+            self._known_items = set(sorted(known)[:6000])
+        now = time.monotonic()
+        if changed and (now - self._known_items_last_save) >= 15.0:
+            self._known_items_last_save = now
+            try:
+                os.makedirs(DATA_DIR, exist_ok=True)
+                with open(VENDOR_ITEMS_CACHE_FILE, "w", encoding="utf-8") as fh:
+                    json.dump(sorted(self._known_items), fh, ensure_ascii=False)
+            except Exception as e:
+                logger.debug(f"Impossibile salvare cache nomi vendor: {e}")
+
+    def get_known_items(self) -> List[str]:
+        return sorted(self._load_known_items())
+
+    async def suggest_items(self, query: str, limit: int = 12) -> List[str]:
+        """Autocompletamento live su TUTTI gli oggetti in vendita su portal.uooutlands.com."""
+        clean_query = (query or "").strip()
+        if len(clean_query) < 2 or not self.has_credentials:
+            return []
+        cache_key = clean_query.lower()
+        now = time.monotonic()
+        if cache_key in self._suggest_cache:
+            cached, ts = self._suggest_cache[cache_key]
+            if now - ts < self._suggest_cache_ttl:
+                return cached[:limit]
+        if now < self._rate_limited_until:
+            return []
+
+        token = await self.authenticate()
+        if not token:
+            return []
+
+        search_api = "https://portal.uooutlands.com/api/VendorSearch/Search"
+        payload = {
+            "page": 0,
+            "pageSize": 50,
+            "sortName": "Price",
+            "sortAscending": True,
+            "filterParams": {
+                "name": clean_query,
+                "category": 0,
+                "propertyFilters": [],
+            },
+        }
+        headers = {
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0 (compatible; FranchinoBot/2.0)",
+        }
+        timeout = aiohttp.ClientTimeout(total=2.4)
+        try:
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.post(search_api, json=payload, headers=headers) as resp:
+                    if resp.status == 429:
+                        self._rate_limited_until = time.monotonic() + 20.0
+                        return []
+                    if resp.status != 200:
+                        return []
+                    data = await resp.json()
+        except Exception:
+            return []
+
+        raw_items = []
+        if isinstance(data, dict):
+            raw_items = data.get("items") or data.get("data") or []
+        elif isinstance(data, list):
+            raw_items = data
+
+        seen: Set[str] = set()
+        unique_names: List[str] = []
+        for ri in raw_items:
+            if not isinstance(ri, dict):
+                continue
+            nm = (ri.get("name") or ri.get("itemName") or ri.get("title") or "").strip()
+            if not nm:
+                continue
+            key = nm.lower()
+            if key not in seen:
+                seen.add(key)
+                unique_names.append(nm)
+
+        if unique_names:
+            self._record_known_items(unique_names)
+
+        ql = clean_query.lower()
+        unique_names.sort(key=lambda s: (
+            0 if s.lower() == ql else (1 if s.lower().startswith(ql) else (2 if f" {ql}" in s.lower() else 3)),
+            len(s),
+            s.lower(),
+        ))
+        self._suggest_cache[cache_key] = (unique_names, time.monotonic())
+        return unique_names[:limit]
 
     @property
     def email(self) -> str:
@@ -1808,6 +1936,9 @@ class VendorSearchService:
                 last_synced=str(last_sync) if last_sync else None,
             ))
 
+        if items:
+            self._record_known_items([it.item_name for it in items if it.item_name])
+
         return VendorSearchResult(
             query=query,
             has_credentials=True,
@@ -1897,4 +2028,14 @@ vendor_search_service = VendorSearchService()
 async def search_vendor(item_name: str, max_results: int = 5) -> VendorSearchResult:
     """Cerca un oggetto sui player vendor di Outlands tramite il servizio dedicato."""
     return await vendor_search_service.search_vendor(item_name, max_results=max_results)
+
+
+async def suggest_vendor_items(query: str, limit: int = 12) -> List[str]:
+    """Suggerimenti live per l'autocompletamento di tutti gli oggetti sul portale."""
+    return await vendor_search_service.suggest_items(query, limit=limit)
+
+
+def get_known_vendor_items() -> List[str]:
+    """Ritorna i nomi di oggetti già appresi dalle ricerche live sui vendor."""
+    return vendor_search_service.get_known_items()
 
