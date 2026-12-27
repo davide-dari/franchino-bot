@@ -2498,17 +2498,31 @@
     box-shadow: 0 10px 24px rgba(224,180,92,.18), inset 0 1px 0 rgba(255,255,255,.22);
   }
   .uo-cat-ico {
-    width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
-    background: rgba(0,0,0,.28); border: 1px solid var(--uo-border-soft);
+    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    background: linear-gradient(160deg, rgba(36,28,16,.92), rgba(16,13,9,.96));
+    border: 1px solid rgba(224,180,92,.36);
     display: flex; align-items: center; justify-content: center; font-size: 18px;
-    transition: background .18s ease, transform .18s var(--ease-spring);
+    color: var(--uo-gold-hi);
+    box-shadow: inset 0 1px 0 rgba(246,217,146,.16), 0 4px 10px rgba(0,0,0,.35);
+    transition: background .18s ease, border-color .18s ease, transform .18s var(--ease-spring), color .18s ease;
   }
-  html[data-theme="light"] .uo-cat-ico { background: rgba(154,109,31,.09); }
+  .uo-cat-ico svg {
+    width: 22px; height: 22px; stroke: currentColor; fill: none;
+    stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+    filter: drop-shadow(0 1px 3px rgba(0,0,0,.45));
+  }
+  html[data-theme="light"] .uo-cat-ico { background: rgba(154,109,31,.09); color: #8c6018; }
   .uo-cat-card.active .uo-cat-ico {
-    background: linear-gradient(145deg, #e8be66 0%, #b8872e 100%);
-    border-color: rgba(255,255,255,.35);
-    box-shadow: 0 6px 14px rgba(224,180,92,.32);
+    background: linear-gradient(145deg, #f2cc74 0%, #b5842e 100%);
+    border-color: rgba(255,239,190,.65);
+    color: #1c1306;
+    box-shadow: 0 6px 16px rgba(224,180,92,.34), inset 0 1px 0 rgba(255,255,255,.45);
     transform: scale(1.03);
+  }
+  .uo-cat-card.active .uo-cat-ico svg { filter: none; }
+  .uo-tab svg {
+    width: 15px; height: 15px; stroke: currentColor; fill: none;
+    stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0;
   }
   .uo-cat-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .uo-cat-title {
@@ -4063,10 +4077,13 @@
         <canvas class="uo-globe-canvas" id="uoGlobeCanvas" aria-label="Mappamondo 3D UO Outlands"></canvas>
       </div>
 
-      <!-- LEVEL 1: 4 Category Pillars -->
+      <!-- LEVEL 1: 4 Category Pillars (Bespoke Ultima Online Medieval Icons) -->
       <div class="uo-cat-deck" id="uoCats" role="tablist" aria-label="Categorie UO Outlands">
         <button class="uo-cat-card" data-uocat="market" onclick="openUoCategory('market')">
-          <span class="uo-cat-ico">🛍️</span>
+          <span class="uo-cat-ico" aria-hidden="true">
+            <!-- UO Gold Coin Pouch / Merchant -->
+            <svg viewBox="0 0 24 24"><path d="M9 3h6l-1.2 3.2c2.8 1.2 5.2 4.3 5.2 8.1 0 3.7-2.6 6.7-7 6.7s-7-3-7-6.7c0-3.8 2.4-6.9 5.2-8.1L9 3z"/><path d="M8.5 6.4h7"/><path d="M12 10.5v6M10 12.2c0-.9.9-1.5 2-1.5s2 .6 2 1.4-.9 1.3-2 1.5-2 .6-2 1.5.9 1.4 2 1.4 2-.6 2-1.5"/></svg>
+          </span>
           <span class="uo-cat-meta">
             <span class="uo-cat-title">Mercato</span>
             <span class="uo-cat-sub">Vendor &amp; allarmi</span>
@@ -4074,21 +4091,30 @@
           <span class="uo-cat-pill">Live</span>
         </button>
         <button class="uo-cat-card active" data-uocat="build" onclick="openUoCategory('build')">
-          <span class="uo-cat-ico">⚔️</span>
+          <span class="uo-cat-ico" aria-hidden="true">
+            <!-- UO Crossed Broadswords -->
+            <svg viewBox="0 0 24 24"><path d="M4 20l4.5-4.5M14.5 14.5l5.5 5.5M19 3l-2.5 2.5-9 9L5 17l2.5 2.5 2.5-2.5 9-9L21 5 19 3z"/><path d="M5 3L3 5l2.5 2.5 4.2 4.2"/><path d="M12.3 14.3l4.2 4.2L19 21l2-2-2.5-2.5"/><path d="M7.5 11.5l5 5M16.5 11.5l-5 5"/></svg>
+          </span>
           <span class="uo-cat-meta">
             <span class="uo-cat-title">Build &amp; Codex</span>
             <span class="uo-cat-sub">4 strumenti</span>
           </span>
         </button>
         <button class="uo-cat-card" data-uocat="guild" onclick="openUoCategory('guild')">
-          <span class="uo-cat-ico">🏰</span>
+          <span class="uo-cat-ico" aria-hidden="true">
+            <!-- UO Keep / Castle Tower -->
+            <svg viewBox="0 0 24 24"><path d="M4 21V9h3V5h2.5v3h5V5H17v4h3v12H4z"/><path d="M4 9V6h2v3M18 9V6h2v3"/><path d="M10 21v-5a2 2 0 1 1 4 0v5"/><path d="M10 11h.01M14 11h.01"/></svg>
+          </span>
           <span class="uo-cat-meta">
             <span class="uo-cat-title">Gilda &amp; Run</span>
             <span class="uo-cat-sub">4 strumenti</span>
           </span>
         </button>
         <button class="uo-cat-card" data-uocat="server" onclick="openUoCategory('server')">
-          <span class="uo-cat-ico">🌐</span>
+          <span class="uo-cat-ico" aria-hidden="true">
+            <!-- UO Moongate Portal -->
+            <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="6.5" ry="9"/><ellipse cx="12" cy="12" rx="3.2" ry="5.4"/><path d="M12 2.2v1.6M12 20.2v1.6M4 12h1.5M18.5 12H20"/><path d="M6.8 6.5l1 1M16.2 16.5l1 1M17.2 6.5l-1 1M7.8 16.5l-1 1"/></svg>
+          </span>
           <span class="uo-cat-meta">
             <span class="uo-cat-title">Server</span>
             <span class="uo-cat-sub">Stato, patch &amp; news</span>
@@ -4097,20 +4123,40 @@
         </button>
       </div>
 
-      <!-- LEVEL 2: Contextual Sub-Navigation -->
+      <!-- LEVEL 2: Contextual Sub-Navigation (UO Vector Icons) -->
       <div class="uo-tabs" id="uoTabs">
-        <button class="uo-tab active" data-uotab="calc" data-uocat="build" onclick="openUoTab('calc', this)">📊 Calcolatori</button>
-        <button class="uo-tab" data-uotab="builds" data-uocat="build" onclick="openUoTab('builds', this)">⚔️ Build</button>
-        <button class="uo-tab" data-uotab="wiki" data-uocat="build" onclick="openUoTab('wiki', this)">📚 Wiki &amp; Codex</button>
-        <button class="uo-tab" data-uotab="scripts" data-uocat="build" onclick="openUoTab('scripts', this)">📜 Script Razor</button>
+        <button class="uo-tab active" data-uotab="calc" data-uocat="build" onclick="openUoTab('calc', this)">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 20 8.5 12 22 4 8.5 12 2"/><path d="M4 8.5h16M12 2v20"/></svg>Calcolatori
+        </button>
+        <button class="uo-tab" data-uotab="builds" data-uocat="build" onclick="openUoTab('builds', this)">
+          <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 7v8M9 10h6"/></svg>Build
+        </button>
+        <button class="uo-tab" data-uotab="wiki" data-uocat="build" onclick="openUoTab('wiki', this)">
+          <svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M12 6v7M9.5 8.5h5"/></svg>Wiki &amp; Codex
+        </button>
+        <button class="uo-tab" data-uotab="scripts" data-uocat="build" onclick="openUoTab('scripts', this)">
+          <svg viewBox="0 0 24 24"><path d="M8 21h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Script Razor
+        </button>
 
-        <button class="uo-tab cat-hidden" data-uotab="spawns" data-uocat="guild" onclick="openUoTab('spawns', this)">🐉 Boss Timer</button>
-        <button class="uo-tab cat-hidden" data-uotab="alerts" data-uocat="guild" onclick="openUoTab('alerts', this)">⏰ Alert Gilda</button>
-        <button class="uo-tab cat-hidden" data-uotab="loot" data-uocat="guild" onclick="openUoTab('loot', this)">💰 Split Loot</button>
-        <button class="uo-tab cat-hidden" data-uotab="notes" data-uocat="guild" onclick="openUoTab('notes', this)">📓 Diario</button>
+        <button class="uo-tab cat-hidden" data-uotab="spawns" data-uocat="guild" onclick="openUoTab('spawns', this)">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="7"/><path d="M9 18v2a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-2"/><path d="M9.5 11.5h.01M14.5 11.5h.01M11 14h2"/></svg>Boss Timer
+        </button>
+        <button class="uo-tab cat-hidden" data-uotab="alerts" data-uocat="guild" onclick="openUoTab('alerts', this)">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Alert Gilda
+        </button>
+        <button class="uo-tab cat-hidden" data-uotab="loot" data-uocat="guild" onclick="openUoTab('loot', this)">
+          <svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M3 12h18M7 8V6a5 5 0 0 1 10 0v2"/><path d="M12 12v3"/></svg>Split Loot
+        </button>
+        <button class="uo-tab cat-hidden" data-uotab="notes" data-uocat="guild" onclick="openUoTab('notes', this)">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>Diario
+        </button>
 
-        <button class="uo-tab cat-hidden" data-uotab="vendor" data-uocat="market" onclick="openUoTab('vendor', this)">🛍️ Vendor &amp; Market</button>
-        <button class="uo-tab cat-hidden" data-uotab="news" data-uocat="server" onclick="openUoTab('news', this)">📰 Stato &amp; News</button>
+        <button class="uo-tab cat-hidden" data-uotab="vendor" data-uocat="market" onclick="openUoTab('vendor', this)">
+          <svg viewBox="0 0 24 24"><path d="M9 3h6l-1 3c2.8 1.2 5 4.2 5 8 0 3.7-2.6 6.7-7 6.7s-7-3-7-6.7c0-3.8 2.2-6.8 5-8L9 3z"/></svg>Vendor &amp; Market
+        </button>
+        <button class="uo-tab cat-hidden" data-uotab="news" data-uocat="server" onclick="openUoTab('news', this)">
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="6.5" ry="9"/><ellipse cx="12" cy="12" rx="3" ry="5"/></svg>Stato &amp; News
+        </button>
       </div>
 
       <div class="uo-pane active" id="uo-calc">
