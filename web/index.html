@@ -2447,122 +2447,22 @@
     transform: translateY(-1px);
   }
 
-  /* =====================================================================
-     UO OUTLANDS 3D WORLD MAP (exploreoutlands.com Interactive Atlas)
-     ===================================================================== */
-  .uo-map-card {
-    background: var(--uo-panel);
-    border: 1px solid var(--uo-border-soft);
-    border-radius: 22px; padding: 14px;
-    box-shadow: 0 16px 36px rgba(0,0,0,.36), inset 0 1px 0 rgba(246,217,146,.14);
-    margin-bottom: 12px;
-    display: flex; flex-direction: column; gap: 10px;
-  }
-  .uo-map-head {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 8px; flex-wrap: wrap;
-  }
-  .uo-map-title-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
-  .uo-map-ico {
-    width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
-    background: linear-gradient(145deg, rgba(224,180,92,.26), rgba(181,132,46,.12));
-    border: 1px solid var(--uo-border);
-    display: flex; align-items: center; justify-content: center; font-size: 17px;
-  }
-  .uo-map-title {
-    font-family: var(--uo-serif); font-size: 16px; font-weight: 700;
-    color: var(--uo-gold-hi); line-height: 1.15;
-  }
-  .uo-map-sub { font-size: 11px; color: var(--muted); }
-  .uo-map-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-  .uo-map-btn {
-    border: 1px solid var(--uo-border-soft); background: rgba(255,255,255,.06);
-    color: var(--text); font-size: 11.5px; font-weight: 700;
-    padding: 6px 10px; border-radius: 99px; cursor: pointer;
-    transition: background .15s ease, border-color .15s ease, transform .12s ease;
-    white-space: nowrap;
-  }
-  .uo-map-btn:hover { background: rgba(224,180,92,.18); border-color: var(--uo-border); }
-  .uo-map-btn.active {
-    background: linear-gradient(145deg, #e0b45c 0%, #b5842e 100%);
-    color: #1c1306; border-color: rgba(246,217,146,.55);
-  }
-  .uo-map-stage {
+  /* Pure Floating 3D Globe (no card chrome, no UI overlays) */
+  .uo-globe-bare {
     position: relative;
-    border-radius: 18px;
-    overflow: hidden;
-    background:
-      radial-gradient(circle at 22% 18%, rgba(224,180,92,.14), transparent 45%),
-      radial-gradient(circle at 78% 82%, rgba(56,189,248,.12), transparent 48%),
-      radial-gradient(circle at 50% 50%, #09131c 0%, #04070b 100%);
-    border: 1px solid var(--uo-border-soft);
-    box-shadow: inset 0 0 60px rgba(0,0,0,.65);
-  }
-  .uo-map-frame-wrap {
-    position: relative;
-    width: 100%; height: 350px;
-    border-radius: 16px; overflow: hidden;
+    width: 100%; height: 270px;
+    margin: 2px 0 12px;
+    display: flex; align-items: center; justify-content: center;
     background: transparent;
+    border: none; box-shadow: none;
   }
-  @media (min-width: 900px) { .uo-map-frame-wrap { height: 430px; } }
+  @media (min-width: 900px) { .uo-globe-bare { height: 340px; margin: 4px 0 16px; } }
   .uo-globe-canvas {
     width: 100%; height: 100%; display: block;
     cursor: grab; touch-action: none;
+    background: transparent;
   }
   .uo-globe-canvas:active { cursor: grabbing; }
-  .uo-globe-hud {
-    position: absolute; bottom: 10px; left: 10px; right: 10px;
-    display: flex; align-items: center; justify-content: space-between;
-    pointer-events: none; z-index: 4;
-  }
-  .uo-globe-hint {
-    padding: 4px 10px; border-radius: 99px;
-    font-size: 10.5px; font-weight: 700; color: rgba(245,240,225,.86);
-    background: rgba(8,10,14,.62); border: 1px solid rgba(224,180,92,.26);
-    backdrop-filter: blur(10px);
-  }
-  .uo-globe-zoom {
-    display: flex; gap: 4px; pointer-events: auto;
-  }
-  .uo-globe-zoom button {
-    width: 28px; height: 28px; border-radius: 50%;
-    border: 1px solid rgba(224,180,92,.32);
-    background: rgba(8,10,14,.72); color: var(--uo-gold-hi);
-    font-size: 15px; font-weight: 800; line-height: 1;
-    cursor: pointer; backdrop-filter: blur(10px);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .uo-globe-zoom button:hover { background: rgba(224,180,92,.24); }
-  .uo-map-frame-wrap iframe {
-    position: absolute; inset: 0;
-    width: 100%; height: 100%; border: 0; display: none;
-    background: #0d0f12;
-  }
-  .uo-map-stage.mode-2d .uo-globe-canvas,
-  .uo-map-stage.mode-2d .uo-globe-hud { display: none; }
-  .uo-map-stage.mode-2d iframe { display: block; }
-  .uo-map-pins {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
-  }
-  @media (min-width: 720px) { .uo-map-pins { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-  .uo-map-pin {
-    border: 1px solid var(--uo-border-soft); background: rgba(255,255,255,.04);
-    color: var(--text); font-size: 11px; font-weight: 700;
-    padding: 6px 8px; border-radius: 10px; cursor: pointer;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    transition: background .15s ease, border-color .15s ease;
-  }
-  .uo-map-pin:hover { background: rgba(224,180,92,.18); border-color: var(--uo-border); }
-  .uo-map-card.expanded {
-    position: fixed; inset: 10px; z-index: 95; margin: 0;
-    border-radius: 20px; background: rgba(14,13,12,.97);
-    backdrop-filter: blur(20px);
-    box-shadow: 0 32px 90px rgba(0,0,0,.85);
-  }
-  .uo-map-card.expanded .uo-map-stage { flex: 1; display: flex; }
-  .uo-map-card.expanded .uo-map-frame-wrap {
-    height: 100%; transform: none !important;
-  }
 
   /* 2-Level Category Deck (Apple / Linear Progressive Disclosure) */
   .uo-cat-deck {
@@ -4158,6 +4058,11 @@
         </div>
       </div>
 
+      <!-- MAPPAMONDO 3D PURO (senza UI, sopra le 4 categorie) -->
+      <div class="uo-globe-bare" id="uoMap3dCard">
+        <canvas class="uo-globe-canvas" id="uoGlobeCanvas" aria-label="Mappamondo 3D UO Outlands"></canvas>
+      </div>
+
       <!-- LEVEL 1: 4 Category Pillars -->
       <div class="uo-cat-deck" id="uoCats" role="tablist" aria-label="Categorie UO Outlands">
         <button class="uo-cat-card" data-uocat="market" onclick="openUoCategory('market')">
@@ -4190,39 +4095,6 @@
           </span>
           <span class="uo-cat-pill" id="uoCatServerPill" style="display:none">ON</span>
         </button>
-      </div>
-
-      <!-- MAPPAMONDO 3D INTERATTIVO (WebGL 4K Globe) -->
-      <div class="uo-map-card" id="uoMap3dCard">
-        <div class="uo-map-head">
-          <div class="uo-map-title-wrap">
-            <div class="uo-map-ico">🌍</div>
-            <div>
-              <div class="uo-map-title">Mappamondo 3D</div>
-              <div class="uo-map-sub" id="uoMapPosLabel">Prevalia • Ruota o fai pinch-to-zoom</div>
-            </div>
-          </div>
-        </div>
-        <div class="uo-map-stage mode-3d" id="uoMapStage">
-          <div class="uo-map-frame-wrap">
-            <canvas class="uo-globe-canvas" id="uoGlobeCanvas"></canvas>
-            <div class="uo-globe-hud">
-              <span class="uo-globe-hint" id="uoGlobeHint">Trascina • Pinch per zoom</span>
-              <div class="uo-globe-zoom">
-                <button onclick="zoomUoGlobe(-0.30)" title="Zoom avanti">+</button>
-                <button onclick="zoomUoGlobe(0.30)" title="Zoom indietro">−</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="uo-map-pins">
-          <button class="uo-map-pin" onclick="jumpUoMap(2721,1641,3,'Prevalia')">🏠 Prevalia</button>
-          <button class="uo-map-pin" onclick="jumpUoMap(1910,2060,3,'Outpost')">⚓ Outpost</button>
-          <button class="uo-map-pin" onclick="jumpUoMap(3345,1470,4,'Inferno')">🌋 Inferno</button>
-          <button class="uo-map-pin" onclick="jumpUoMap(1922,1266,4,'Mausoleum')">💀 Mausoleum</button>
-          <button class="uo-map-pin" onclick="jumpUoMap(2564,2595,4,'Pulma')">🌊 Pulma</button>
-          <button class="uo-map-pin" onclick="jumpUoMap(2048,2048,1,'Mondo intero')">🌐 Tutto</button>
-        </div>
       </div>
 
       <!-- LEVEL 2: Contextual Sub-Navigation -->
