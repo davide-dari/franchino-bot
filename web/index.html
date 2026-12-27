@@ -2624,11 +2624,57 @@
   }
   .mkt-portal-btn:hover { background: rgba(224,180,92,.22); border-color: var(--uo-border); }
 
+  .mkt-search-wrap { position: relative; }
   .mkt-search-bar {
     display: flex; align-items: center; gap: 8px;
     background: rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.12);
     border-radius: 15px; padding: 6px 6px 6px 13px;
     transition: border-color .16s ease, box-shadow .16s ease;
+  }
+  .mkt-suggest-box {
+    position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 40;
+    background: rgba(20,18,16,.96);
+    border: 1px solid var(--uo-border);
+    border-radius: 16px;
+    padding: 6px;
+    box-shadow: 0 20px 44px rgba(0,0,0,.58), inset 0 1px 0 rgba(246,217,146,.14);
+    backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+    max-height: 292px; overflow-y: auto;
+    display: none;
+  }
+  html[data-theme="light"] .mkt-suggest-box {
+    background: rgba(255,252,246,.97);
+    box-shadow: 0 16px 36px rgba(0,0,0,.16);
+  }
+  .mkt-suggest-box.open { display: block; animation: mktSugPop .14s ease-out; }
+  @keyframes mktSugPop { from { opacity: 0; transform: translateY(-4px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .mkt-suggest-item {
+    width: 100%; border: none; background: transparent; color: var(--text);
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; border-radius: 11px; cursor: pointer;
+    text-align: left; font-size: 13px; font-weight: 600;
+    transition: background .12s ease;
+  }
+  .mkt-suggest-item:hover, .mkt-suggest-item.active {
+    background: rgba(224,180,92,.18);
+  }
+  .mkt-suggest-item .ms-ico {
+    width: 26px; height: 26px; border-radius: 8px; flex-shrink: 0;
+    background: rgba(224,180,92,.12); border: 1px solid var(--uo-border-soft);
+    display: flex; align-items: center; justify-content: center; font-size: 14px;
+  }
+  .mkt-suggest-item .ms-txt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mkt-suggest-item mark {
+    background: rgba(224,180,92,.28); color: var(--uo-gold-hi);
+    border-radius: 3px; padding: 0 1px; font-weight: 800;
+  }
+  .mkt-suggest-item .ms-tag {
+    font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em;
+    padding: 2px 6px; border-radius: 99px; flex-shrink: 0;
+    background: rgba(255,255,255,.07); color: var(--muted);
+  }
+  .mkt-suggest-item .ms-tag.mkt {
+    background: rgba(224,180,92,.18); color: var(--uo-gold-hi);
   }
   html[data-theme="light"] .mkt-search-bar { background: rgba(255,255,255,.82); border-color: rgba(0,0,0,.10); }
   .mkt-search-bar:focus-within {
@@ -4038,11 +4084,14 @@
               <a class="mkt-portal-btn" href="https://portal.uooutlands.com/vendor-search" target="_blank" rel="noopener noreferrer">Portal ↗</a>
             </div>
 
-            <div class="mkt-search-bar">
-              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35" stroke-linecap="round"/></svg>
-              <input type="text" id="uoVendorInput" placeholder="Cerca oggetti, aspect, orb, mappe..." oninput="toggleVendorClear()" onkeydown="if(event.key==='Enter')searchUoVendor()">
-              <button class="mkt-clear-btn" id="uoVendorClearBtn" onclick="clearVendorSearch()" title="Svuota ricerca">✕</button>
-              <button class="mkt-search-go" onclick="searchUoVendor()">Cerca</button>
+            <div class="mkt-search-wrap" id="mktSearchWrap">
+              <div class="mkt-search-bar">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35" stroke-linecap="round"/></svg>
+                <input type="text" id="uoVendorInput" autocomplete="off" spellcheck="false" placeholder="Cerca oggetti, aspect, orb, mappe..." onfocus="onVendorSuggestFocus()" oninput="onVendorInput()" onkeydown="onVendorKeydown(event)">
+                <button class="mkt-clear-btn" id="uoVendorClearBtn" onclick="clearVendorSearch()" title="Svuota ricerca">✕</button>
+                <button class="mkt-search-go" onclick="searchUoVendor()">Cerca</button>
+              </div>
+              <div class="mkt-suggest-box" id="uoVendorSuggest" role="listbox" aria-label="Suggerimenti oggetti"></div>
             </div>
 
             <div class="mkt-cat-grid" id="mktCatChips">
@@ -6068,6 +6117,103 @@ function toggleVendorClear() {
   const btn = document.getElementById('uoVendorClearBtn');
   if (btn && inp) btn.classList.toggle('show', inp.value.trim().length > 0);
 }
+
+// --- Autocompletamento intelligente ricerca Vendor ---
+let _vSugItems = [];
+let _vSugIdx = -1;
+let _vSugTimer = null;
+
+function _highlightMatch(text, query) {
+  const safe = _esc(text);
+  const q = (query || '').trim();
+  if (!q) return safe;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return safe;
+  return _esc(text.slice(0, idx)) + '<mark>' + _esc(text.slice(idx, idx + q.length)) + '</mark>' + _esc(text.slice(idx + q.length));
+}
+function hideVendorSuggest() {
+  const box = document.getElementById('uoVendorSuggest');
+  if (box) box.classList.remove('open');
+  _vSugIdx = -1;
+}
+function renderVendorSuggest(items, q) {
+  const box = document.getElementById('uoVendorSuggest');
+  if (!box) return;
+  _vSugItems = items || [];
+  _vSugIdx = -1;
+  if (!_vSugItems.length) {
+    box.classList.remove('open');
+    box.innerHTML = '';
+    return;
+  }
+  box.innerHTML = _vSugItems.map((it, i) => {
+    const meta = _vendorCatMeta(it.name);
+    const isMkt = it.source === 'market';
+    return `<button type="button" class="mkt-suggest-item" role="option" data-idx="${i}" onmousedown="event.preventDefault();pickVendorSuggestion(${i})">
+      <span class="ms-ico">${meta.ico}</span>
+      <span class="ms-txt">${_highlightMatch(it.name, q)}</span>
+      <span class="ms-tag${isMkt ? ' mkt' : ''}">${isMkt ? 'Popolare' : 'Outlands'}</span>
+    </button>`;
+  }).join('');
+  box.classList.add('open');
+}
+async function fetchVendorSuggestions(q) {
+  try {
+    const r = await api('/api/uo/vendor/suggest?limit=9&q=' + encodeURIComponent(q || ''));
+    const curInp = document.getElementById('uoVendorInput');
+    if (curInp && curInp.value.trim().toLowerCase() !== (q || '').trim().toLowerCase()) return;
+    renderVendorSuggest(r.suggestions || [], q);
+  } catch (e) {}
+}
+function onVendorInput() {
+  toggleVendorClear();
+  const inp = document.getElementById('uoVendorInput');
+  const q = inp ? inp.value.trim() : '';
+  if (_vSugTimer) clearTimeout(_vSugTimer);
+  _vSugTimer = setTimeout(() => fetchVendorSuggestions(q), 90);
+}
+function onVendorSuggestFocus() {
+  const inp = document.getElementById('uoVendorInput');
+  const q = inp ? inp.value.trim() : '';
+  fetchVendorSuggestions(q);
+}
+function pickVendorSuggestion(idx) {
+  const it = _vSugItems[idx];
+  if (!it) return;
+  const inp = document.getElementById('uoVendorInput');
+  if (inp) inp.value = it.name;
+  hideVendorSuggest();
+  searchUoVendor();
+}
+function onVendorKeydown(ev) {
+  const box = document.getElementById('uoVendorSuggest');
+  const isOpen = box && box.classList.contains('open') && _vSugItems.length > 0;
+  if (ev.key === 'ArrowDown' && isOpen) {
+    ev.preventDefault();
+    _vSugIdx = (_vSugIdx + 1) % _vSugItems.length;
+    box.querySelectorAll('.mkt-suggest-item').forEach((el, i) => {
+      el.classList.toggle('active', i === _vSugIdx);
+      if (i === _vSugIdx) el.scrollIntoView({ block: 'nearest' });
+    });
+  } else if (ev.key === 'ArrowUp' && isOpen) {
+    ev.preventDefault();
+    _vSugIdx = (_vSugIdx - 1 + _vSugItems.length) % _vSugItems.length;
+    box.querySelectorAll('.mkt-suggest-item').forEach((el, i) => {
+      el.classList.toggle('active', i === _vSugIdx);
+      if (i === _vSugIdx) el.scrollIntoView({ block: 'nearest' });
+    });
+  } else if (ev.key === 'Escape') {
+    hideVendorSuggest();
+  } else if (ev.key === 'Enter') {
+    ev.preventDefault();
+    if (isOpen && _vSugIdx >= 0) pickVendorSuggestion(_vSugIdx);
+    else { hideVendorSuggest(); searchUoVendor(); }
+  }
+}
+document.addEventListener('click', (e) => {
+  const wrap = document.getElementById('mktSearchWrap');
+  if (wrap && !wrap.contains(e.target)) hideVendorSuggest();
+});
 function clearVendorSearch() {
   const inp = document.getElementById('uoVendorInput');
   if (inp) inp.value = '';
@@ -6218,6 +6364,7 @@ function renderUoVendor() {
 }
 
 async function searchUoVendor() {
+  hideVendorSuggest();
   const inp = document.getElementById('uoVendorInput');
   const q = inp ? inp.value.trim() : '';
   if (!q) return;

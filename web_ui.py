@@ -1488,6 +1488,119 @@ def create_web_app(bot, player_manager) -> web.Application:
         except Exception as e:
             return web.json_response({"items": [], "error": str(e)})
 
+    _uo_suggest_cache: dict = {"loaded": False, "items": []}
+    _UO_MARKET_ITEMS = [
+        "Aspect Core", "Aspect Extract", "Aspect Distillate", "Aspect Mould",
+        "Arcane Essence", "Arcane Scroll", "Arcane Rune",
+        "Skill Orb", "Skill Mastery Scroll", "Mastery Chain Link", "Corrupted Chain Link",
+        "Research Material", "Redline", "Black Market Coin", "Prevalia Coin",
+        "Treasure Map", "Level 1 Treasure Map", "Level 2 Treasure Map", "Level 3 Treasure Map",
+        "Level 4 Treasure Map", "Level 5 Treasure Map", "Level 6 Treasure Map",
+        "Level 7 Treasure Map", "Level 8 Treasure Map",
+        "Resource Map", "Lumber Map", "Ore Map", "Skinning Map", "Fishing Map",
+        "Air Aspect Core", "Air Aspect Extract", "Air Aspect Distillate",
+        "Artisan Aspect Core", "Artisan Aspect Extract", "Artisan Aspect Distillate",
+        "Blood Aspect Core", "Blood Aspect Extract", "Blood Aspect Distillate",
+        "Command Aspect Core", "Command Aspect Extract", "Command Aspect Distillate",
+        "Death Aspect Core", "Death Aspect Extract", "Death Aspect Distillate",
+        "Discipline Aspect Core", "Discipline Aspect Extract", "Discipline Aspect Distillate",
+        "Earth Aspect Core", "Earth Aspect Extract", "Earth Aspect Distillate",
+        "Eldritch Aspect Core", "Eldritch Aspect Extract", "Eldritch Aspect Distillate",
+        "Fire Aspect Core", "Fire Aspect Extract", "Fire Aspect Distillate",
+        "Fortune Aspect Core", "Fortune Aspect Extract", "Fortune Aspect Distillate",
+        "Frost Aspect Core", "Frost Aspect Extract", "Frost Aspect Distillate",
+        "Harvest Aspect Core", "Harvest Aspect Extract", "Harvest Aspect Distillate",
+        "Holy Aspect Core", "Holy Aspect Extract", "Holy Aspect Distillate",
+        "Lightning Aspect Core", "Lightning Aspect Extract", "Lightning Aspect Distillate",
+        "Lyric Aspect Core", "Lyric Aspect Extract", "Lyric Aspect Distillate",
+        "Poison Aspect Core", "Poison Aspect Extract", "Poison Aspect Distillate",
+        "Shadow Aspect Core", "Shadow Aspect Extract", "Shadow Aspect Distillate",
+        "Void Aspect Core", "Void Aspect Extract", "Void Aspect Distillate",
+        "War Aspect Core", "War Aspect Extract", "War Aspect Distillate",
+        "Water Aspect Core", "Water Aspect Extract", "Water Aspect Distillate",
+        "Skill Mastery Tome", "Aspect Core Tome", "Aspect Extract Tome",
+        "Mastery Chain Link Tome", "Treasure Map Tome", "Resource Map Tome",
+        "Dye Tome", "Rare Cloth Tome", "Carpet Dye", "Furniture Dye", "Backpack Dye",
+        "House Placement Tool", "Vendor Contract", "Storage Shelf", "Resource Stockpile",
+        "Repair Bench", "Crafting Queue", "Society Job Contract",
+        "Avarite Ingot", "Dull Copper Ingot", "Shadow Iron Ingot", "Copper Ingot",
+        "Bronze Ingot", "Gold Ingot", "Agapite Ingot", "Verite Ingot", "Valorite Ingot",
+        "Black Pearl", "Bloodmoss", "Garlic", "Ginseng", "Mandrake Root",
+        "Nightshade", "Spider's Silk", "Sulfurous Ash",
+        "Recall Scroll", "Gate Travel Scroll", "Greater Heal Scroll", "Energy Bolt Scroll",
+        "Flamestrike Scroll", "Blade Spirits Scroll", "Summon Daemon Scroll",
+        "Bandage", "Greater Heal Potion", "Greater Cure Potion", "Total Refresh Potion",
+        "Greater Explosion Potion", "Greater Strength Potion", "Greater Agility Potion",
+        "Blacksmithy", "Tailoring", "Carpentry", "Alchemy", "Inscription",
+        "Tinkering", "Magery", "Necromancy", "Chivalry", "Provocation",
+        "Peacemaking", "Discordance", "Taming", "Lockpicking", "Stealing",
+        "Echo", "Codex", "Wizardry Grimoire", "Bard Codex", "Taming Codex",
+        "Fencing Codex", "Mace Codex", "Swordsmanship Codex", "Archery Codex",
+        "Wrestling Codex", "Parrying Codex", "Summoner's Tome", "Tome of Heroism",
+    ]
+
+    def _load_uo_suggest_catalog():
+        if _uo_suggest_cache["loaded"]:
+            return _uo_suggest_cache["items"]
+        seen = set()
+        items = []
+        for nm in _UO_MARKET_ITEMS:
+            k = nm.lower()
+            if k not in seen:
+                seen.add(k)
+                items.append((nm, "market"))
+        try:
+            wiki_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "outlands_wiki_index.json")
+            if os.path.isfile(wiki_path):
+                with open(wiki_path, "r", encoding="utf-8") as fh:
+                    raw = json.load(fh)
+                if isinstance(raw, list):
+                    for nm in raw:
+                        if not isinstance(nm, str):
+                            continue
+                        nm_clean = nm.strip()
+                        k = nm_clean.lower()
+                        if nm_clean and len(nm_clean) <= 60 and k not in seen:
+                            seen.add(k)
+                            items.append((nm_clean, "wiki"))
+        except Exception:
+            pass
+        _uo_suggest_cache["items"] = items
+        _uo_suggest_cache["loaded"] = True
+        return items
+
+    async def api_uo_vendor_suggest(request: web.Request):
+        q = (request.query.get("q") or "").strip().lower()
+        try:
+            limit = max(1, min(20, int(request.query.get("limit") or "10")))
+        except ValueError:
+            limit = 10
+        catalog = _load_uo_suggest_catalog()
+        if not q:
+            picks = [{"name": nm, "source": src} for nm, src in catalog if src == "market"][:limit]
+            return web.json_response({"suggestions": picks})
+        scored = []
+        for nm, src in catalog:
+            nl = nm.lower()
+            if q not in nl:
+                continue
+            is_mkt = 0 if src == "market" else 1
+            if nl == q and is_mkt == 0:
+                rank = (0, 0, len(nm))
+            elif nl.startswith(q):
+                rank = (1, is_mkt, len(nm))
+            elif f" {q}" in nl:
+                rank = (2, is_mkt, len(nm))
+            elif nl == q:
+                rank = (3, 1, len(nm))
+            else:
+                rank = (4, is_mkt, len(nm))
+            scored.append((rank, nm, src))
+        scored.sort(key=lambda x: x[0])
+        return web.json_response({
+            "suggestions": [{"name": nm, "source": src} for _, nm, src in scored[:limit]]
+        })
+
     async def api_holiday(request: web.Request):
         from christmas_utils import play_holiday_response
         data = await request.json()
@@ -1674,6 +1787,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/uo/builds", api_uo_builds)
     app.router.add_get("/api/uo/scripts", api_uo_scripts)
     app.router.add_get("/api/uo/vendor", api_uo_vendor)
+    app.router.add_get("/api/uo/vendor/suggest", api_uo_vendor_suggest)
     app.router.add_post("/api/holiday", api_holiday)
     app.router.add_get("/api/where", api_where)
     app.router.add_post("/api/ask", api_ask)
