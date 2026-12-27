@@ -1356,10 +1356,29 @@ def create_web_app(bot, player_manager) -> web.Application:
                 status_info = {
                     "online": bool(st.get("online", st.get("server_online", False))),
                     "players": st.get("players") or st.get("online_players") or "",
+                    "latency_ms": st.get("latency_ms"),
+                    "portal_online": st.get("portal_online"),
+                    "site_online": st.get("site_online"),
+                    "api_online": st.get("api_online"),
+                    "tcp_online": st.get("tcp_online"),
+                    "source": st.get("source") or "",
+                    "location": st.get("location") or "",
+                    "portal_url": st.get("portal_url") or "https://portal.uooutlands.com/server/status",
                     "summary": st.get("summary") or st.get("message") or "",
                 }
             else:
-                status_info = {"online": bool(getattr(st, "online", False)), "summary": str(getattr(st, "summary", "") or "")}
+                status_info = {
+                    "online": bool(getattr(st, "online", False)),
+                    "latency_ms": getattr(st, "latency_ms", None),
+                    "portal_online": getattr(st, "portal_online", None),
+                    "site_online": getattr(st, "site_online", None),
+                    "api_online": getattr(st, "api_online", None),
+                    "tcp_online": getattr(st, "tcp_online", None),
+                    "source": getattr(st, "source", "") or "",
+                    "location": getattr(st, "location", "") or "",
+                    "portal_url": getattr(st, "portal_url", "https://portal.uooutlands.com/server/status"),
+                    "summary": str(getattr(st, "summary", "") or getattr(st, "error", "") or ""),
+                }
         except Exception as e:
             status_info = {"online": False, "summary": str(e)}
         try:

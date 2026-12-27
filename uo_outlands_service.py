@@ -248,6 +248,11 @@ class ServerStatusResult:
     error: Optional[str] = None
     portal_url: str = UO_PORTAL_STATUS_URL
     portal_online: Optional[bool] = None
+    site_online: Optional[bool] = None
+    api_online: Optional[bool] = None
+    tcp_online: Optional[bool] = None
+    source: str = "tcp"
+    summary: str = ""
 
     def build_embed(self) -> discord.Embed:
         if self.online:
@@ -890,6 +895,20 @@ async def check_portal_status(
         return False
 
 
+async def _http_probe(url: str, timeout: float = 3.0) -> Tuple[bool, Optional[float], int]:
+    """Ritorna (ok, latency_ms, http_status) per un endpoint HTTP/HTTPS."""
+    t0 = time.perf_counter()
+    try:
+        ct = aiohttp.ClientTimeout(total=timeout)
+        headers = {"User-Agent": "Mozilla/5.0 (compatible; FranchinoBot/2.0)"}
+        async with aiohttp.ClientSession(timeout=ct) as session:
+            async with session.get(url, headers=headers) as resp:
+                lat = round((time.perf_counter() - t0) * 1000.0, 1)
+                return (200 <= resp.status < 400), lat, int(resp.status)
+    except Exception:
+        return False, None, 0
+
+
 async def check_uo_server_status(
     host: str = UO_SERVER_HOST,
     fallback_ip: str = UO_SERVER_IP,
@@ -898,31 +917,36 @@ async def check_uo_server_status(
     check_portal: bool = False,
 ) -> ServerStatusResult:
     """
-    Verifica se il server UO Outlands è UP tramite controllo socket TCP asincrono (asyncio.open_connection)
-    su play.uooutlands.com (fallback IP 74.91.113.38) su porta 2593 con timeout di 3 secondi.
-    Calcola la latenza ping in millisecondi.
-    Se check_portal=True, verifica anche lo stato del portale ufficiale (https://portal.uooutlands.com/server/status).
+    Verifica lo stato di UO Outlands in modo affidabile:
+    1. Prova socket TCP diretto su play.uooutlands.com / 74.91.113.38 porta 2593.
+    2. Se TCP 2593 non è raggiungibile (es. filtro firewall/cloud o DNS game migrato),
+       interroga in parallelo gli endpoint ufficiali HTTP:
+       - Portal Status (https://portal.uooutlands.com/server/status)
+       - Sito Ufficiale (https://uooutlands.com/)
+       - API JWT Portale (solo verifica auth/reachability se configurata)
     """
-    portal_online = None
-    if check_portal:
-        portal_online = await check_portal_status(timeout=min(timeout, 2.5))
+    tcp_timeout = min(float(timeout or 3.0), 2.0)
     writer = None
     t0 = time.perf_counter()
     try:
         _, writer = await asyncio.wait_for(
             asyncio.open_connection(host, port),
-            timeout=timeout,
+            timeout=tcp_timeout,
         )
-        lat = (time.perf_counter() - t0) * 1000.0
+        lat = round((time.perf_counter() - t0) * 1000.0, 1)
+        p_ok = await check_portal_status(timeout=2.0) if check_portal else None
         return ServerStatusResult(
             online=True,
             host=host,
             ip=fallback_ip,
             port=port,
             location=UO_SERVER_LOCATION,
-            latency_ms=round(lat, 1),
+            latency_ms=lat,
             error=None,
-            portal_online=portal_online,
+            portal_online=p_ok,
+            tcp_online=True,
+            source="tcp",
+            summary=f"Connessione TCP diretta attiva su {host}:{port} ({lat} ms).",
         )
     except Exception as err_host:
         logger.debug(f"Connessione a {host}:{port} fallita ({err_host}), provo fallback IP {fallback_ip}...")
@@ -936,36 +960,31 @@ async def check_uo_server_status(
 
     writer = None
     t0 = time.perf_counter()
+    tcp_err_text = ""
     try:
         _, writer = await asyncio.wait_for(
             asyncio.open_connection(fallback_ip, port),
-            timeout=timeout,
+            timeout=tcp_timeout,
         )
-        lat = (time.perf_counter() - t0) * 1000.0
+        lat = round((time.perf_counter() - t0) * 1000.0, 1)
+        p_ok = await check_portal_status(timeout=2.0) if check_portal else None
         return ServerStatusResult(
             online=True,
             host=host,
             ip=fallback_ip,
             port=port,
             location=UO_SERVER_LOCATION,
-            latency_ms=round(lat, 1),
+            latency_ms=lat,
             error=None,
-            portal_online=portal_online,
+            portal_online=p_ok,
+            tcp_online=True,
+            source="tcp",
+            summary=f"Connessione TCP diretta attiva su {fallback_ip}:{port} ({lat} ms).",
         )
     except Exception as err_ip:
         logger.debug(f"Connessione a {fallback_ip}:{port} fallita: {err_ip}")
-        err_text = str(err_ip).strip()
-        if not err_text:
-            err_text = f"Timeout connessione (> {timeout:.1f}s)" if isinstance(err_ip, asyncio.TimeoutError) else f"Errore connessione: {type(err_ip).__name__}"
-        return ServerStatusResult(
-            online=False,
-            host=host,
-            ip=fallback_ip,
-            port=port,
-            location=UO_SERVER_LOCATION,
-            latency_ms=None,
-            error=err_text,
-            portal_online=portal_online,
+        tcp_err_text = str(err_ip).strip() or (
+            f"Timeout (> {tcp_timeout:.1f}s)" if isinstance(err_ip, asyncio.TimeoutError) else type(err_ip).__name__
         )
     finally:
         if writer:
@@ -974,6 +993,68 @@ async def check_uo_server_status(
                 await writer.wait_closed()
             except Exception:
                 pass
+
+    # Fallback intelligente: verifica in parallelo Portale ufficiale, Sito e API autenticata
+    portal_task = _http_probe(UO_PORTAL_STATUS_URL, timeout=3.5)
+    site_task = _http_probe("https://uooutlands.com/", timeout=3.5)
+
+    async def _probe_api() -> Tuple[Optional[bool], Optional[float]]:
+        if not vendor_search_service.has_credentials:
+            return None, None
+        t_a = time.perf_counter()
+        try:
+            tok = await asyncio.wait_for(vendor_search_service.authenticate(), timeout=3.5)
+            lat_a = round((time.perf_counter() - t_a) * 1000.0, 1)
+            return bool(tok), lat_a
+        except Exception:
+            return False, None
+
+    (portal_ok, portal_lat, _), (site_ok, site_lat, _), (api_ok, api_lat) = await asyncio.gather(
+        portal_task, site_task, _probe_api()
+    )
+
+    is_up = bool(portal_ok or site_ok or api_ok)
+    best_lat = portal_lat or site_lat or api_lat
+    if is_up:
+        parts = []
+        if portal_ok:
+            parts.append("Portale OK")
+        if site_ok:
+            parts.append("Sito OK")
+        if api_ok:
+            parts.append("API live OK")
+        summary = " • ".join(parts) + " (porta gioco TCP 2593 filtrata/non esposta)"
+        return ServerStatusResult(
+            online=True,
+            host=host,
+            ip=fallback_ip,
+            port=port,
+            location=UO_SERVER_LOCATION,
+            latency_ms=best_lat,
+            error=None,
+            portal_online=portal_ok,
+            site_online=site_ok,
+            api_online=api_ok,
+            tcp_online=False,
+            source="portal",
+            summary=summary,
+        )
+
+    return ServerStatusResult(
+        online=False,
+        host=host,
+        ip=fallback_ip,
+        port=port,
+        location=UO_SERVER_LOCATION,
+        latency_ms=None,
+        error=tcp_err_text or "Servizi Outlands non raggiungibili",
+        portal_online=portal_ok,
+        site_online=site_ok,
+        api_online=api_ok,
+        tcp_online=False,
+        source="none",
+        summary=f"Portale, sito e porta 2593 non raggiungibili ({tcp_err_text or 'offline'}).",
+    )
 
 
 # ==============================================================================

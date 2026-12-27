@@ -6080,13 +6080,27 @@ async function loadUoStatus() {
   const r = await api('/api/uo/status');
   const st = r.status || {};
   const heroSt = document.getElementById('uoHeroStatus');
+  const latTxt = (st.latency_ms !== null && st.latency_ms !== undefined) ? ` • ${Math.round(Number(st.latency_ms))} ms` : '';
   if (heroSt) {
     heroSt.classList.toggle('online', !!st.online);
     heroSt.textContent = st.online
-      ? `🟢 ONLINE${st.players ? ' • ' + st.players + ' player' : ''}`
-      : '🔴 Stato shard non disponibile';
+      ? `🟢 ONLINE${latTxt}${st.players ? ' • ' + st.players + ' player' : ''}`
+      : '🔴 OFFLINE';
   }
-  document.getElementById('uoStatusOut').innerHTML = `<h3>🌐 Stato Server UO Outlands</h3><div>${st.online ? '🟢 <b>ONLINE</b>' : '🔴 <b>Controllo non disponibile</b>'} ${st.players ? '• ' + st.players + ' giocatori' : ''}<div class="muted" style="margin-top:4px">${st.summary || ''}</div></div>`;
+  const _dot = (v) => v === true ? '🟢' : (v === false ? '🟡' : '⚪');
+  const checks = [
+    st.portal_online !== null && st.portal_online !== undefined ? `<span class="uo-status-pill">${_dot(st.portal_online)} Portale</span>` : '',
+    st.site_online !== null && st.site_online !== undefined ? `<span class="uo-status-pill">${_dot(st.site_online)} Sito</span>` : '',
+    st.api_online !== null && st.api_online !== undefined ? `<span class="uo-status-pill">${_dot(st.api_online)} API Vendor</span>` : '',
+    st.tcp_online !== null && st.tcp_online !== undefined ? `<span class="uo-status-pill">${st.tcp_online ? '🟢' : '🔒'} TCP 2593</span>` : '',
+  ].filter(Boolean).join('');
+  document.getElementById('uoStatusOut').innerHTML = `<h3>🌐 Stato Server UO Outlands</h3>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <span>${st.online ? '🟢 <b>ONLINE</b>' : '🔴 <b>OFFLINE</b>'}${latTxt}${st.players ? ' • ' + st.players + ' giocatori' : ''}</span>
+      <a class="btn sec" style="text-decoration:none;padding:3px 9px;font-size:11px;margin-left:auto" href="${escAttr(st.portal_url || 'https://portal.uooutlands.com/server/status')}" target="_blank" rel="noopener noreferrer">Portal ↗</a>
+    </div>
+    ${checks ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${checks}</div>` : ''}
+    <div class="muted" style="font-size:12px">${_esc(st.summary || '')}</div>`;
   const p = r.patch || {};
   document.getElementById('uoPatchOut').innerHTML = p.title
     ? `<h3>🛠️ Ultima Patch</h3><div><b>${p.title}</b> <small class="muted">${p.date || ''}</small><div class="muted" style="margin-top:4px">${p.summary || ''}</div>${p.url?`<div style="margin-top:6px"><a class="btn sec" style="text-decoration:none;padding:4px 9px;font-size:11px" href="${p.url}" target="_blank" rel="noopener noreferrer">↗ Leggi patch</a></div>`:''}</div>`
