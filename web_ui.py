@@ -1878,6 +1878,8 @@ def create_web_app(bot, player_manager) -> web.Application:
     register_smart_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
     from music_and_uo_extras import register_music_uo_routes
     register_music_uo_routes(app, bot, player_manager, _pick_guild_and_player, _notify_discord, _make_requester)
+    from wiki_hub import register_wiki_routes
+    register_wiki_routes(app)
     from discord_auth import register_discord_auth_routes
     register_discord_auth_routes(app)
     from citofono import register_citofono_routes

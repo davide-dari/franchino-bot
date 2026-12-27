@@ -2553,6 +2553,96 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
+  /* =====================================================================
+     NATIVE IN-APP WIKI READER (Apple News / Notion Style)
+     ===================================================================== */
+  .wk-status-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    flex-wrap: wrap; padding: 10px 12px; border-radius: 14px;
+    background: rgba(0,0,0,.26); border: 1px solid var(--uo-border-soft);
+    margin-bottom: 10px; font-size: 11.8px; color: var(--muted);
+  }
+  .wk-status-bar b { color: var(--uo-gold-hi); font-variant-numeric: tabular-nums; }
+  .wk-cat-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    margin-top: 8px;
+  }
+  @media (min-width: 720px) { .wk-cat-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+  .wk-cat-btn {
+    border: 1px solid var(--uo-border-soft); background: rgba(255,255,255,.04);
+    color: var(--text); font-size: 11.5px; font-weight: 700;
+    padding: 7px 6px; border-radius: 11px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .wk-cat-btn:hover { background: rgba(224,180,92,.14); border-color: var(--uo-border); }
+  .wk-cat-btn.active {
+    background: linear-gradient(145deg, #e0b45c 0%, #b5842e 100%);
+    color: #1c1306; border-color: rgba(246,217,146,.55);
+  }
+  .wk-grid {
+    display: grid; grid-template-columns: 1fr; gap: 9px;
+  }
+  @media (min-width: 680px) { .wk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1080px) { .wk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .wk-card {
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 12px 13px; border-radius: 15px; cursor: pointer;
+    background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08);
+    text-align: left; color: var(--text);
+    transition: transform .15s var(--ease-spring), border-color .15s ease, background .15s ease;
+  }
+  .wk-card:hover {
+    background: rgba(224,180,92,.11); border-color: var(--uo-border);
+    transform: translateY(-2px);
+  }
+  .wk-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .wk-card-title { font-size: 13.5px; font-weight: 800; color: var(--uo-gold-hi); line-height: 1.25; }
+  .wk-card-badge {
+    font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 99px;
+    background: rgba(48,209,88,.16); color: #7dff9b; flex-shrink: 0;
+  }
+  .wk-card-prev {
+    font-size: 11.8px; color: var(--muted); line-height: 1.38;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .wk-pager {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-top: 12px; font-size: 12px; color: var(--muted);
+  }
+  .wk-reader-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap; margin-bottom: 12px;
+  }
+  .wk-article-title {
+    font-family: var(--uo-serif); font-size: 22px; font-weight: 800;
+    color: var(--uo-gold-hi); margin: 0 0 6px; line-height: 1.18;
+  }
+  .wk-stats-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+    margin: 12px 0;
+  }
+  @media (min-width: 680px) { .wk-stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .wk-stat-box {
+    padding: 8px 10px; border-radius: 12px;
+    background: rgba(0,0,0,.28); border: 1px solid var(--uo-border-soft);
+  }
+  .wk-stat-box span { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  .wk-stat-box b { font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .wk-article-body {
+    font-size: 13.5px; line-height: 1.62; color: var(--text);
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .wk-section {
+    margin-top: 14px; padding-top: 12px;
+    border-top: 1px solid rgba(255,255,255,.08);
+  }
+  .wk-section h4 {
+    font-family: var(--uo-serif); font-size: 15.5px; font-weight: 700;
+    color: var(--uo-gold-hi); margin: 0 0 6px;
+  }
+  .wk-related-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
   /* Fantasy-Glass Cards inside #screen-uo */
   #screen-uo .card {
     background: var(--uo-panel) !important;
@@ -4061,21 +4151,41 @@
 
       <div class="uo-pane" id="uo-wiki">
         <div class="card">
-          <h3>📚 Ricerca Wiki Ufficiale (2.200+ pagine)</h3>
-          <div class="search-box" style="margin-bottom:8px">
-            <input type="text" id="uoWikiInput" placeholder="Es. Aspect Mastery, Taming, Pulma, Mastery Chain..." onkeydown="if(event.key==='Enter')searchUoWiki()">
+          <div class="wk-status-bar">
+            <span id="wkStatsText">📚 Caricamento archivio locale Wiki...</span>
+            <button class="btn sec" id="wkSyncBtn" style="padding:5px 11px;font-size:11px;border-radius:99px" onclick="triggerWikiSync()">↻ Aggiorna ora</button>
+          </div>
+          <div class="search-box" style="margin-bottom:0">
+            <input type="text" id="uoWikiInput" placeholder="Cerca in tutta la Wiki (skill, aspect, dungeon, creature, oggetti)..." onkeydown="if(event.key==='Enter')searchUoWiki()">
             <button class="btn uo-gold-btn" onclick="searchUoWiki()">Cerca</button>
           </div>
-          <div class="chips" style="padding-bottom:2px">
-            <button class="chip" onclick="quickWiki('Aspect Mastery')">✨ Aspect</button>
-            <button class="chip" onclick="quickWiki('Mastery Chain')">⛓️ Mastery Chain</button>
-            <button class="chip" onclick="quickWiki('Echoes')">🔮 Echoes</button>
-            <button class="chip" onclick="quickWiki('Societies')">🏛️ Societies</button>
-            <button class="chip" onclick="quickWiki('Animal Taming')">🐾 Taming</button>
-            <button class="chip" onclick="quickWiki('Armor & Weapons')">🛡️ Gear</button>
+          <div class="wk-cat-grid" id="wkCatGrid">
+            <button class="wk-cat-btn active" data-wkcat="all" onclick="setWikiCat('all', this)">Tutte</button>
+            <button class="wk-cat-btn" data-wkcat="aspects" onclick="setWikiCat('aspects', this)">✨ Aspect</button>
+            <button class="wk-cat-btn" data-wkcat="skills" onclick="setWikiCat('skills', this)">📊 Skill</button>
+            <button class="wk-cat-btn" data-wkcat="dungeons" onclick="setWikiCat('dungeons', this)">🏰 Dungeon</button>
+            <button class="wk-cat-btn" data-wkcat="creatures" onclick="setWikiCat('creatures', this)">🐉 Creature</button>
+            <button class="wk-cat-btn" data-wkcat="items" onclick="setWikiCat('items', this)">🎒 Oggetti</button>
+            <button class="wk-cat-btn" data-wkcat="systems" onclick="setWikiCat('systems', this)">⚙️ Sistemi</button>
           </div>
         </div>
-        <div class="card" id="uoWikiOut"><div class="muted">Cerca qualsiasi meccanica, skill, aspetto, creatura o dungeon di UO Outlands oppure scegli una scheda qui sotto.</div></div>
+
+        <!-- Lettore articolo nativo in-app -->
+        <div class="card" id="uoWikiOut" style="display:none"></div>
+
+        <!-- Indice navigabile di tutte le pagine & creature -->
+        <div class="card" id="wkBrowseCard">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap">
+            <h3 style="margin:0" id="wkBrowseTitle">📚 Archivio completo in-app</h3>
+            <span class="muted" id="wkBrowseCount" style="font-size:11.5px"></span>
+          </div>
+          <div class="wk-grid" id="wkBrowseGrid"><div class="muted">Caricamento pagine...</div></div>
+          <div class="wk-pager" id="wkPager" style="display:none">
+            <button class="btn sec" style="padding:5px 12px;font-size:11.5px" id="wkPrevBtn" onclick="wikiPageStep(-1)">← Prec</button>
+            <span id="wkPageLbl">Pagina 1</span>
+            <button class="btn sec" style="padding:5px 12px;font-size:11.5px" id="wkNextBtn" onclick="wikiPageStep(1)">Succ →</button>
+          </div>
+        </div>
 
         <div class="card">
           <h3>⚡ Comandi in-game Rapidi (tocca per copiare)</h3>
@@ -6185,20 +6295,163 @@ function openUoTab(tab, btnEl) {
   if (tab === 'loot') loadUoLoot();
   if (tab === 'spawns') loadUoSpawns();
   if (tab === 'notes') loadUoNotes();
+  if (tab === 'wiki') { loadWikiStats(); loadWikiBrowse(1); }
   if (tab === 'builds' && document.getElementById('uoBuildsOut').textContent.includes('Caricamento')) searchUoBuilds();
   if (tab === 'scripts' && document.getElementById('uoScriptsOut').textContent.includes('Caricamento')) searchUoScripts();
   if (tab === 'news' && document.getElementById('uoStatusOut').textContent.includes('Caricamento')) loadUoStatus();
 }
-async function searchUoWiki() {
-  const q = document.getElementById('uoWikiInput').value.trim();
-  if (!q) return;
+let _wkCat = 'all';
+let _wkPage = 1;
+let _wkPagesTotal = 1;
+let _wkPollTimer = null;
+
+function _fmtWikiText(raw) {
+  return _esc(raw || '')
+    .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+    .replace(/\*(.*?)\*/g, '<i>$1</i>');
+}
+async function loadWikiStats() {
+  try {
+    const r = await api('/api/uo/wiki/stats');
+    const el = document.getElementById('wkStatsText');
+    const btn = document.getElementById('wkSyncBtn');
+    const syncing = !!(r.sync && r.sync.running);
+    if (el) {
+      el.innerHTML = syncing
+        ? `⏳ <b>Aggiornamento Wiki in corso...</b> • Archivio attuale: <b>${(r.pages||0).toLocaleString('it-IT')}</b> pagine`
+        : `📚 <b>${(r.pages||0).toLocaleString('it-IT')}</b> pagine • <b>${(r.creatures||0).toLocaleString('it-IT')}</b> creature • Aggiornato: <b>${_esc(r.last_updated_label || '—')}</b> (auto ogni ${Math.round((r.auto_sync_hours||168)/24)}g)`;
+    }
+    if (btn) {
+      btn.disabled = syncing;
+      btn.textContent = syncing ? '⏳ Sync...' : '↻ Aggiorna ora';
+    }
+    if (syncing && !_wkPollTimer) {
+      _wkPollTimer = setInterval(async () => {
+        const s = await api('/api/uo/wiki/stats');
+        if (!s.sync || !s.sync.running) {
+          clearInterval(_wkPollTimer);
+          _wkPollTimer = null;
+          toast('✅ Wiki aggiornata in locale!');
+          loadWikiStats();
+          loadWikiBrowse(_wkPage);
+        }
+      }, 4000);
+    }
+  } catch (e) {}
+}
+async function triggerWikiSync() {
+  const btn = document.getElementById('wkSyncBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Avvio...'; }
+  const r = await api('/api/uo/wiki/sync', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
+  toast(r.message || (r.ok ? 'Aggiornamento avviato!' : 'Errore'), !r.ok);
+  loadWikiStats();
+}
+function setWikiCat(cat, btnEl) {
+  _wkCat = cat || 'all';
+  _wkPage = 1;
+  document.querySelectorAll('#wkCatGrid .wk-cat-btn').forEach(b => b.classList.toggle('active', b === btnEl || b.dataset.wkcat === _wkCat));
+  closeWikiArticle();
+  loadWikiBrowse(1);
+}
+function wikiPageStep(delta) {
+  const next = Math.max(1, Math.min(_wkPagesTotal || 1, _wkPage + delta));
+  if (next !== _wkPage) loadWikiBrowse(next);
+}
+async function loadWikiBrowse(page = 1) {
+  _wkPage = page;
+  const inp = document.getElementById('uoWikiInput');
+  const q = inp ? inp.value.trim() : '';
+  const grid = document.getElementById('wkBrowseGrid');
+  const cnt = document.getElementById('wkBrowseCount');
+  const pager = document.getElementById('wkPager');
+  if (!grid) return;
+  grid.innerHTML = '<div class="muted">Caricamento...</div>';
+  const r = await api(`/api/uo/wiki/browse?cat=${encodeURIComponent(_wkCat)}&page=${page}&limit=18&q=${encodeURIComponent(q)}`);
+  const items = r.items || [];
+  _wkPagesTotal = Number(r.pages_total || 1);
+  if (cnt) cnt.textContent = `${Number(r.total || 0).toLocaleString('it-IT')} risultati`;
+  if (!items.length) {
+    grid.innerHTML = '<div class="muted">Nessun articolo trovato. Prova un altro termine o categoria.</div>';
+    if (pager) pager.style.display = 'none';
+    return;
+  }
+  grid.innerHTML = items.map(it => {
+    const badge = it.kind === 'creature'
+      ? (it.tameable ? `<span class="wk-card-badge">Tameable</span>` : `<span class="wk-card-badge" style="background:rgba(224,180,92,.18);color:var(--uo-gold-hi)">HP ${it.hits || '?'}</span>`)
+      : '';
+    return `<button class="wk-card" onclick="openWikiPage('${escAttr(it.title)}')">
+      <div class="wk-card-top"><span class="wk-card-title">${_esc(it.title)}</span>${badge}</div>
+      <div class="wk-card-prev">${_esc(it.preview || 'Tocca per leggere la scheda completa.')}</div>
+    </button>`;
+  }).join('');
+  if (pager) {
+    pager.style.display = _wkPagesTotal > 1 ? 'flex' : 'none';
+    document.getElementById('wkPageLbl').textContent = `Pagina ${page} di ${_wkPagesTotal}`;
+    document.getElementById('wkPrevBtn').disabled = page <= 1;
+    document.getElementById('wkNextBtn').disabled = page >= _wkPagesTotal;
+  }
+}
+function closeWikiArticle() {
   const out = document.getElementById('uoWikiOut');
-  out.innerHTML = '🔎 Cerco nella Wiki...';
-  const r = await api('/api/uo/wiki?q=' + encodeURIComponent(q));
-  if (!r.ok) { out.innerHTML = `<div class="muted">${r.error || 'Nessun risultato'}</div>`; return; }
-  const txt = (r.text || '').replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<b>$1</b>');
-  const link = r.url ? `<div style="margin-top:8px"><a class="btn sec" style="text-decoration:none;font-size:11px;padding:6px 10px" href="${r.url}" target="_blank" rel="noopener noreferrer">↗ Apri pagina Wiki</a></div>` : '';
-  out.innerHTML = `<h3>${r.title}</h3><div style="font-size:13px;line-height:1.45">${txt}</div>${link}`;
+  const bc = document.getElementById('wkBrowseCard');
+  if (out) out.style.display = 'none';
+  if (bc) bc.style.display = 'block';
+}
+async function openWikiPage(title) {
+  const out = document.getElementById('uoWikiOut');
+  const bc = document.getElementById('wkBrowseCard');
+  if (!out) return;
+  out.style.display = 'block';
+  out.innerHTML = '<div class="muted">📖 Apertura scheda...</div>';
+  if (bc) bc.style.display = 'none';
+  const r = await api('/api/uo/wiki/page?title=' + encodeURIComponent(title));
+  if (!r.ok || !r.page) {
+    out.innerHTML = `<div class="wk-reader-head"><button class="btn sec" style="padding:5px 11px;font-size:11.5px" onclick="closeWikiArticle()">← Indietro</button></div><div class="muted">${_esc(r.error || 'Pagina non trovata')}</div>`;
+    return;
+  }
+  const p = r.page;
+  let statsHtml = '';
+  if (p.creature_stats) {
+    const cs = p.creature_stats;
+    const boxes = [
+      ['HP', cs.hits], ['Danno', cs.min_dmg != null ? `${cs.min_dmg}–${cs.max_dmg}` : ''],
+      ['Armatura', cs.armor], ['Resist', cs.magic_resist],
+      ['Slayer', cs.slayer], ['Oro', cs.gold_value],
+      ['Zona', cs.location], ['Taming', cs.tameable ? `${cs.min_taming} (${cs.control_slots} slot)` : 'No'],
+    ].filter(([, v]) => v !== null && v !== undefined && v !== '');
+    statsHtml = `<div class="wk-stats-grid">${boxes.map(([k, v]) => `<div class="wk-stat-box"><span>${_esc(k)}</span><b>${_esc(String(v))}</b></div>`).join('')}</div>`;
+  }
+  let bodyHtml = '';
+  if (p.sections && p.sections.length) {
+    bodyHtml = (p.summary ? `<div class="wk-article-body" style="margin-bottom:10px">${_fmtWikiText(p.summary)}</div>` : '')
+      + p.sections.map(s => `<div class="wk-section">${s.title ? `<h4>${_esc(s.title)}</h4>` : ''}<div class="wk-article-body">${_fmtWikiText(s.content)}</div></div>`).join('');
+  } else {
+    bodyHtml = `<div class="wk-article-body">${_fmtWikiText(p.content || p.summary || 'Contenuto non disponibile.')}</div>`;
+  }
+  const relHtml = (p.related && p.related.length)
+    ? `<div class="wk-section"><h4>🔗 Schede correlate</h4><div class="wk-related-row">${p.related.map(t => `<button class="chip" onclick="openWikiPage('${escAttr(t)}')">${_esc(t)}</button>`).join('')}</div></div>`
+    : '';
+  out.innerHTML = `<div class="wk-reader-head">
+      <button class="btn sec" style="padding:5px 11px;font-size:11.5px;border-radius:99px" onclick="closeWikiArticle()">← Torna all'archivio</button>
+      ${p.categories ? `<span class="uo-status-pill" style="font-size:10px">${_esc(p.categories.slice(0,42))}</span>` : ''}
+    </div>
+    <h2 class="wk-article-title">${_esc(p.title)}</h2>
+    ${statsHtml}
+    ${bodyHtml}
+    ${relHtml}`;
+  out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function searchUoWiki() {
+  const inp = document.getElementById('uoWikiInput');
+  const q = inp ? inp.value.trim() : '';
+  closeWikiArticle();
+  await loadWikiBrowse(1);
+  if (q) {
+    const r = await api('/api/uo/wiki/page?title=' + encodeURIComponent(q));
+    if (r.ok && r.page && r.page.title.toLowerCase() === q.toLowerCase()) {
+      openWikiPage(r.page.title);
+    }
+  }
 }
 async function searchUoBuilds() {
   const q = document.getElementById('uoBuildInput').value.trim();
