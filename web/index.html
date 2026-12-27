@@ -4192,33 +4192,27 @@
         </button>
       </div>
 
-      <!-- MAPPAMONDO 3D INTERATTIVO (WebGL Globe + Mappa 2D exploreoutlands.com) -->
+      <!-- MAPPAMONDO 3D INTERATTIVO (WebGL 4K Globe) -->
       <div class="uo-map-card" id="uoMap3dCard">
         <div class="uo-map-head">
           <div class="uo-map-title-wrap">
             <div class="uo-map-ico">🌍</div>
             <div>
               <div class="uo-map-title">Mappamondo 3D</div>
-              <div class="uo-map-sub" id="uoMapPosLabel">Prevalia • Trascina per ruotare</div>
+              <div class="uo-map-sub" id="uoMapPosLabel">Prevalia • Ruota o fai pinch-to-zoom</div>
             </div>
-          </div>
-          <div class="uo-map-actions">
-            <button class="uo-map-btn active" id="uoMap3dToggle" onclick="toggleUoMap3d()">🌍 3D</button>
-            <button class="uo-map-btn active" id="uoGlobeAutoBtn" onclick="toggleUoGlobeAuto()" title="Rotazione automatica">↻ Auto</button>
-            <button class="uo-map-btn" id="uoMapExpandBtn" onclick="toggleUoMapExpand()">⛶ Espandi</button>
           </div>
         </div>
         <div class="uo-map-stage mode-3d" id="uoMapStage">
           <div class="uo-map-frame-wrap">
             <canvas class="uo-globe-canvas" id="uoGlobeCanvas"></canvas>
             <div class="uo-globe-hud">
-              <span class="uo-globe-hint" id="uoGlobeHint">Trascina • Rotella zoom</span>
+              <span class="uo-globe-hint" id="uoGlobeHint">Trascina • Pinch per zoom</span>
               <div class="uo-globe-zoom">
-                <button onclick="zoomUoGlobe(-0.35)" title="Zoom avanti">+</button>
-                <button onclick="zoomUoGlobe(0.35)" title="Zoom indietro">−</button>
+                <button onclick="zoomUoGlobe(-0.30)" title="Zoom avanti">+</button>
+                <button onclick="zoomUoGlobe(0.30)" title="Zoom indietro">−</button>
               </div>
             </div>
-            <iframe id="uoMapIframe" title="Mappa 2D UO Outlands" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
           </div>
         </div>
         <div class="uo-map-pins">
@@ -6406,7 +6400,7 @@ const _uoGlobe = {
   init: false, gl: null, prog: null, bufCount: 0, texReady: false,
   yaw: 0.0, pitch: 0.16, targetYaw: null, targetPitch: null,
   velYaw: 0.0, velPitch: 0.0, dist: 2.65, targetDist: 2.65,
-  auto: true, dragging: false, lastX: 0, lastY: 0, raf: 0,
+  auto: false, dragging: false, lastX: 0, lastY: 0, raf: 0,
 };
 
 function ensureUoMapLoaded() {
@@ -6523,8 +6517,8 @@ function initUoGlobe3D() {
   gl.useProgram(prog);
   _uoGlobe.prog = prog;
 
-  // Genera sfera UV ad alta definizione (64x48)
-  const latBands = 48, lonBands = 64;
+  // Genera sfera UV ad altissima definizione (96x64)
+  const latBands = 64, lonBands = 96;
   const posArr = [], uvArr = [], idxArr = [];
   for (let lat = 0; lat <= latBands; lat++) {
     const theta = (lat * Math.PI) / latBands;
@@ -6578,41 +6572,84 @@ function initUoGlobe3D() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic') || gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic');
+    if (aniso) {
+      const maxA = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) || 4;
+      gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxA));
+    }
     _uoGlobe.texReady = true;
   };
-  img.src = '/assets/uo_outlands_map.jpg';
+  img.src = '/assets/uo_outlands_map.jpg?v=4k';
 
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
 
-  // Controlli drag / touch + zoom rotella
-  const onDown = (cx, cy) => {
-    _uoGlobe.dragging = true;
+  // Controlli drag / touch + pinch-to-zoom a 2 dita + rotella mouse
+  const activePtrs = new Map();
+  let lastPinchDist = 0;
+  const _pinchDist = () => {
+    const vals = Array.from(activePtrs.values());
+    if (vals.length < 2) return 0;
+    const dx = vals[0].x - vals[1].x;
+    const dy = vals[0].y - vals[1].y;
+    return Math.hypot(dx, dy);
+  };
+
+  canvas.addEventListener('pointerdown', e => {
+    canvas.setPointerCapture(e.pointerId);
+    activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
     _uoGlobe.targetYaw = null;
     _uoGlobe.targetPitch = null;
-    _uoGlobe.lastX = cx;
-    _uoGlobe.lastY = cy;
-    _uoGlobe.velYaw = 0;
-    _uoGlobe.velPitch = 0;
-  };
-  const onMove = (cx, cy) => {
+    if (activePtrs.size === 1) {
+      _uoGlobe.dragging = true;
+      _uoGlobe.lastX = e.clientX;
+      _uoGlobe.lastY = e.clientY;
+      _uoGlobe.velYaw = 0;
+      _uoGlobe.velPitch = 0;
+    } else if (activePtrs.size >= 2) {
+      _uoGlobe.dragging = false;
+      _uoGlobe.velYaw = 0;
+      _uoGlobe.velPitch = 0;
+      lastPinchDist = _pinchDist();
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!activePtrs.has(e.pointerId)) return;
+    activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (activePtrs.size >= 2) {
+      const pd = _pinchDist();
+      if (lastPinchDist > 0 && pd > 0) {
+        const delta = (lastPinchDist - pd) * 0.0085 * (_uoGlobe.dist / 2.2);
+        zoomUoGlobe(delta);
+      }
+      lastPinchDist = pd;
+      return;
+    }
     if (!_uoGlobe.dragging) return;
-    const dx = cx - _uoGlobe.lastX;
-    const dy = cy - _uoGlobe.lastY;
-    _uoGlobe.lastX = cx;
-    _uoGlobe.lastY = cy;
-    const sens = 0.0065 * (_uoGlobe.dist / 2.65);
+    const dx = e.clientX - _uoGlobe.lastX;
+    const dy = e.clientY - _uoGlobe.lastY;
+    _uoGlobe.lastX = e.clientX;
+    _uoGlobe.lastY = e.clientY;
+    const sens = 0.0062 * (_uoGlobe.dist / 2.65);
     _uoGlobe.velYaw = dx * sens;
     _uoGlobe.velPitch = dy * sens;
     _uoGlobe.yaw += _uoGlobe.velYaw;
     _uoGlobe.pitch = Math.max(-1.25, Math.min(1.25, _uoGlobe.pitch + _uoGlobe.velPitch));
+  });
+  const _endPtr = e => {
+    activePtrs.delete(e.pointerId);
+    if (activePtrs.size < 2) lastPinchDist = 0;
+    if (activePtrs.size === 1) {
+      const rem = Array.from(activePtrs.values())[0];
+      _uoGlobe.dragging = true;
+      _uoGlobe.lastX = rem.x;
+      _uoGlobe.lastY = rem.y;
+    } else if (activePtrs.size === 0) {
+      _uoGlobe.dragging = false;
+    }
   };
-  const onUp = () => { _uoGlobe.dragging = false; };
-
-  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); onDown(e.clientX, e.clientY); });
-  canvas.addEventListener('pointermove', e => onMove(e.clientX, e.clientY));
-  canvas.addEventListener('pointerup', onUp);
-  canvas.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('pointerup', _endPtr);
+  canvas.addEventListener('pointercancel', _endPtr);
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     zoomUoGlobe(e.deltaY > 0 ? 0.22 : -0.22);
@@ -6660,7 +6697,7 @@ function initUoGlobe3D() {
 }
 
 function zoomUoGlobe(delta) {
-  _uoGlobe.targetDist = Math.max(1.48, Math.min(4.2, _uoGlobe.targetDist + delta));
+  _uoGlobe.targetDist = Math.max(1.24, Math.min(4.2, _uoGlobe.targetDist + delta));
 }
 function toggleUoGlobeAuto() {
   _uoGlobe.auto = !_uoGlobe.auto;
