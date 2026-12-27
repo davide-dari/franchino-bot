@@ -2450,13 +2450,13 @@
   /* Pure Floating 3D Globe (no card chrome, no UI overlays) */
   .uo-globe-bare {
     position: relative;
-    width: 100%; height: 270px;
-    margin: 2px 0 12px;
+    width: 100%; height: 290px;
+    margin: 2px 0 10px;
     display: flex; align-items: center; justify-content: center;
     background: transparent;
     border: none; box-shadow: none;
   }
-  @media (min-width: 900px) { .uo-globe-bare { height: 340px; margin: 4px 0 16px; } }
+  @media (min-width: 900px) { .uo-globe-bare { height: 350px; margin: 4px 0 14px; } }
   .uo-globe-canvas {
     width: 100%; height: 100%; display: block;
     cursor: grab; touch-action: none;
@@ -6271,7 +6271,7 @@ let _uoMapIs3d = true;
 const _uoGlobe = {
   init: false, gl: null, prog: null, bufCount: 0, texReady: false,
   yaw: 0.0, pitch: 0.16, targetYaw: null, targetPitch: null,
-  velYaw: 0.0, velPitch: 0.0, dist: 2.65, targetDist: 2.65,
+  velYaw: 0.0, velPitch: 0.0, dist: 3.25, targetDist: 3.25,
   auto: false, dragging: false, lastX: 0, lastY: 0, raf: 0,
 };
 
@@ -6569,7 +6569,7 @@ function initUoGlobe3D() {
 }
 
 function zoomUoGlobe(delta) {
-  _uoGlobe.targetDist = Math.max(1.24, Math.min(4.2, _uoGlobe.targetDist + delta));
+  _uoGlobe.targetDist = Math.max(1.24, Math.min(4.8, _uoGlobe.targetDist + delta));
 }
 function toggleUoGlobeAuto() {
   _uoGlobe.auto = !_uoGlobe.auto;
