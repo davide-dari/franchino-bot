@@ -2447,39 +2447,111 @@
     transform: translateY(-1px);
   }
 
-  /* Gilded Navigation Grid (no horizontal carousel) */
-  .uo-tabs {
+  /* 2-Level Category Deck (Apple / Linear Progressive Disclosure) */
+  .uo-cat-deck {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
-    padding: 2px 0 4px;
-    margin-bottom: 14px;
-  }
-  @media (min-width: 640px) and (max-width: 899px) {
-    .uo-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    margin-bottom: 10px;
   }
   @media (min-width: 900px) {
-    .uo-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
+    .uo-cat-deck { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  }
+  .uo-cat-card {
+    position: relative;
+    border: 1px solid var(--uo-border-soft);
+    background: rgba(255,255,255,.04);
+    border-radius: 17px;
+    padding: 11px 12px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 10px;
+    text-align: left; color: var(--text);
+    min-width: 0;
+    transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .14s var(--ease-spring);
+  }
+  html[data-theme="light"] .uo-cat-card { background: rgba(255,255,255,.72); }
+  .uo-cat-card:hover {
+    background: rgba(224,180,92,.11); border-color: var(--uo-border);
+    transform: translateY(-1px);
+  }
+  .uo-cat-card:active { transform: scale(.975); }
+  .uo-cat-card.active {
+    background: linear-gradient(145deg, rgba(224,180,92,.22) 0%, rgba(181,132,46,.12) 100%);
+    border-color: rgba(246,217,146,.58);
+    box-shadow: 0 10px 24px rgba(224,180,92,.18), inset 0 1px 0 rgba(255,255,255,.22);
+  }
+  .uo-cat-ico {
+    width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+    background: rgba(0,0,0,.28); border: 1px solid var(--uo-border-soft);
+    display: flex; align-items: center; justify-content: center; font-size: 18px;
+    transition: background .18s ease, transform .18s var(--ease-spring);
+  }
+  html[data-theme="light"] .uo-cat-ico { background: rgba(154,109,31,.09); }
+  .uo-cat-card.active .uo-cat-ico {
+    background: linear-gradient(145deg, #e8be66 0%, #b8872e 100%);
+    border-color: rgba(255,255,255,.35);
+    box-shadow: 0 6px 14px rgba(224,180,92,.32);
+    transform: scale(1.03);
+  }
+  .uo-cat-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .uo-cat-title {
+    font-size: 13px; font-weight: 800; color: var(--text); letter-spacing: -.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .uo-cat-card.active .uo-cat-title { color: var(--uo-gold-hi); }
+  .uo-cat-sub {
+    font-size: 10.5px; color: var(--muted); font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .uo-cat-pill {
+    position: absolute; top: 7px; right: 8px;
+    font-size: 8.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em;
+    padding: 2px 6px; border-radius: 99px;
+    background: rgba(48,209,88,.18); color: #7dff9b;
+    border: 1px solid rgba(48,209,88,.34);
+  }
+  html[data-theme="light"] .uo-cat-pill { color: #167a32; }
+
+  /* Contextual Sub-Tabs Bar (Level 2 — only shown for multi-tool categories) */
+  .uo-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 5px;
+    margin-bottom: 14px;
+    border-radius: 15px;
+    background: rgba(0,0,0,.26);
+    border: 1px solid var(--uo-border-soft);
+  }
+  html[data-theme="light"] .uo-tabs { background: rgba(154,109,31,.07); }
+  .uo-tabs.hidden { display: none; }
+  @media (min-width: 720px) {
+    .uo-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .uo-tab {
-    width: 100%; min-width: 0; min-height: 44px;
-    border: 1px solid var(--uo-border-soft);
-    background: rgba(255,255,255,.045);
-    color: var(--text); font-size: 12.5px; font-weight: 700;
-    padding: 9px 11px; border-radius: 14px; cursor: pointer;
+    width: 100%; min-width: 0; min-height: 40px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted); font-size: 12.2px; font-weight: 700;
+    padding: 7px 10px; border-radius: 11px; cursor: pointer;
     display: flex; align-items: center; justify-content: center; gap: 6px;
     text-align: center; line-height: 1.2;
     transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease, transform .12s ease;
   }
-  html[data-theme="light"] .uo-tab { background: rgba(154,109,31,.06); }
-  .uo-tab:hover { border-color: var(--uo-border); background: rgba(224,180,92,.12); }
+  .uo-tab.cat-hidden { display: none; }
+  .uo-tab:hover { color: var(--text); background: rgba(255,255,255,.06); }
   .uo-tab.active {
     background: linear-gradient(145deg, #e0b45c 0%, #b5842e 100%);
     border-color: rgba(246,217,146,.55);
     color: #1c1306;
-    box-shadow: 0 6px 18px rgba(224,180,92,.30), inset 0 1px 0 rgba(255,255,255,.35);
+    box-shadow: 0 5px 14px rgba(224,180,92,.28), inset 0 1px 0 rgba(255,255,255,.35);
   }
   .uo-tab:active { transform: scale(.97); }
+  .uo-pane.active { animation: uoPaneIn .22s cubic-bezier(.22,1,.36,1); }
+  @keyframes uoPaneIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
 
   /* Fantasy-Glass Cards inside #screen-uo */
   #screen-uo .card {
@@ -3887,17 +3959,54 @@
         </div>
       </div>
 
+      <!-- LEVEL 1: 4 Category Pillars -->
+      <div class="uo-cat-deck" id="uoCats" role="tablist" aria-label="Categorie UO Outlands">
+        <button class="uo-cat-card" data-uocat="market" onclick="openUoCategory('market')">
+          <span class="uo-cat-ico">🛍️</span>
+          <span class="uo-cat-meta">
+            <span class="uo-cat-title">Mercato</span>
+            <span class="uo-cat-sub">Vendor &amp; allarmi</span>
+          </span>
+          <span class="uo-cat-pill">Live</span>
+        </button>
+        <button class="uo-cat-card active" data-uocat="build" onclick="openUoCategory('build')">
+          <span class="uo-cat-ico">⚔️</span>
+          <span class="uo-cat-meta">
+            <span class="uo-cat-title">Build &amp; Codex</span>
+            <span class="uo-cat-sub">4 strumenti</span>
+          </span>
+        </button>
+        <button class="uo-cat-card" data-uocat="guild" onclick="openUoCategory('guild')">
+          <span class="uo-cat-ico">🏰</span>
+          <span class="uo-cat-meta">
+            <span class="uo-cat-title">Gilda &amp; Run</span>
+            <span class="uo-cat-sub">4 strumenti</span>
+          </span>
+        </button>
+        <button class="uo-cat-card" data-uocat="server" onclick="openUoCategory('server')">
+          <span class="uo-cat-ico">🌐</span>
+          <span class="uo-cat-meta">
+            <span class="uo-cat-title">Server</span>
+            <span class="uo-cat-sub">Stato, patch &amp; news</span>
+          </span>
+          <span class="uo-cat-pill" id="uoCatServerPill" style="display:none">ON</span>
+        </button>
+      </div>
+
+      <!-- LEVEL 2: Contextual Sub-Navigation -->
       <div class="uo-tabs" id="uoTabs">
-        <button class="uo-tab active" data-uotab="calc" onclick="openUoTab('calc', this)">📊 Calcolatori</button>
-        <button class="uo-tab" data-uotab="vendor" onclick="openUoTab('vendor', this)">🏪 Vendor &amp; Market</button>
-        <button class="uo-tab" data-uotab="wiki" onclick="openUoTab('wiki', this)">📚 Wiki &amp; Codex</button>
-        <button class="uo-tab" data-uotab="builds" onclick="openUoTab('builds', this)">⚔️ Build</button>
-        <button class="uo-tab" data-uotab="scripts" onclick="openUoTab('scripts', this)">📜 Script Razor</button>
-        <button class="uo-tab" data-uotab="spawns" onclick="openUoTab('spawns', this)">🐉 Boss Timer</button>
-        <button class="uo-tab" data-uotab="alerts" onclick="openUoTab('alerts', this)">⏰ Alert Gilda</button>
-        <button class="uo-tab" data-uotab="loot" onclick="openUoTab('loot', this)">💰 Split Loot</button>
-        <button class="uo-tab" data-uotab="notes" onclick="openUoTab('notes', this)">📓 Diario</button>
-        <button class="uo-tab" data-uotab="news" onclick="openUoTab('news', this)">📰 Stato &amp; News</button>
+        <button class="uo-tab active" data-uotab="calc" data-uocat="build" onclick="openUoTab('calc', this)">📊 Calcolatori</button>
+        <button class="uo-tab" data-uotab="builds" data-uocat="build" onclick="openUoTab('builds', this)">⚔️ Build</button>
+        <button class="uo-tab" data-uotab="wiki" data-uocat="build" onclick="openUoTab('wiki', this)">📚 Wiki &amp; Codex</button>
+        <button class="uo-tab" data-uotab="scripts" data-uocat="build" onclick="openUoTab('scripts', this)">📜 Script Razor</button>
+
+        <button class="uo-tab cat-hidden" data-uotab="spawns" data-uocat="guild" onclick="openUoTab('spawns', this)">🐉 Boss Timer</button>
+        <button class="uo-tab cat-hidden" data-uotab="alerts" data-uocat="guild" onclick="openUoTab('alerts', this)">⏰ Alert Gilda</button>
+        <button class="uo-tab cat-hidden" data-uotab="loot" data-uocat="guild" onclick="openUoTab('loot', this)">💰 Split Loot</button>
+        <button class="uo-tab cat-hidden" data-uotab="notes" data-uocat="guild" onclick="openUoTab('notes', this)">📓 Diario</button>
+
+        <button class="uo-tab cat-hidden" data-uotab="vendor" data-uocat="market" onclick="openUoTab('vendor', this)">🛍️ Vendor &amp; Market</button>
+        <button class="uo-tab cat-hidden" data-uotab="news" data-uocat="server" onclick="openUoTab('news', this)">📰 Stato &amp; News</button>
       </div>
 
       <div class="uo-pane active" id="uo-calc">
@@ -6029,13 +6138,48 @@ function quickBuild(q) { document.getElementById('uoBuildInput').value = q; sear
 function quickScript(q) { document.getElementById('uoScriptInput').value = q; searchUoScripts(); }
 function quickVendor(q) { document.getElementById('uoVendorInput').value = q; searchUoVendor(); }
 
+const _UO_TAB_CAT = {
+  vendor: 'market',
+  calc: 'build', builds: 'build', wiki: 'build', scripts: 'build',
+  spawns: 'guild', alerts: 'guild', loot: 'guild', notes: 'guild',
+  news: 'server',
+};
+const _UO_CAT_DEFAULT = {
+  market: 'vendor',
+  build: 'calc',
+  guild: 'spawns',
+  server: 'news',
+};
+const _uoLastTabByCat = { ..._UO_CAT_DEFAULT };
+
+function openUoCategory(cat) {
+  const targetTab = _uoLastTabByCat[cat] || _UO_CAT_DEFAULT[cat] || 'calc';
+  openUoTab(targetTab);
+}
+
 function openUoTab(tab, btnEl) {
+  const cat = _UO_TAB_CAT[tab] || 'build';
+  _uoLastTabByCat[cat] = tab;
+
+  // Aggiorna Level 1 Category Deck
+  document.querySelectorAll('#uoCats .uo-cat-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.uocat === cat);
+  });
+
+  // Aggiorna Level 2 Sub-Navigation (mostra solo i tab della categoria attiva)
+  const tabsBar = document.getElementById('uoTabs');
+  let visibleCount = 0;
+  document.querySelectorAll('#uoTabs .uo-tab').forEach(c => {
+    const inCat = c.dataset.uocat === cat;
+    c.classList.toggle('cat-hidden', !inCat);
+    if (inCat) visibleCount++;
+    c.classList.toggle('active', btnEl ? c === btnEl : c.dataset.uotab === tab);
+  });
+  if (tabsBar) tabsBar.classList.toggle('hidden', visibleCount <= 1);
+
   document.querySelectorAll('.uo-pane').forEach(p => p.classList.remove('active'));
   const el = document.getElementById('uo-' + tab);
   if (el) el.classList.add('active');
-  document.querySelectorAll('#uoTabs .uo-tab').forEach(c => {
-    c.classList.toggle('active', btnEl ? c === btnEl : c.dataset.uotab === tab);
-  });
   if (tab === 'alerts') loadAlerts();
   if (tab === 'vendor') loadMarketAlerts();
   if (tab === 'loot') loadUoLoot();
@@ -6086,6 +6230,14 @@ async function loadUoStatus() {
     heroSt.textContent = st.online
       ? `🟢 ONLINE${latTxt}${st.players ? ' • ' + st.players + ' player' : ''}`
       : '🔴 OFFLINE';
+  }
+  const srvPill = document.getElementById('uoCatServerPill');
+  if (srvPill) {
+    srvPill.style.display = 'inline-block';
+    srvPill.textContent = st.online ? 'ON' : 'OFF';
+    srvPill.style.color = st.online ? '#7dff9b' : '#ff8a80';
+    srvPill.style.borderColor = st.online ? 'rgba(48,209,88,.34)' : 'rgba(255,69,58,.38)';
+    srvPill.style.background = st.online ? 'rgba(48,209,88,.18)' : 'rgba(255,69,58,.18)';
   }
   const _dot = (v) => v === true ? '🟢' : (v === false ? '🟡' : '⚪');
   const checks = [
