@@ -417,10 +417,20 @@ async def enrich_streaming_matches_with_logos(matches: List[Dict[str, Any]]) -> 
                 m["away_logo"] = ev["away_logo"]
                 m["eid"] = ev["eid"]
                 m["ls_sport"] = ev["sport"]
+                m["is_finished"] = bool(ev.get("is_finished", False))
+                m["kickoff_time"] = ev.get("time") or ""
                 if ev["score"]:
                     m["score"] = ev["score"]
-                if ev["is_live"] and ev["status"]:
+                if ev["is_finished"]:
+                    m["is_live"] = False
+                    m["live_minute"] = ""
+                    m["status"] = ev.get("status") or "Finale"
+                elif ev["is_live"] and ev["status"]:
+                    m["live_minute"] = ev["status"]
                     m["status"] = f"🔴 {ev['status']}"
+                elif ev.get("time"):
+                    m["live_minute"] = ""
+                    m["status"] = ev["time"]
                 break
     return matches
 

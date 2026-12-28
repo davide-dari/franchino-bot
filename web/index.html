@@ -5984,8 +5984,42 @@ function renderUnifiedSportView() {
   const lvBtn = document.getElementById('lsLiveToggle');
   if (lvBtn) lvBtn.textContent = r.live_count > 0 ? `● Live (${r.live_count})` : '● Live';
 
+  const _findLiveMatchForStream = (sm) => {
+    const parts = String(sm.title || '').split(/\s+vs\.?\s+|\s+-\s+/i);
+    if (parts.length !== 2) return null;
+    const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const nh = norm(parts[0]), na = norm(parts[1]);
+    if (nh.length < 3 || na.length < 3) return null;
+    for (const st of stages) {
+      for (const ev of (st.matches || [])) {
+        const eh = norm(ev.home), ea = norm(ev.away);
+        if (((nh.includes(eh) || eh.includes(nh)) && (na.includes(ea) || ea.includes(na))) ||
+            ((nh.includes(ea) || ea.includes(nh)) && (na.includes(eh) || eh.includes(na)))) {
+          return ev;
+        }
+      }
+    }
+    return null;
+  };
+  const _formatStreamTimeBadge = (sm, matchedEv) => {
+    if (matchedEv && matchedEv.is_live && matchedEv.status) return { txt: matchedEv.status, live: true };
+    if (sm.live_minute) return { txt: String(sm.live_minute), live: true };
+    const cleanStatus = String(sm.status || '').replace(/^🔴\s*/, '').trim();
+    if (sm.is_live && /\d+'|HT|OT|Q[1-4]|Intervallo/i.test(cleanStatus)) return { txt: cleanStatus, live: true };
+    if (matchedEv && matchedEv.time) return { txt: matchedEv.time, live: false };
+    if (sm.kickoff_time) return { txt: String(sm.kickoff_time), live: false };
+    if (sm.time) return { txt: String(sm.time), live: false };
+    if (sm.is_live) return { txt: 'LIVE', live: true };
+    return { txt: cleanStatus || 'Oggi', live: false };
+  };
+
   // Costruisci chip unificati per tutte le categorie sport disponibili (LiveScore + Streaming)
-  const liveStreamsAll = (_allSportMatches || []).filter(sm => sm.is_live && sm.url);
+  const liveStreamsAll = (_allSportMatches || []).filter(sm => {
+    if (!sm.url || sm.is_finished) return false;
+    const matched = _findLiveMatchForStream(sm);
+    if (matched && matched.is_finished) return false;
+    return !!sm.is_live;
+  });
   const catSet = new Set(['⚽ Calcio', '🏀 Basket']);
   const catCounts = {};
   for (const sm of liveStreamsAll) {
@@ -6018,18 +6052,24 @@ function renderUnifiedSportView() {
       heroWrap.style.display = 'block';
       if (heroCnt) heroCnt.textContent = `${visibleHeroStreams.length} live`;
       heroGrid.innerHTML = visibleHeroStreams.map(sm => {
+        const matchedEv = _findLiveMatchForStream(sm);
+        const badge = _formatStreamTimeBadge(sm, matchedEv);
+        const stCls = badge.live ? 'ls-status live' : 'ls-status';
         const parts = String(sm.title || '').split(/\s+vs\.?\s+|\s+-\s+/i);
         let teamsHtml = '';
         let scoresHtml = '';
         if (parts.length === 2) {
           const hName = parts[0].trim(), aName = parts[1].trim();
-          const sc = sm.score ? String(sm.score).split(/\s*-\s*/) : ['', ''];
+          const scoreStr = (matchedEv && matchedEv.score) ? matchedEv.score : (sm.score || '');
+          const sc = scoreStr ? String(scoreStr).split(/\s*-\s*/) : ['', ''];
+          const hLogo = (matchedEv && matchedEv.home_logo) || sm.home_logo;
+          const aLogo = (matchedEv && matchedEv.away_logo) || sm.away_logo;
           teamsHtml = `<span class="ls-teams">
-            <span class="ls-team-line">${_lsLogoTag(sm.home_logo, hName)}<span class="ls-team-name">${_esc(hName)}</span></span>
-            <span class="ls-team-line">${_lsLogoTag(sm.away_logo, aName)}<span class="ls-team-name">${_esc(aName)}</span></span>
+            <span class="ls-team-line">${_lsLogoTag(hLogo, hName)}<span class="ls-team-name">${_esc(hName)}</span></span>
+            <span class="ls-team-line">${_lsLogoTag(aLogo, aName)}<span class="ls-team-name">${_esc(aName)}</span></span>
           </span>`;
           scoresHtml = (sc.length === 2 && (sc[0] || sc[1]))
-            ? `<span class="ls-scores live"><span>${_esc(sc[0])}</span><span>${_esc(sc[1])}</span></span>`
+            ? `<span class="ls-scores${badge.live?' live':''}"><span>${_esc(sc[0])}</span><span>${_esc(sc[1])}</span></span>`
             : `<span class="ls-scores"><span>-</span><span>-</span></span>`;
         } else {
           teamsHtml = `<span class="ls-teams">
@@ -6039,7 +6079,7 @@ function renderUnifiedSportView() {
           scoresHtml = `<span class="ls-scores"></span>`;
         }
         return `<div class="ls-match-row" role="button" tabindex="0" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">
-          <span class="ls-status live">LIVE</span>
+          <span class="${stCls}">${_esc(badge.txt)}</span>
           ${teamsHtml}
           <button class="ls-watch-btn" onclick="event.stopPropagation();openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">▶ Guarda</button>
           ${scoresHtml}
@@ -6058,23 +6098,25 @@ function renderUnifiedSportView() {
     for (const st of stages) {
       const matchRows = [];
       for (const m of st.matches) {
+        if (m.is_finished) continue; // Rimuovi subito le partite finite
         const stream = _findStreamForMatch(m);
         if (stream) matchedStreamIds.add(String(stream.id || stream.title));
         if (_lsStreamOnly && !stream) continue;
         if (!matchesQuery(`${m.home} ${m.away} ${st.title} ${m.league || ''}`)) continue;
-        const stCls = m.is_live ? 'ls-status live' : (m.is_finished ? 'ls-status fin' : 'ls-status');
+        const stCls = m.is_live ? 'ls-status live' : 'ls-status';
+        const statusLabel = m.is_live ? (m.status || 'LIVE') : (m.time || m.status || 'Oggi');
         const hw = m.home_score !== '' && m.away_score !== '' && Number(m.home_score) > Number(m.away_score);
         const aw = m.home_score !== '' && m.away_score !== '' && Number(m.away_score) > Number(m.home_score);
         const payload = escAttr(JSON.stringify({
           eid: m.eid, sport: m.sport, league: m.league,
           home: m.home, away: m.away, home_logo: m.home_logo, away_logo: m.away_logo,
-          score: m.score || '- : -', status: m.status, quarters: m.quarters || []
+          score: m.score || '- : -', status: statusLabel, quarters: m.quarters || []
         }));
         const watchBtn = stream
           ? `<button class="ls-watch-btn" onclick="event.stopPropagation();openStreamModal('${escAttr(stream.url)}','${escAttr(stream.title)}','${escAttr(stream.id||'')}','${stream.sport_type||1}','${escAttr(stream.match_url||'')}')">▶ Guarda</button>`
           : `<span></span>`;
         matchRows.push(`<div class="ls-match-row" role="button" tabindex="0" onclick="openMatchDetail(this)" data-match="${payload}">
-          <span class="${stCls}">${_esc(m.status)}</span>
+          <span class="${stCls}">${_esc(statusLabel)}</span>
           <span class="ls-teams">
             <span class="ls-team-line${hw?' win':''}">${_lsLogoTag(m.home_logo, m.home)}<span class="ls-team-name">${_esc(m.home)}</span></span>
             <span class="ls-team-line${aw?' win':''}">${_lsLogoTag(m.away_logo, m.away)}<span class="ls-team-name">${_esc(m.away)}</span></span>
