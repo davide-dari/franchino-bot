@@ -1172,7 +1172,6 @@ def create_web_app(bot, player_manager) -> web.Application:
             _r = player.set_effect(eff)
             if _insp.isawaitable(_r):
                 await _r
-            await _notify_discord(player, f"🎛️ Effetto DJ impostato su **`{eff}`** dalla **Web App**.")
         elif action == "scratch":
             rate = float(data.get("value") or 0.0)
             ok = bool(player.set_scratch_rate(rate, hold_sec=0.42)) if hasattr(player, "set_scratch_rate") else False
@@ -2151,7 +2150,6 @@ def create_web_app(bot, player_manager) -> web.Application:
             if played:
                 new_cd = mark_sfx_used(gid_s)
                 reply = f"🔊 Effetto **{played}** lanciato in vocale!"
-                await _notify_discord(player, reply)
                 return web.json_response({"ok": True, "intent": "sfx_play", "reply": reply, "voice_reply": "", "cooldown": new_cd})
 
         res = await franchino_router.route(
