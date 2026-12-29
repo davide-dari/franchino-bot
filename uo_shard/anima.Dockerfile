@@ -31,6 +31,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY --from=build /src/target/release/play /app/play
 COPY --from=build /src/web /app/web
+COPY franchino_anima_patch.js /app/web/franchino_anima_patch.js
+RUN sed -i 's|</body>|<script src="franchino_anima_patch.js?v=1"></script></body>|' /app/web/index.html
 
 ENV ANIMA_LOGIN=1 \
     ANIMA_BIND=0.0.0.0 \
