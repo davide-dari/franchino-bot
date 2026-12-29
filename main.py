@@ -90,6 +90,7 @@ _uo_news_task: Optional[asyncio.Task] = None
 _uo_patch_task: Optional[asyncio.Task] = None
 _match_tracker_task: Optional[asyncio.Task] = None
 _guild_alerts_task: Optional[asyncio.Task] = None
+_market_alerts_task: Optional[asyncio.Task] = None
 _web_ui_runner = None
 
 
@@ -105,6 +106,21 @@ async def _guild_alerts_loop():
         except Exception as e:
             logger.debug(f"Errore loop alert gilda: {e}")
         await asyncio.sleep(30.0)
+
+
+async def _market_alerts_loop():
+    """Controlla automaticamente ogni 5 minuti gli alert oggetti Vendor Search e invia DM Discord."""
+    from web_extras import check_and_notify_market_alerts
+    await bot.wait_until_ready()
+    await asyncio.sleep(45.0)
+    while not bot.is_closed():
+        try:
+            await check_and_notify_market_alerts(bot, player_manager)
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.debug(f"Errore loop alert Vendor Search: {e}")
+        await asyncio.sleep(300.0)
 
 
 CHANGELOG_VERSION = "2026-12-23"
@@ -521,7 +537,7 @@ async def _uo_patch_monitor_loop(check_interval_sec: float = 120.0):
 # ==========================================
 @bot.event
 async def on_ready():
-    global _presence_loop_task, _uo_news_task, _uo_patch_task, _match_tracker_task, _guild_alerts_task
+    global _presence_loop_task, _uo_news_task, _uo_patch_task, _match_tracker_task, _guild_alerts_task, _market_alerts_task
     logger.info("==========================================")
     logger.info(f"Franchino è online come: {bot.user} (ID: {bot.user.id})")
     logger.info(f"Prefisso comandi testuali: {COMMAND_PREFIX}")
@@ -552,6 +568,9 @@ async def on_ready():
 
     if _guild_alerts_task is None or _guild_alerts_task.done():
         _guild_alerts_task = asyncio.create_task(_guild_alerts_loop())
+
+    if _market_alerts_task is None or _market_alerts_task.done():
+        _market_alerts_task = asyncio.create_task(_market_alerts_loop())
 
     # 2d. Avvia la Web UI Smartphone / Spotify-Style sulla porta 8090 (una sola volta)
     global _web_ui_runner

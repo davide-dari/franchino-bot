@@ -15,7 +15,7 @@ import logging
 import os
 import time
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from aiohttp import web
 
@@ -563,6 +563,20 @@ def register_extra_routes(
         max_price = max(1, int(data.get("max_price") or 1000))
         if not item:
             return web.json_response({"ok": False, "error": "Inserisci il nome dell'oggetto"}, status=400)
+        # Identifica l'utente Discord reale che ha impostato l'alert (per inviargli un DM diretto)
+        auth_u = None
+        try:
+            from discord_auth import get_authenticated_user
+            auth_u = get_authenticated_user(request)
+        except Exception:
+            auth_u = None
+        uid = ""
+        uname = (data.get("user_name") or "Gilda")[:40]
+        if auth_u:
+            uid = str(auth_u.get("id") or "").strip()
+            uname = (auth_u.get("global_name") or auth_u.get("username") or uname)[:40]
+        elif data.get("user_id") and str(data.get("user_id")).isdigit():
+            uid = str(data.get("user_id")).strip()
         alerts = _guild_market_alerts(gid)
         entry = {
             "id": uuid.uuid4().hex[:8],
@@ -570,7 +584,10 @@ def register_extra_routes(
             "max_price": max_price,
             "last_best": None,
             "last_checked": None,
-            "created_by": (data.get("user_name") or "Gilda")[:40],
+            "last_notified_price": None,
+            "last_notified_at": 0,
+            "created_by_id": uid or None,
+            "created_by": uname,
         }
         alerts.insert(0, entry)
         _save_guild_market_alerts(gid, alerts)
@@ -586,35 +603,11 @@ def register_extra_routes(
         return web.json_response({"ok": True, "alerts": alerts})
 
     async def api_market_alerts_check(request: web.Request):
-        from uo_outlands_service import search_vendor
         data = await request.json()
-        guild, player = pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+        guild, _ = pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         gid = str(guild.id) if guild else "default"
-        alerts = _guild_market_alerts(gid)
-        hits = []
-        for a in alerts[:8]:
-            try:
-                res = await search_vendor(a["item"], max_results=5)
-                if res.items:
-                    best = min(res.items, key=lambda x: x.price)
-                    a["last_best"] = best.price
-                    a["last_vendor"] = best.vendor_name
-                    a["last_checked"] = int(time.time())
-                    if best.price <= int(a["max_price"]):
-                        hits.append({"item": a["item"], "price": best.price, "max_price": a["max_price"], "vendor": best.vendor_name})
-                        try:
-                            from smart_features import push_notification
-                            push_notification("💰 Allarme Market UO", f"{best.item_name} a {best.price:,} gp su {best.vendor_name}", kind="market")
-                        except Exception:
-                            pass
-                        await notify_discord(
-                            player,
-                            f"💰 **Allarme Market UO Outlands!**\n**{best.item_name}** a **`{best.price:,} gp`** (soglia `{a['max_price']:,} gp`) su **{best.vendor_name}**!",
-                        )
-            except Exception:
-                continue
-        _save_guild_market_alerts(gid, alerts)
-        return web.json_response({"ok": True, "hits": hits, "alerts": alerts})
+        hits = await check_and_notify_market_alerts(bot, player_manager, only_guild_id=gid, force=True)
+        return web.json_response({"ok": True, "hits": hits, "alerts": _guild_market_alerts(gid)})
 
     # ==================================================================
     # 5. 🗳️ SONDAGGI / VOTAZIONI LIVE
@@ -776,3 +769,119 @@ def register_extra_routes(
     app.router.add_post("/api/polls/vote", api_polls_vote)
     app.router.add_post("/api/polls/close", api_polls_close)
     app.router.add_post("/api/polls/delete", api_polls_delete)
+
+
+async def check_and_notify_market_alerts(
+    bot,
+    player_manager=None,
+    only_guild_id: Optional[str] = None,
+    force: bool = False,
+) -> List[Dict[str, Any]]:
+    """
+    Controlla gli alert di Vendor Search su UO Outlands e invia un DM Discord diretto
+    all'utente che ha impostato l'alert (con fallback in canale menzionandolo se ha i DM chiusi).
+    Evita spam dello stesso prezzo per 6 ore (salvo force=True).
+    """
+    from uo_outlands_service import search_vendor
+    all_alerts = _load_json(MARKET_ALERTS_FILE, {})
+    if not all_alerts:
+        return []
+    target_gids = [only_guild_id] if only_guild_id else list(all_alerts.keys())
+    now = int(time.time())
+    hits: List[Dict[str, Any]] = []
+    changed = False
+
+    for gid in target_gids:
+        alerts = all_alerts.get(gid) or []
+        if not alerts:
+            continue
+        for a in alerts[:12]:
+            try:
+                res = await search_vendor(a["item"], max_results=5)
+                a["last_checked"] = now
+                changed = True
+                if not res or not getattr(res, "items", None):
+                    continue
+                best = min(res.items, key=lambda x: x.price)
+                a["last_best"] = best.price
+                a["last_vendor"] = best.vendor_name
+                max_p = int(a.get("max_price") or 0)
+                if best.price > max_p:
+                    continue
+                already_sent = (
+                    not force
+                    and a.get("last_notified_price") == best.price
+                    and (now - int(a.get("last_notified_at") or 0)) < 21600
+                )
+                hit_info = {
+                    "item": a["item"],
+                    "found_name": best.item_name,
+                    "price": best.price,
+                    "max_price": max_p,
+                    "vendor": best.vendor_name,
+                    "location": getattr(best, "location", "") or "",
+                    "owner_id": a.get("created_by_id"),
+                    "dm_sent": False,
+                }
+                hits.append(hit_info)
+                if already_sent:
+                    continue
+
+                a["last_notified_price"] = best.price
+                a["last_notified_at"] = now
+                changed = True
+
+                # Notifica in-app
+                try:
+                    from smart_features import push_notification
+                    push_notification(
+                        "💰 Alert Vendor Search UO",
+                        f"{best.item_name} a {best.price:,} gp su {best.vendor_name}",
+                        kind="market",
+                    )
+                except Exception:
+                    pass
+
+                # Costruisci messaggio diretto all'utente
+                owner_id = str(a.get("created_by_id") or "").strip()
+                owner_name = a.get("created_by") or "Avventuriero"
+                loc_str = f"\n📍 Posizione: **{hit_info['location']}**" if hit_info["location"] else ""
+                dm_text = (
+                    f"💰 **Alert Vendor Search • UO Outlands!**\n"
+                    f"L'oggetto che stavi cercando è disponibile sotto la tua soglia!\n\n"
+                    f"• Oggetto: **{best.item_name}**\n"
+                    f"• Prezzo: **`{best.price:,} gp`** (tua soglia: `{max_p:,} gp`)\n"
+                    f"• Vendor: **{best.vendor_name}**{loc_str}\n"
+                    f"• Apri Franchino App: https://franchino-app.duckdns.org"
+                )
+                dm_sent = False
+                if owner_id.isdigit() and bot is not None:
+                    try:
+                        user = bot.get_user(int(owner_id)) or await bot.fetch_user(int(owner_id))
+                        if user is not None:
+                            await user.send(dm_text)
+                            dm_sent = True
+                    except Exception:
+                        dm_sent = False
+                hit_info["dm_sent"] = dm_sent
+
+                # Fallback sul canale testuale Discord se DM chiusi o senza ID utente
+                if not dm_sent and player_manager is not None:
+                    try:
+                        player = None
+                        for p in (getattr(player_manager, "players", {}) or {}).values():
+                            g = getattr(p, "guild", None)
+                            if g and str(g.id) == str(gid):
+                                player = p
+                                break
+                        if player and getattr(player, "text_channel", None):
+                            mention = f"<@{owner_id}> " if owner_id.isdigit() else f"**{owner_name}** — "
+                            await player.text_channel.send(f"{mention}{dm_text}")
+                    except Exception:
+                        pass
+            except Exception:
+                continue
+
+    if changed:
+        _save_json(MARKET_ALERTS_FILE, all_alerts)
+    return hits
