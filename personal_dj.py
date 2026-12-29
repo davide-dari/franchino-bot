@@ -10,6 +10,7 @@ per consigliare e far partire automaticamente:
 
 import asyncio
 from collections import Counter
+import difflib
 import logging
 import random
 import re
@@ -256,3 +257,190 @@ async def play_personalized_music(
         asyncio.create_task(player.speak_tts(voice, wait=False, interrupt_music=True))
 
     return {"ok": True, "query": query, "explanation": explanation, "songs": chosen_songs, "profile": profile, "embed": embed}
+
+
+# ======================================================================
+# RICONOSCIMENTO INTELLIGENTE "IL SOLITO <PAROLA>" (es. "metti il solito sburo")
+# ======================================================================
+
+_USUAL_SONG_RE = re.compile(
+    r"(?:metti|rimetti|mettimi|suona|avvia|lancia|riproduci|fai\s+partire|manda|play)\s+"
+    r"(?:(?:il|la|lo|l'|i|le)\s+)?"
+    r"(?:(?:mi[oa]|tu[oa])\s+)?"
+    r"(?:solit[oaei]|classico|classica|solit[oa]\s+(?:pezzo|canzone|traccia|brano)|"
+    r"quell[ao]\s+(?:di\s+sempre|che\s+metto\s+(?:sempre|di\s+solito|spesso)|che\s+ascolto\s+(?:sempre|spesso)|mi[oa]\s+solit[ao]))"
+    r"(?:\s+(?:di|del|della|dell'|da|su|chiamat[ao]|tipo))?\s+(.+)$",
+    re.IGNORECASE,
+)
+
+
+def extract_usual_song_hint(text: str) -> Optional[str]:
+    """Estrae l'indizio parziale da frasi come 'metti il solito sburo' -> 'sburo'."""
+    t = (text or "").strip().replace("’", "'")
+    if not t:
+        return None
+    m = _USUAL_SONG_RE.search(t)
+    if not m:
+        return None
+    hint = (m.group(1) or "").strip(" .,!?\"'")
+    # Rimuove eventuali riempitivi finali
+    hint = re.sub(r"\s+(?:per\s+favore|dai|subito|franchino)$", "", hint, flags=re.IGNORECASE).strip()
+    if len(hint) < 2:
+        return None
+    return hint
+
+
+def match_usual_song(
+    hint: str,
+    history_rows: List[Dict[str, Any]],
+) -> Optional[Dict[str, Any]]:
+    """
+    Cerca nello storico ascolti la canzone più probabile corrispondente a `hint`
+    (es. hint='sburo' -> 'Sburoaround'), combinando match esatto, prefisso,
+    similarità fuzzy e frequenza di ascolto.
+    """
+    h = re.sub(r"[^a-z0-9àèéìòùáéíóú]+", " ", (hint or "").lower()).strip()
+    if not h or not history_rows:
+        return None
+    h_compact = h.replace(" ", "")
+
+    # Aggrega occorrenze per titolo normalizzato (mantieni il titolo originale più recente e il suo URL)
+    agg: Dict[str, Dict[str, Any]] = {}
+    for row in history_rows:
+        title = (row.get("title") or "").strip()
+        if not title:
+            continue
+        key = title.lower()
+        if key not in agg:
+            agg[key] = {
+                "title": title,
+                "webpage_url": (row.get("webpage_url") or "").strip(),
+                "plays": 0,
+            }
+        agg[key]["plays"] += 1
+        if not agg[key]["webpage_url"] and row.get("webpage_url"):
+            agg[key]["webpage_url"] = str(row["webpage_url"]).strip()
+
+    best_entry: Optional[Dict[str, Any]] = None
+    best_score = 0.0
+
+    for item in agg.values():
+        tl = item["title"].lower()
+        t_clean = re.sub(r"[^a-z0-9àèéìòùáéíóú]+", " ", tl).strip()
+        t_compact = t_clean.replace(" ", "")
+        words = t_clean.split()
+
+        base_score = 0.0
+        # 1. Substring esatta (es. "sburo" dentro "sburoaround" / "sburoaroud")
+        if h in t_clean or h_compact in t_compact:
+            base_score = 0.88
+            if any(w.startswith(h_compact) for w in words):
+                base_score = 0.96
+            if t_clean == h or t_compact == h_compact:
+                base_score = 1.0
+        else:
+            # 2. Fuzzy similarity su ogni parola e sul prefisso del titolo
+            best_sim = difflib.SequenceMatcher(None, h_compact, t_compact).ratio()
+            for w in words:
+                if len(w) >= 3:
+                    sim_w = difflib.SequenceMatcher(None, h_compact, w).ratio()
+                    # Match su prefisso parola (es. "sburo" vs "sbura...")
+                    if len(h_compact) >= 4 and len(w) >= 4:
+                        sim_p = difflib.SequenceMatcher(None, h_compact, w[: len(h_compact) + 2]).ratio()
+                        sim_w = max(sim_w, sim_p)
+                    best_sim = max(best_sim, sim_w)
+            base_score = best_sim
+
+        if base_score < 0.62:
+            continue
+
+        # Bonus frequenza: favorisce la canzone che l'utente mette davvero "di solito"
+        freq_bonus = min(int(item["plays"]), 12) * 0.035
+        total_score = base_score + freq_bonus
+
+        if total_score > best_score:
+            best_score = total_score
+            best_entry = {**item, "score": round(total_score, 3), "base_score": round(base_score, 3)}
+
+    return best_entry
+
+
+async def play_usual_song(
+    player: Any,
+    guild_id: int,
+    user_id: int,
+    user_name: str,
+    hint: str,
+    requester: Any = None,
+    notify_coro=None,
+) -> Dict[str, Any]:
+    """
+    Controlla la cronologia dell'utente (poi fallback server) per trovare
+    la canzone che mette di solito corrispondente a `hint`, conferma il match
+    e la fa partire subito (interrompendo anche eventuale radio live).
+    """
+    from central_hub import hub
+
+    gid_str = str(guild_id)
+    uid_str = str(user_id)
+    matched: Optional[Dict[str, Any]] = None
+    is_server_fallback = False
+
+    try:
+        user_hist = await hub.get_user_song_history(gid_str, user_id=uid_str, limit=250)
+        matched = match_usual_song(hint, user_hist or [])
+        if not matched:
+            srv_hist = await hub.get_user_song_history(gid_str, user_id=None, limit=250)
+            matched = match_usual_song(hint, srv_hist or [])
+            is_server_fallback = bool(matched)
+    except Exception as e:
+        logger.debug(f"Errore controllo storico usual song '{hint}': {e}")
+
+    if matched:
+        target_query = matched.get("webpage_url") or matched["title"]
+        plays = int(matched.get("plays") or 1)
+        who_txt = "sul server" if is_server_fallback else "tu"
+        plays_txt = f"{plays} volta" if plays == 1 else f"{plays} volte"
+        explain = f"Ho controllato lo storico: è **{matched['title']}** (ascoltata {plays_txt} da {who_txt})!"
+        voice_msg = f"Ho controllato: è {matched['title'][:45]}! La faccio partire subito!"
+    else:
+        target_query = hint
+        explain = f"Non ho trovato *\"{hint}\"* nello storico ascolti, la cerco subito su YouTube!"
+        voice_msg = f"Non l'ho trovata nello storico, cerco {hint} subito!"
+
+    songs = []
+    try:
+        songs = await player.source_manager.resolve_url_or_query(target_query, requester=requester)
+    except Exception as e:
+        logger.warning(f"Errore risoluzione usual song '{target_query}': {e}")
+
+    if not songs:
+        if notify_coro is not None:
+            await notify_coro(f"⚠️ {explain}\nMa non sono riuscito a caricarla da YouTube.")
+        return {"ok": False, "matched": matched, "query": target_query, "explanation": explain}
+
+    chosen = songs[:1]
+    if player.voice_client and player.voice_client.is_connected():
+        if hasattr(player, "play_now"):
+            await player.play_now(chosen, text_channel=getattr(player, "text_channel", None))
+        else:
+            await player.add_songs(chosen, text_channel=getattr(player, "text_channel", None))
+        asyncio.create_task(player.speak_tts(voice_msg, wait=False, interrupt_music=True))
+
+    if notify_coro is not None:
+        embed = discord.Embed(
+            title=f"🧠 Check Storico • {user_name}",
+            description=f"{explain}\n▶️ In riproduzione: **{chosen[0].title}**",
+            color=0x1DB954,
+        )
+        embed.set_footer(text=f"Richiesta: \"il solito {hint}\"")
+        await notify_coro(embed=embed)
+
+    return {
+        "ok": True,
+        "matched": matched,
+        "is_server_fallback": is_server_fallback,
+        "query": target_query,
+        "explanation": explain,
+        "songs": chosen,
+    }

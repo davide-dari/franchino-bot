@@ -121,6 +121,23 @@ async def try_handle_new_voice_command(
         return True
 
     # ------------------------------------------------------------------
+    # -0.6 CHECK STORICO "IL SOLITO <NOME>" (es. "metti il solito sburo" -> "Sburoaround")
+    # ------------------------------------------------------------------
+    from personal_dj import extract_usual_song_hint, play_usual_song
+    usual_hint = extract_usual_song_hint(cmd_lower)
+    if usual_hint:
+        await play_usual_song(
+            player=player,
+            guild_id=gid,
+            user_id=getattr(user, "id", 0),
+            user_name=uname,
+            hint=usual_hint,
+            requester=user,
+            notify_coro=sink._notify_channel,
+        )
+        return True
+
+    # ------------------------------------------------------------------
     # -0.5 DJ PERSONALE ("metti una canzone che mi piace", "genere che ascolto", "playlist per me")
     # ------------------------------------------------------------------
     from personal_dj import detect_personal_dj_mode, play_personalized_music
