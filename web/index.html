@@ -4181,7 +4181,6 @@
       <!-- MAPPAMONDO 3D PURO (senza UI, sopra le 4 categorie) -->
       <div class="uo-globe-bare" id="uoMap3dCard">
         <canvas class="uo-globe-canvas" id="uoGlobeCanvas" aria-label="Mappamondo 3D UO Outlands"></canvas>
-        <button class="uo-globe-dive" id="uoGlobeDiveBtn" onclick="diveIntoGlobeLocation()">🔍 Esplora strutture qui ›</button>
       </div>
 
       <!-- LEVEL 1: 4 Category Pillars (Bespoke Ultima Online Medieval Icons) -->
@@ -6535,7 +6534,7 @@ const _uoGlobe = {
   init: false, gl: null, prog: null, bufCount: 0, texReady: false,
   yaw: 0.0, pitch: 0.16, targetYaw: null, targetPitch: null,
   velYaw: 0.0, velPitch: 0.0, dist: 2.82, targetDist: 2.82,
-  auto: true, dragging: false, lastX: 0, lastY: 0, raf: 0,
+  auto: false, dragging: false, lastX: 0, lastY: 0, raf: 0,
 };
 
 function ensureUoMapLoaded() {
@@ -6820,8 +6819,6 @@ function initUoGlobe3D() {
       }
     }
     _uoGlobe.dist += (_uoGlobe.targetDist - _uoGlobe.dist) * 0.12;
-    const diveBtn = document.getElementById('uoGlobeDiveBtn');
-    if (diveBtn) diveBtn.classList.toggle('show', _uoGlobe.dist <= 1.55);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const aspect = canvas.width / Math.max(1, canvas.height);
     gl.uniformMatrix4fv(uProj, false, _mat4Perspective(0.76, aspect, 0.1, 20.0));
@@ -6833,17 +6830,8 @@ function initUoGlobe3D() {
   frame();
 }
 
-function diveIntoGlobeLocation() {
-  // Converte l'angolo attuale del globo 3D nelle coordinate esatte (X, Y) di exploreoutlands.com
-  const nx = Math.max(-0.5, Math.min(0.5, -_uoGlobe.yaw / 1.45));
-  const ny = Math.max(-0.5, Math.min(0.5, _uoGlobe.pitch / 0.95));
-  const x = Math.round(2431 + nx * 4718);
-  const y = Math.round(2076 + ny * 4152);
-  openUoTab('map');
-  jumpExploreMap(Math.max(100, Math.min(4750, x)), Math.max(100, Math.min(4100, y)), 5, 'Dettaglio 3D');
-}
 function zoomUoGlobe(delta) {
-  _uoGlobe.targetDist = Math.max(1.12, Math.min(4.8, _uoGlobe.targetDist + delta));
+  _uoGlobe.targetDist = Math.max(1.045, Math.min(4.8, _uoGlobe.targetDist + delta));
 }
 function toggleUoGlobeAuto() {
   _uoGlobe.auto = !_uoGlobe.auto;
