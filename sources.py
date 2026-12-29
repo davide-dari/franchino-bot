@@ -327,7 +327,11 @@ class SourceManager:
             "http_chunk_size": 10485760,
             "remote_components": ["ejs:github"],
             "extractor_args": yt_extractor_args,
-            "socket_timeout": 7.5,
+            "socket_timeout": 4.5,
+            "retries": 1,
+            "extractor_retries": 1,
+            "no_color": True,
+            "lazy_playlist": True,
             "retries": 1,
             "fragment_retries": 1,
             "extractor_retries": 1,
@@ -346,7 +350,11 @@ class SourceManager:
             "cachedir": self.ytdlp_cache_dir,
             "remote_components": ["ejs:github"],
             "extractor_args": yt_extractor_args,
-            "socket_timeout": 7.5,
+            "socket_timeout": 4.5,
+            "retries": 1,
+            "extractor_retries": 1,
+            "no_color": True,
+            "lazy_playlist": True,
             "retries": 1,
             "extractor_retries": 1,
         }
@@ -368,29 +376,57 @@ class SourceManager:
         self._configure_cookies()
 
     def _get_cached_song(self, key: str, requester: Optional[Union[discord.Member, discord.User, str]] = None) -> Optional[SongInfo]:
-        """Restituisce un SongInfo dalla cache in memoria se ancora valido e non scaduto."""
+        """Restituisce un SongInfo dalla cache in memoria (match esatto o fuzzy veloce >=0.80, <1ms)."""
         import time as _t
+        from difflib import SequenceMatcher as _SM
         now = _t.time()
+
+        def _clone(cs):
+            return SongInfo(
+                title=cs.title,
+                webpage_url=cs.webpage_url,
+                stream_url=cs.stream_url,
+                duration=cs.duration,
+                thumbnail=cs.thumbnail,
+                uploader=cs.uploader,
+                requester=requester or cs.requester,
+                source_type=cs.source_type,
+                spotify_url=cs.spotify_url,
+                search_query=cs.search_query,
+                http_headers=cs.http_headers,
+                is_direct_stream=cs.is_direct_stream,
+            )
+
         if key in self._resolution_cache:
             cached_song, ts = self._resolution_cache[key]
             if now - ts < 3600:  # 1 ora TTL
-                # Clona l'oggetto per aggiornare il requester corrente
-                return SongInfo(
-                    title=cached_song.title,
-                    webpage_url=cached_song.webpage_url,
-                    stream_url=cached_song.stream_url,
-                    duration=cached_song.duration,
-                    thumbnail=cached_song.thumbnail,
-                    uploader=cached_song.uploader,
-                    requester=requester or cached_song.requester,
-                    source_type=cached_song.source_type,
-                    spotify_url=cached_song.spotify_url,
-                    search_query=cached_song.search_query,
-                    http_headers=cached_song.http_headers,
-                    is_direct_stream=cached_song.is_direct_stream,
-                )
+                return _clone(cached_song)
             else:
                 del self._resolution_cache[key]
+
+        # Match fuzzy ultrarapido: evita chiamate yt-dlp da 2-5s per piccole varianti STT
+        q_clean = re.sub(r"[^a-z0-9\s]", " ", (key or "").lower()).strip()
+        q_clean = re.sub(r"\s+", " ", q_clean)
+        if len(q_clean) >= 5 and not q_clean.startswith("http"):
+            best_song = None
+            best_sc = 0.0
+            for ck, (cs, ts) in list(self._resolution_cache.items()):
+                if now - ts >= 3600:
+                    continue
+                t_clean = re.sub(r"[^a-z0-9\s]", " ", (getattr(cs, "title", "") or ck).lower()).strip()
+                ck_clean = re.sub(r"[^a-z0-9\s]", " ", (ck or "").lower()).strip()
+                for cand in (ck_clean, t_clean):
+                    if not cand:
+                        continue
+                    if cand == q_clean:
+                        return _clone(cs)
+                    sc = _SM(None, q_clean, cand).ratio()
+                    if sc > best_sc:
+                        best_sc = sc
+                        best_song = cs
+            if best_song is not None and best_sc >= 0.80:
+                logger.info(f"⚡ Fuzzy Cache HIT ({best_sc:.2f}) per '{key}' -> '{best_song.title}' (<1ms)!")
+                return _clone(best_song)
         return None
 
     def _cache_song(self, key: str, song: SongInfo):
@@ -1037,12 +1073,12 @@ class SourceManager:
             "no_warnings": True,
             "extract_flat": True,
             "source_address": "0.0.0.0",
-            "socket_timeout": 8.0,
+            "socket_timeout": 4.0,
         }
 
         try:
             with yt_dlp.YoutubeDL(sc_search_opts) as ydl:
-                search_res = ydl.extract_info(f"scsearch10:{clean_query}", download=False)
+                search_res = ydl.extract_info(f"scsearch5:{clean_query}", download=False)
                 if not search_res or "entries" not in search_res:
                     return None
 
@@ -1064,7 +1100,7 @@ class SourceManager:
                             "quiet": True,
                             "no_warnings": True,
                             "source_address": "0.0.0.0",
-                            "socket_timeout": 8.0,
+                            "socket_timeout": 4.0,
                         }) as ydl2:
                             info = ydl2.extract_info(sc_url, download=False)
                             dur = int(info.get("duration") or 0) if info else 0

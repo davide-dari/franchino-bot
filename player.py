@@ -1430,8 +1430,8 @@ class GuildPlayer:
 
         before_parts = []
         if stream_url.startswith("http://") or stream_url.startswith("https://"):
-            # Probe ultra-veloce: abbatte il tempo di analisi da 5.0s a ~0.1s
-            before_parts.append("-probesize 65536 -analyzeduration 100000 -fflags +nobuffer+fastseek")
+            # Probe ultra-rapido: avvio istantaneo senza attesa analyze (taglia ~100ms per brano)
+            before_parts.append("-probesize 32768 -analyzeduration 0 -fflags +nobuffer+fastseek -flags low_delay")
             before_parts.append("-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5")
             # Passa le intestazioni HTTP (User-Agent, etc.) se presenti per evitare 403 Forbidden su YouTube
             if http_headers:

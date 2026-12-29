@@ -3054,9 +3054,9 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                 ).strip()
 
                 self.player._manual_stop = False
-                # Se è una richiesta descrittiva/mood, Gemma la trasforma nella miglior query YouTube
+                # Se è una richiesta descrittiva/mood (almeno 3 parole), Gemma la trasforma nella miglior query YouTube
                 from brain import brain
-                if any(k in query.lower() for k in ("qualcosa", "un pezzo", "una canzone", "musica per", "un po di", "un po' di", "traccia da", "musica da")):
+                if len(query.split()) >= 3 and any(k in query.lower() for k in ("qualcosa", "un pezzo", "una canzone", "musica per", "un po di", "un po' di", "traccia da", "musica da")):
                     try:
                         refined = await brain.process_user_speech(
                             user_name=user.display_name,
@@ -3071,20 +3071,24 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                     except Exception as e:
                         logger.debug(f"Mood refinement fallback: {e}")
 
+                _t0 = time.monotonic()
                 asyncio.create_task(self._notify_channel(
                     f"🎙️ **{user.display_name}**: *\"Franchino metti {query}\"* — Avvio subito nel canale!"
                 ))
                 try:
                     songs = await asyncio.wait_for(
                         self.player.source_manager.resolve_url_or_query(query, requester=requester_arg),
-                        timeout=25.0,
+                        timeout=18.0,
                     )
+                    _t_res = (time.monotonic() - _t0) * 1000
                     if songs:
                         await self.player.play_now(
                             songs,
                             text_channel=self.player.text_channel,
                             voice_announce=None,
                         )
+                        _t_tot = (time.monotonic() - _t0) * 1000
+                        logger.info(f"⚡ Voice PLAY '{query}' -> '{songs[0].title}': resolve={_t_res:.0f}ms total={_t_tot:.0f}ms")
                         from central_hub import hub
                         asyncio.create_task(
                             hub.archive_interaction(

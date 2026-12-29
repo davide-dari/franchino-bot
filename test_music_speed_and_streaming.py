@@ -100,8 +100,8 @@ class TestMusicPlaybackSpeedAndOptimization(unittest.IsolatedAsyncioTestCase):
             before_options = kwargs.get("before_options", "")
 
             # Verifica flag di probe ultra-veloce
-            self.assertIn("-probesize 65536", before_options)
-            self.assertIn("-analyzeduration 100000", before_options)
+            self.assertIn("-probesize 32768", before_options)
+            self.assertIn("-analyzeduration 0", before_options)
             self.assertIn("-fflags +nobuffer+fastseek", before_options)
             self.assertIn("-reconnect 1", before_options)
             self.assertIn("-ss 15", before_options)
@@ -138,7 +138,7 @@ class TestMusicPlaybackSpeedAndOptimization(unittest.IsolatedAsyncioTestCase):
                 mock_ffmpeg.assert_called_once()
                 _, kwargs = mock_ffmpeg.call_args
                 before_options = kwargs.get("before_options", "")
-                self.assertIn("-probesize 65536", before_options)
+                self.assertIn("-probesize 32768", before_options)
                 self.assertIn("User-Agent: DirectAgent/1.0", before_options)
 
     @patch("discord.FFmpegPCMAudio")
