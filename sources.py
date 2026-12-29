@@ -1046,86 +1046,8 @@ class SourceManager:
         target: str,
         requester: Optional[Union[discord.Member, discord.User, str]]
     ) -> Optional[SongInfo]:
-        """
-        Motore di fallback automatico ad alta resilienza:
-        Quando YouTube applica il blocco anti-bot ('Sign in to confirm you're not a bot'),
-        ricerca ed estrae la traccia audio equivalente da SoundCloud (zero bot-check, zero DRM).
-        """
-        clean_query = target
-        if target.startswith("ytsearch1:") or target.startswith("ytsearch:"):
-            clean_query = re.sub(r"^ytsearch\d*:", "", target).strip()
-        elif "youtube.com" in target or "youtu.be" in target:
-            # Tenta di estrarre il titolo via oEmbed ufficiale YouTube (non subisce mai bot check)
-            try:
-                import requests
-                oembed_url = f"https://www.youtube.com/oembed?url={target}&format=json"
-                r = requests.get(oembed_url, timeout=3.0)
-                if r.status_code == 200:
-                    data = r.json()
-                    clean_query = data.get("title") or clean_query
-            except Exception:
-                pass
-
-        logger.info(f"🔎 Ricerca fallback su SoundCloud per: '{clean_query}'...")
-        sc_search_opts = {
-            "format": "ba/bestaudio/best",
-            "quiet": True,
-            "no_warnings": True,
-            "extract_flat": True,
-            "source_address": "0.0.0.0",
-            "socket_timeout": 4.0,
-        }
-
-        try:
-            with yt_dlp.YoutubeDL(sc_search_opts) as ydl:
-                search_res = ydl.extract_info(f"scsearch5:{clean_query}", download=False)
-                if not search_res or "entries" not in search_res:
-                    return None
-
-                entries = [e for e in (search_res.get("entries") or []) if e and e.get("url")]
-                # Preferisci tracce complete (> 45s) rispetto alle anteprime Go+ da 30s
-                full_entries = [e for e in entries if (e.get("duration") or 0) > 45 or e.get("duration") is None]
-                preview_entries = [e for e in entries if e not in full_entries]
-                ordered_entries = full_entries + preview_entries
-
-                for entry in ordered_entries:
-                    sc_url = entry.get("url")
-                    if not sc_url:
-                        continue
-
-                    # Prova ad estrarre il formato per questa voce (salta quelle con DRM Go+)
-                    try:
-                        with yt_dlp.YoutubeDL({
-                            "format": "ba/bestaudio/best",
-                            "quiet": True,
-                            "no_warnings": True,
-                            "source_address": "0.0.0.0",
-                            "socket_timeout": 4.0,
-                        }) as ydl2:
-                            info = ydl2.extract_info(sc_url, download=False)
-                            dur = int(info.get("duration") or 0) if info else 0
-                            if info and info.get("url"):
-                                # Evita di restituire un'anteprima da 30s se ci sono altri risultati completi
-                                if 0 < dur <= 35 and entry in full_entries and len(ordered_entries) > 1:
-                                    continue
-                                logger.info(f"✅ Trovata traccia alternativa su SoundCloud: '{info.get('title')}' ({dur}s)")
-                                return SongInfo(
-                                    title=info.get("title") or entry.get("title") or clean_query,
-                                    webpage_url=info.get("webpage_url") or sc_url,
-                                    stream_url=info.get("url"),
-                                    duration=dur,
-                                    thumbnail=info.get("thumbnail"),
-                                    uploader=info.get("uploader"),
-                                    requester=requester,
-                                    source_type="soundcloud",
-                                    http_headers=info.get("http_headers"),
-                                    is_direct_stream=True
-                                )
-                    except Exception:
-                        continue
-        except Exception as sc_err:
-            logger.warning(f"Errore durante fallback SoundCloud per '{clean_query}': {sc_err}")
-
+        """Provider SoundCloud disabilitato: usa esclusivamente YouTube."""
+        logger.debug(f"SoundCloud disabilitato (solo YouTube attivo) per '{target}'.")
         return None
 
     def _do_extract_single(self, target: str, requester: Optional[Union[discord.Member, discord.User]], opts: Dict[str, Any], download: bool = False) -> SongInfo:
