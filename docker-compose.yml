@@ -84,6 +84,7 @@ services:
       - OLLAMA_HOST=http://ollama:11434
       - OLLAMA_MODEL=gemma2:2b
       - YOUTUBE_PROXY=${YOUTUBE_PROXY:-socks5h://warp-proxy:1080}
+      - POT_PROVIDER_URL=${POT_PROVIDER_URL:-http://bgutil-provider:4416}
       - WEB_UI_PORT=${WEB_UI_PORT:-8090}
       - WEB_UI_URL=${WEB_UI_URL:-}
       - TUNNEL_METRICS_URL=${TUNNEL_METRICS_URL:-http://franchino-tunnel:20241/quicktunnel}
@@ -95,6 +96,8 @@ services:
       ollama:
         condition: service_started
       warp-proxy:
+        condition: service_started
+      bgutil-provider:
         condition: service_started
     volumes:
       - ./data:/app/data
@@ -140,6 +143,21 @@ services:
       resources:
         limits:
           memory: 384M
+
+  # ========================================================
+  # 4b. PO Token Provider (bgutil-ytdlp-pot-provider)
+  # Genera automaticamente PO Token validi per yt-dlp così
+  # YouTube funziona da IP datacenter senza esportare cookie.
+  # ========================================================
+  bgutil-provider:
+    image: brainicism/bgutil-ytdlp-pot-provider:latest
+    container_name: bgutil-provider
+    restart: unless-stopped
+    init: true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   # ========================================================
   # 5. Tunnel HTTPS pubblico (Cloudflare) per la Web App
