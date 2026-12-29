@@ -71,7 +71,94 @@
       font-weight: 700 !important;
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9) !important;
     }
+    #franchino-remember-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 10px 0 4px;
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.85);
+      cursor: pointer;
+      user-select: none;
+    }
+    #franchino-remember-row input {
+      width: 15px;
+      height: 15px;
+      accent-color: #e0b45c;
+      cursor: pointer;
+    }
   `;
+
+  const REMEMBER_KEY = "franchino_uo_remember_v1";
+
+  function loadRemembered() {
+    try {
+      const raw = localStorage.getItem(REMEMBER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveRemembered(user, pass) {
+    try {
+      localStorage.setItem(REMEMBER_KEY, JSON.stringify({ user, pass }));
+    } catch (_) {}
+  }
+
+  function clearRemembered() {
+    try {
+      localStorage.removeItem(REMEMBER_KEY);
+    } catch (_) {}
+  }
+
+  function disableGrayFar() {
+    try {
+      if (typeof settings === "object" && settings) {
+        if (settings.grayFar !== false) {
+          settings.grayFar = false;
+          if (typeof saveSettings === "function") saveSettings();
+          if (typeof rebuildTiles === "function") rebuildTiles();
+          if (typeof rebuildStatics === "function") rebuildStatics();
+        }
+      }
+    } catch (_) {}
+  }
+
+  function wireRememberCheckbox() {
+    if (document.getElementById("franchino-remember-row")) return;
+    const passInput = document.getElementById("lg-pass");
+    const userInput = document.getElementById("lg-user");
+    const hostLabel = passInput && passInput.closest("label");
+    if (!passInput || !userInput || !hostLabel) return;
+
+    const row = document.createElement("label");
+    row.id = "franchino-remember-row";
+    row.innerHTML = `<input type="checkbox" id="franchino-remember-cb"> <span>Ricorda utenza e password su questo browser</span>`;
+    hostLabel.insertAdjacentElement("afterend", row);
+
+    const cb = document.getElementById("franchino-remember-cb");
+    const saved = loadRemembered();
+    if (saved && saved.user) {
+      cb.checked = true;
+      setVal("lg-user", saved.user);
+      if (saved.pass) setVal("lg-pass", saved.pass);
+    }
+
+    const syncIfChecked = () => {
+      if (cb.checked) {
+        saveRemembered(userInput.value.trim(), passInput.value);
+      } else {
+        clearRemembered();
+      }
+    };
+    cb.addEventListener("change", syncIfChecked);
+    userInput.addEventListener("input", () => { if (cb.checked) syncIfChecked(); });
+    passInput.addEventListener("input", () => { if (cb.checked) syncIfChecked(); });
+
+    const goBtn = document.getElementById("lg-go");
+    if (goBtn) goBtn.addEventListener("click", syncIfChecked);
+  }
 
   function injectStyle() {
     if (document.getElementById("franchino-anima-style")) return;
@@ -139,10 +226,14 @@
   function boot() {
     injectStyle();
     applyDefaults();
-    prefillDiscordUser();
-    // Ri-applica server/porta se il launcher resetta il form
-    setTimeout(applyDefaults, 350);
-    setTimeout(applyDefaults, 900);
+    wireRememberCheckbox();
+    disableGrayFar();
+    const saved = loadRemembered();
+    if (!saved || !saved.user) prefillDiscordUser();
+    // Ri-applica server/porta e disattiva grigio se il launcher/opzioni ricaricano
+    setTimeout(() => { applyDefaults(); wireRememberCheckbox(); disableGrayFar(); }, 350);
+    setTimeout(() => { applyDefaults(); wireRememberCheckbox(); disableGrayFar(); }, 900);
+    setTimeout(disableGrayFar, 2500);
   }
 
   if (document.readyState === "loading") {
