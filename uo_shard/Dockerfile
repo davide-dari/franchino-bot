@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /src
 ARG MODERNUO_REF=main
-RUN git clone --depth 1 --branch "${MODERNUO_REF}" https://github.com/modernuo/ModernUO.git .
+RUN git clone --branch "${MODERNUO_REF}" https://github.com/modernuo/ModernUO.git .
 
 RUN chmod +x ./publish.sh && ./publish.sh release
 
