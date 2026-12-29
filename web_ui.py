@@ -1374,7 +1374,6 @@ def create_web_app(bot, player_manager) -> web.Application:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre il suono in vocale"}, status=500)
             label = f"{g['label']} ({cur_idx + 1}/{len(files)})" if len(files) > 1 else g["label"]
             new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
-            await _notify_discord(player, f"{g.get('emoji', '⚔️')} **{label}** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": label, "variant": cur_idx + 1, "total": len(files), "cooldown": new_cd})
         if key.startswith("custom:"):
             from player import play_custom_audio_file
@@ -1390,7 +1389,6 @@ def create_web_app(bot, player_manager) -> web.Application:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre il suono in vocale"}, status=500)
             label = meta["label"]
             new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
-            await _notify_discord(player, f"🎙️ Suono custom **{label}** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": label, "cooldown": new_cd})
         if key == "spumante_pop":
             from christmas_utils import generate_champagne_pop_wav
@@ -1400,11 +1398,9 @@ def create_web_app(bot, player_manager) -> web.Application:
             if not ok:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre lo spumante in vocale"}, status=500)
             new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
-            await _notify_discord(player, "🍾 **Stappo Spumante** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": "Stappo Spumante", "cooldown": new_cd})
         label = await player.play_sound_effect(key, resume=True)
         new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
-        await _notify_discord(player, f"🔊 Effetto **{label}** lanciato dalla **Web App**!")
         return web.json_response({"ok": True, "label": label, "cooldown": new_cd})
 
     async def api_sfx_upload(request: web.Request):

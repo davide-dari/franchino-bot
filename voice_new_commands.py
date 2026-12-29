@@ -105,7 +105,6 @@ async def try_handle_new_voice_command(
             if played_label:
                 mark_sfx_used(gid, user_name=uname, user_id=uid)
                 logger.info("🔊 Audio Soundboard avviato a voce da %s: '%s' -> '%s'", uname, sfx_query, played_label)
-                await sink._notify_channel(f"🔊 **{uname}** ha avviato **{played_label}** dalla Soundboard!")
             else:
                 await sink._notify_channel(f"⚠️ Non ho trovato nessun suono chiamato **\"{sfx_query}\"** nella Soundboard.")
                 _speak(f"Non ho trovato il suono {sfx_query} nella soundboard!")
@@ -139,7 +138,6 @@ async def try_handle_new_voice_command(
                 if played_magic:
                     mark_sfx_used(gid, user_name=uname, user_id=uid)
                     logger.info("✨ Magia UO lanciata a voce da %s: '%s' -> '%s'", uname, magic_query, played_magic)
-                    await sink._notify_channel(f"✨ **{uname}** ha lanciato **{played_magic}**!")
                     return True
 
     # ------------------------------------------------------------------
