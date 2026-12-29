@@ -14,7 +14,7 @@ import os
 import time
 from typing import Any, Dict, Optional, Tuple
 
-DEFAULT_SFX_COOLDOWN_SECONDS = 15.0
+DEFAULT_SFX_COOLDOWN_SECONDS = 0.0
 
 # Mappa guild_id (str) -> timestamp epoch di scadenza cooldown
 _COOLDOWN_EXPIRES: Dict[str, float] = {}
