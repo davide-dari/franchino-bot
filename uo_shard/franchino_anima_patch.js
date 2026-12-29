@@ -58,6 +58,19 @@
       background: rgba(74, 222, 128, 0.12);
       border: 1px solid rgba(74, 222, 128, 0.35);
     }
+    /* Minimappa sempre ben visibile e con bordo dorato UO */
+    #minimap {
+      z-index: 25 !important;
+      border: 1.5px solid rgba(224, 180, 92, 0.65) !important;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65) !important;
+      border-radius: 10px !important;
+    }
+    #minilabel {
+      z-index: 25 !important;
+      color: #e0b45c !important;
+      font-weight: 700 !important;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9) !important;
+    }
   `;
 
   function injectStyle() {
