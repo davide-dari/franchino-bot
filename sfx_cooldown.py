@@ -15,8 +15,14 @@ import time
 from typing import Any, Dict, Optional, Tuple
 
 DEFAULT_SFX_COOLDOWN_SECONDS = 0.0
+RESTRICTED_SFX_COOLDOWN_SECONDS = 15.0
+RESTRICTED_SFX_USERS = tuple(
+    u.strip().lower()
+    for u in os.getenv("SFX_COOLDOWN_USERS", "ema,emanuele").split(",")
+    if u.strip()
+)
 
-# Mappa guild_id (str) -> timestamp epoch di scadenza cooldown
+# Mappa chiave (guild_id o guild_id:user_key) -> timestamp epoch di scadenza cooldown
 _COOLDOWN_EXPIRES: Dict[str, float] = {}
 
 
@@ -26,7 +32,35 @@ def _norm_guild_id(guild_id: Any) -> str:
     return str(guild_id)
 
 
-def get_sfx_cooldown_seconds() -> float:
+def is_user_cooldown_restricted(user_name: Any = None, user_id: Any = None) -> bool:
+    """Restituisce True solo per gli utenti soggetti a cooldown (es. Ema / Emanuele)."""
+    raw_name = str(user_name or "").strip().lower()
+    if raw_name:
+        for pat in RESTRICTED_SFX_USERS:
+            if raw_name == pat or raw_name.startswith(pat) or pat in raw_name.split():
+                return True
+    raw_id = str(user_id or "").strip()
+    if raw_id and raw_id in RESTRICTED_SFX_USERS:
+        return True
+    return False
+
+
+def _state_key(guild_id: Any, user_name: Any = None, user_id: Any = None) -> str:
+    gid = _norm_guild_id(guild_id)
+    if user_id:
+        return f"{gid}:u:{user_id}"
+    if user_name:
+        return f"{gid}:n:{str(user_name).strip().lower()}"
+    return gid
+
+
+def get_sfx_cooldown_seconds(user_name: Any = None, user_id: Any = None) -> float:
+    if is_user_cooldown_restricted(user_name=user_name, user_id=user_id):
+        raw = os.getenv("SFX_RESTRICTED_COOLDOWN_SECONDS", str(RESTRICTED_SFX_COOLDOWN_SECONDS)).strip()
+        try:
+            return max(0.0, min(300.0, float(raw)))
+        except ValueError:
+            return RESTRICTED_SFX_COOLDOWN_SECONDS
     raw = os.getenv("SFX_COOLDOWN_SECONDS", str(DEFAULT_SFX_COOLDOWN_SECONDS)).strip()
     try:
         val = float(raw)
@@ -35,14 +69,20 @@ def get_sfx_cooldown_seconds() -> float:
     return max(0.0, min(300.0, val))
 
 
-def get_sfx_cooldown_state(guild_id: Any = None, *, now: Optional[float] = None) -> Dict[str, Any]:
-    gid = _norm_guild_id(guild_id)
-    total = get_sfx_cooldown_seconds()
+def get_sfx_cooldown_state(
+    guild_id: Any = None,
+    *,
+    user_name: Any = None,
+    user_id: Any = None,
+    now: Optional[float] = None,
+) -> Dict[str, Any]:
+    skey = _state_key(guild_id, user_name=user_name, user_id=user_id)
+    total = get_sfx_cooldown_seconds(user_name=user_name, user_id=user_id)
     cur = time.time() if now is None else float(now)
-    exp = float(_COOLDOWN_EXPIRES.get(gid, 0.0) or 0.0)
+    exp = float(_COOLDOWN_EXPIRES.get(skey, 0.0) or 0.0)
     rem = max(0.0, exp - cur)
-    if rem <= 0.0:
-        _COOLDOWN_EXPIRES.pop(gid, None)
+    if total <= 0.0 or rem <= 0.0:
+        _COOLDOWN_EXPIRES.pop(skey, None)
         return {
             "active": False,
             "remaining": 0.0,
@@ -59,8 +99,14 @@ def get_sfx_cooldown_state(guild_id: Any = None, *, now: Optional[float] = None)
     }
 
 
-def check_sfx_cooldown(guild_id: Any = None, *, now: Optional[float] = None) -> Tuple[bool, int, Dict[str, Any]]:
-    state = get_sfx_cooldown_state(guild_id, now=now)
+def check_sfx_cooldown(
+    guild_id: Any = None,
+    *,
+    user_name: Any = None,
+    user_id: Any = None,
+    now: Optional[float] = None,
+) -> Tuple[bool, int, Dict[str, Any]]:
+    state = get_sfx_cooldown_state(guild_id, user_name=user_name, user_id=user_id, now=now)
     if state["active"]:
         return False, int(state["remaining_int"]), state
     return True, 0, state
@@ -69,14 +115,16 @@ def check_sfx_cooldown(guild_id: Any = None, *, now: Optional[float] = None) -> 
 def mark_sfx_used(
     guild_id: Any = None,
     *,
+    user_name: Any = None,
+    user_id: Any = None,
     cooldown_seconds: Optional[float] = None,
     now: Optional[float] = None,
 ) -> Dict[str, Any]:
-    gid = _norm_guild_id(guild_id)
-    total = get_sfx_cooldown_seconds() if cooldown_seconds is None else max(0.0, float(cooldown_seconds))
+    skey = _state_key(guild_id, user_name=user_name, user_id=user_id)
+    total = get_sfx_cooldown_seconds(user_name=user_name, user_id=user_id) if cooldown_seconds is None else max(0.0, float(cooldown_seconds))
     cur = time.time() if now is None else float(now)
     if total <= 0.0:
-        _COOLDOWN_EXPIRES.pop(gid, None)
+        _COOLDOWN_EXPIRES.pop(skey, None)
         return {
             "active": False,
             "remaining": 0.0,
@@ -85,7 +133,7 @@ def mark_sfx_used(
             "expires_at": 0.0,
         }
     exp = cur + total
-    _COOLDOWN_EXPIRES[gid] = exp
+    _COOLDOWN_EXPIRES[skey] = exp
     return {
         "active": True,
         "remaining": round(total, 2),
@@ -99,7 +147,9 @@ def reset_sfx_cooldown(guild_id: Any = None) -> None:
     if guild_id is None:
         _COOLDOWN_EXPIRES.clear()
         return
-    _COOLDOWN_EXPIRES.pop(_norm_guild_id(guild_id), None)
+    gid = _norm_guild_id(guild_id)
+    for k in [k for k in _COOLDOWN_EXPIRES if k == gid or k.startswith(f"{gid}:")]:
+        _COOLDOWN_EXPIRES.pop(k, None)
 
 
 def format_cooldown_message(remaining_int: int, *, voice: bool = False) -> str:

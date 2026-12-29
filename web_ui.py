@@ -1287,10 +1287,27 @@ def create_web_app(bot, player_manager) -> web.Application:
                 _uo_sfx_state["by_key"] = {}
         return _uo_sfx_state["catalog"]
 
+    def _req_user_meta(request: web.Request, data: Optional[Dict[str, Any]] = None):
+        auth_u = None
+        try:
+            from discord_auth import get_authenticated_user
+            auth_u = get_authenticated_user(request)
+        except Exception:
+            auth_u = None
+        d = data or {}
+        if auth_u:
+            uid = str(auth_u.get("id") or "").strip() or None
+            uname = (auth_u.get("global_name") or auth_u.get("username") or d.get("user_name") or "").strip() or None
+            return uname, uid
+        uid = str(d.get("user_id") or "").strip() or None
+        uname = str(d.get("user_name") or request.query.get("user_name") or "").strip() or None
+        return uname, uid
+
     async def api_sfx_list(request: web.Request):
         from sfx_cooldown import get_sfx_cooldown_state
         guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
         gid = str(guild.id) if guild else "default"
+        req_uname, req_uid = _req_user_meta(request)
         custom_items = _load_custom_sfx()
         items = [
             {
@@ -1320,7 +1337,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             "effects": items,
             "custom_count": len(custom_items),
             "uo_count": len(uo_groups),
-            "cooldown": get_sfx_cooldown_state(gid),
+            "cooldown": get_sfx_cooldown_state(gid, user_name=req_uname, user_id=req_uid),
         })
 
     async def api_sfx_play(request: web.Request):
@@ -1329,9 +1346,10 @@ def create_web_app(bot, player_manager) -> web.Application:
         key = (data.get("key") or "").strip()
         guild, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
         gid = str(guild.id) if guild else "default"
+        req_uname, req_uid = _req_user_meta(request, data)
         if not player or not player.voice_client or not player.voice_client.is_connected():
             return web.json_response({"ok": False, "error": "Franchino non è in vocale"}, status=400)
-        allowed, rem_s, cd_state = check_sfx_cooldown(gid)
+        allowed, rem_s, cd_state = check_sfx_cooldown(gid, user_name=req_uname, user_id=req_uid)
         if not allowed:
             return web.json_response(
                 {"ok": False, "error": format_cooldown_message(rem_s), "cooldown": cd_state},
@@ -1355,7 +1373,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             if not ok:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre il suono in vocale"}, status=500)
             label = f"{g['label']} ({cur_idx + 1}/{len(files)})" if len(files) > 1 else g["label"]
-            new_cd = mark_sfx_used(gid)
+            new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
             await _notify_discord(player, f"{g.get('emoji', '⚔️')} **{label}** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": label, "variant": cur_idx + 1, "total": len(files), "cooldown": new_cd})
         if key.startswith("custom:"):
@@ -1371,7 +1389,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             if not ok:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre il suono in vocale"}, status=500)
             label = meta["label"]
-            new_cd = mark_sfx_used(gid)
+            new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
             await _notify_discord(player, f"🎙️ Suono custom **{label}** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": label, "cooldown": new_cd})
         if key == "spumante_pop":
@@ -1381,11 +1399,11 @@ def create_web_app(bot, player_manager) -> web.Application:
             ok = await play_custom_audio_file(player, wav_path, interrupt_music=True, resume=True)
             if not ok:
                 return web.json_response({"ok": False, "error": "Impossibile riprodurre lo spumante in vocale"}, status=500)
-            new_cd = mark_sfx_used(gid)
+            new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
             await _notify_discord(player, "🍾 **Stappo Spumante** lanciato dalla **Web App**!")
             return web.json_response({"ok": True, "label": "Stappo Spumante", "cooldown": new_cd})
         label = await player.play_sound_effect(key, resume=True)
-        new_cd = mark_sfx_used(gid)
+        new_cd = mark_sfx_used(gid, user_name=req_uname, user_id=req_uid)
         await _notify_discord(player, f"🔊 Effetto **{label}** lanciato dalla **Web App**!")
         return web.json_response({"ok": True, "label": label, "cooldown": new_cd})
 

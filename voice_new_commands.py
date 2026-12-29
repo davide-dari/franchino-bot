@@ -95,14 +95,15 @@ async def try_handle_new_voice_command(
                 await sink._notify_channel("⚠️ Non sono connesso in vocale!")
                 return True
             gid = getattr(getattr(player, "guild", None), "id", None) or "default"
-            allowed, rem_s, _ = check_sfx_cooldown(gid)
+            uid = getattr(user, "id", None)
+            allowed, rem_s, _ = check_sfx_cooldown(gid, user_name=uname, user_id=uid)
             if not allowed:
                 await sink._notify_channel(f"⏳ {format_cooldown_message(rem_s)}")
                 _speak(format_cooldown_message(rem_s, voice=True))
                 return True
             played_label = await find_and_play_sfx(player, sfx_query)
             if played_label:
-                mark_sfx_used(gid)
+                mark_sfx_used(gid, user_name=uname, user_id=uid)
                 logger.info("🔊 Audio Soundboard avviato a voce da %s: '%s' -> '%s'", uname, sfx_query, played_label)
                 await sink._notify_channel(f"🔊 **{uname}** ha avviato **{played_label}** dalla Soundboard!")
             else:
@@ -128,14 +129,15 @@ async def try_handle_new_voice_command(
             vc = getattr(player, "voice_client", None)
             if vc and vc.is_connected():
                 gid = getattr(getattr(player, "guild", None), "id", None) or "default"
-                allowed, rem_s, _ = check_sfx_cooldown(gid)
+                uid = getattr(user, "id", None)
+                allowed, rem_s, _ = check_sfx_cooldown(gid, user_name=uname, user_id=uid)
                 if not allowed:
                     await sink._notify_channel(f"⏳ {format_cooldown_message(rem_s)}")
                     _speak(format_cooldown_message(rem_s, voice=True))
                     return True
                 played_magic = await find_and_play_uo_magic(player, magic_query)
                 if played_magic:
-                    mark_sfx_used(gid)
+                    mark_sfx_used(gid, user_name=uname, user_id=uid)
                     logger.info("✨ Magia UO lanciata a voce da %s: '%s' -> '%s'", uname, magic_query, played_magic)
                     await sink._notify_channel(f"✨ **{uname}** ha lanciato **{played_magic}**!")
                     return True
