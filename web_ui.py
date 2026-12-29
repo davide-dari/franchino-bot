@@ -777,8 +777,18 @@ def create_web_app(bot, player_manager) -> web.Application:
             songs = await player.source_manager.resolve_url_or_query(query, requester=req_user)
             if not songs:
                 return web.json_response({"ok": False, "error": "Nessun brano trovato"}, status=404)
-            await player.add_songs(songs, text_channel=getattr(player, "text_channel", None))
-            return web.json_response({"ok": True, "added": len(songs), "first": _serialize_song(songs[0])})
+            was_radio = getattr(getattr(player, "current", None), "source_type", "") == "radio"
+            text_ch = getattr(player, "text_channel", None)
+            if was_radio and hasattr(player, "play_now"):
+                await player.play_now(songs, text_channel=text_ch)
+            else:
+                await player.add_songs(songs, text_channel=text_ch)
+            return web.json_response({
+                "ok": True,
+                "added": len(songs),
+                "replaced_radio": was_radio,
+                "first": _serialize_song(songs[0]),
+            })
         except Exception as e:
             return web.json_response({"ok": False, "error": str(e)}, status=500)
 

@@ -522,11 +522,17 @@ def register_extra_routes(
             return web.json_response({"ok": False, "error": "Playlist vuota o non trovata"}, status=404)
         req_user = make_requester(data)
         added = 0
+        was_radio = getattr(getattr(player, "current", None), "source_type", "") == "radio"
         for tr in pl["tracks"][:15]:
             try:
                 songs = await player.source_manager.resolve_url_or_query(tr["query"], requester=req_user)
                 if songs:
-                    await player.add_songs(songs, text_channel=getattr(player, "text_channel", None))
+                    text_ch = getattr(player, "text_channel", None)
+                    if was_radio and added == 0 and hasattr(player, "play_now"):
+                        await player.play_now(songs, text_channel=text_ch)
+                        was_radio = False
+                    else:
+                        await player.add_songs(songs, text_channel=text_ch)
                     added += len(songs)
             except Exception:
                 continue
