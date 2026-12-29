@@ -6727,21 +6727,23 @@ function initUoGlobe3D() {
     }
     _uoGlobe.texReady = true;
   };
-  img.src = '/assets/uo_outlands_map.jpg?v=uhd2';
+  img.src = '/assets/uo_outlands_map.jpg?v=uhd3';
 
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
 
   // Stato Google Earth: transizione fluida Globo 3D <-> Piramide Tile HD (z=3..10)
-  // Riferimento pixel a z=3 (1 tile = 256px). L'overworld occupa x∈[0,560], y∈[0,512]
-  // ed è centrato nella texture equirettangolare 4096x2048 con offset (1068,128) size (1960,1792).
+  // Mondo completo exploreoutlands.com a z=3 (1 tile = 256px): 1024x512 px (4x2 tile)
+  // - Overworld (sfondo oceano #003751): x ∈ [0, 576]
+  // - Dungeon & Istanze (sfondo nero #000000): x ∈ [576, 1024]
+  // Nella texture 4096x2048 l'immagine è traslata di +224 px (z=3) per centrare l'overworld su u=0.5.
   const GE = {
     mode: 'globe',     // 'globe' | 'tiles'
     blend: 0,          // 0 = solo globo, 1 = solo tile HD
     tileZ: 3.6,        // livello zoom continuo [3.4 .. 10.6]
     targetZ: 3.6,
-    cx3: 280,          // centro in coordinate pixel z=3
-    cy3: 245,
+    cx3: 288,          // centro in coordinate pixel z=3 (288 = centro overworld)
+    cy3: 256,
     velX: 0,
     velY: 0,
     dragging: false,
@@ -6750,7 +6752,7 @@ function initUoGlobe3D() {
     ptrs: new Map(),
     lastPinch: 0,
     tiles: new Map(),  // cache LRU: "z/x/y" -> { img, state: 0|1|2, used }
-    maxCache: 220,
+    maxCache: 260,
     tick: 0,
     dirty: true,
     canvas: document.getElementById('uoTilesCanvas'),
@@ -6760,18 +6762,15 @@ function initUoGlobe3D() {
   window._uoGE = GE;
 
   function _globeToPx3(yaw, pitch) {
-    const u = 0.5 - yaw / (2 * Math.PI);
+    const u = ((0.5 - yaw / (2 * Math.PI)) % 1 + 1) % 1;
     const v = 0.5 - pitch / Math.PI;
-    const px3 = ((u * 4096 - 1068) / 1960) * 560;
-    const py3 = ((v * 2048 - 128) / 1792) * 512;
-    return [
-      Math.max(12, Math.min(548, px3)),
-      Math.max(12, Math.min(500, py3)),
-    ];
+    const px3 = (u * 1024 - 224 + 1024) % 1024;
+    const py3 = Math.max(8, Math.min(504, v * 512));
+    return [px3, py3];
   }
   function _px3ToGlobe(px3, py3) {
-    const u = (1068 + (px3 / 560) * 1960) / 4096;
-    const v = (128 + (py3 / 512) * 1792) / 2048;
+    const u = ((px3 + 224) % 1024) / 1024;
+    const v = py3 / 512;
     return [
       (0.5 - u) * 2 * Math.PI,
       Math.max(-1.25, Math.min(1.25, (0.5 - v) * Math.PI)),
@@ -6825,19 +6824,27 @@ function initUoGlobe3D() {
     const ctx = GE.ctx;
     const W = GE.canvas.width;
     const H = GE.canvas.height;
-    ctx.fillStyle = '#003751';
+    // Sfondo nero globale (dungeon/istanze) + oceano #003751 sulla metà overworld
+    ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, W, H);
 
     const zInt = Math.max(3, Math.min(10, Math.round(GE.tileZ)));
-    const scaleZ = Math.pow(2, GE.tileZ - 3);      // px schermo per px z=3 (a dpr=1 sarebbe scalato)
+    const scaleZ = Math.pow(2, GE.tileZ - 3);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const pxPerZ3 = scaleZ * dpr * 1.15;
     const tileScreenPx = Math.pow(2, 3 - zInt) * 256 * pxPerZ3;
     const halfW = W / 2;
     const halfH = H / 2;
+    const owLeft = halfW + (0 - GE.cx3) * pxPerZ3;
+    const owRight = halfW + (576 - GE.cx3) * pxPerZ3;
+    if (owRight > 0 && owLeft < W) {
+      ctx.fillStyle = '#003751';
+      ctx.fillRect(Math.max(0, owLeft), 0, Math.min(W, owRight) - Math.max(0, owLeft), H);
+    }
+
     const worldScale = Math.pow(2, zInt - 3);
-    const maxTileX = Math.ceil(2.25 * worldScale) - 1;
-    const maxTileY = Math.ceil(2.05 * worldScale) - 1;
+    const maxTileX = Math.ceil(4.0 * worldScale) - 1;
+    const maxTileY = Math.ceil(2.0 * worldScale) - 1;
 
     const minX = Math.floor((GE.cx3 * worldScale - (halfW / pxPerZ3) * worldScale) / 256);
     const maxX = Math.floor((GE.cx3 * worldScale + (halfW / pxPerZ3) * worldScale) / 256);
@@ -6871,7 +6878,7 @@ function initUoGlobe3D() {
             }
           }
           if (!drawn && entry.state !== 1) {
-            ctx.fillStyle = '#003751';
+            ctx.fillStyle = (tx * 256 / worldScale) < 576 ? '#003751' : '#000000';
             ctx.fillRect(dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
           }
         }
@@ -6883,7 +6890,7 @@ function initUoGlobe3D() {
   // Calcola lo zoom tile ESATTO che corrisponde alla scala in pixel del centro del globo 3D
   // così lo stacco tra globo e tile HD è completamente invisibile.
   const _TAN_HALF_FOV = Math.tan(0.38); // fovy = 0.76
-  const _Z3_PER_WORLD = (2048 / Math.PI) * (512 / 1792); // ~186.25 px z=3 per 1 rad lat
+  const _Z3_PER_WORLD = 512 / Math.PI;  // ~162.97 px z=3 per 1 rad lat (mondo 1024x512 = 2:1)
   function _matchTileZForDist(dist) {
     const hCss = Math.max(120, canvas.clientHeight || 300);
     const dSurf = Math.max(0.18, dist - 1.0);
@@ -6901,14 +6908,14 @@ function initUoGlobe3D() {
     const now = performance.now();
     if (now - _prewarmedAt < 400) return;
     _prewarmedAt = now;
-    for (let y = 0; y <= 1; y++) for (let x = 0; x <= 2; x++) _getTile(3, x, y);
+    for (let y = 0; y <= 1; y++) for (let x = 0; x <= 3; x++) _getTile(3, x, y);
     const [px3, py3] = _globeToPx3(_uoGlobe.yaw, _uoGlobe.pitch);
     const cx4 = Math.floor((px3 * 2) / 256);
     const cy4 = Math.floor((py3 * 2) / 256);
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const tx = cx4 + dx, ty = cy4 + dy;
-        if (tx >= 0 && tx <= 4 && ty >= 0 && ty <= 3) _getTile(4, tx, ty);
+        if (tx >= 0 && tx <= 7 && ty >= 0 && ty <= 3) _getTile(4, tx, ty);
       }
     }
   }
@@ -6958,7 +6965,7 @@ function initUoGlobe3D() {
       const newScale = Math.pow(2, nextZ - 3) * dpr * 1.15;
       const worldX = GE.cx3 + ox / oldScale;
       const worldY = GE.cy3 + oy / oldScale;
-      GE.cx3 = Math.max(0, Math.min(560, worldX - ox / newScale));
+      GE.cx3 = Math.max(0, Math.min(1024, worldX - ox / newScale));
       GE.cy3 = Math.max(0, Math.min(512, worldY - oy / newScale));
     }
     GE.targetZ = nextZ;
@@ -7014,7 +7021,7 @@ function initUoGlobe3D() {
       const pxPerZ3 = Math.pow(2, GE.tileZ - 3) * 1.15;
       GE.velX = -dx / pxPerZ3;
       GE.velY = -dy / pxPerZ3;
-      GE.cx3 = Math.max(0, Math.min(560, GE.cx3 + GE.velX));
+      GE.cx3 = Math.max(0, Math.min(1024, GE.cx3 + GE.velX));
       GE.cy3 = Math.max(0, Math.min(512, GE.cy3 + GE.velY));
       GE.dirty = true;
     });
@@ -7191,7 +7198,7 @@ function initUoGlobe3D() {
 
     if (GE.blend > 0.02) {
       if (!GE.dragging && (Math.abs(GE.velX) > 0.001 || Math.abs(GE.velY) > 0.001)) {
-        GE.cx3 = Math.max(0, Math.min(560, GE.cx3 + GE.velX));
+        GE.cx3 = Math.max(0, Math.min(1024, GE.cx3 + GE.velX));
         GE.cy3 = Math.max(0, Math.min(512, GE.cy3 + GE.velY));
         GE.velX *= 0.91;
         GE.velY *= 0.91;
