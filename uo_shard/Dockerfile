@@ -2,7 +2,7 @@
 # ModernUO Server - Multi-stage ARM64-native build (.NET)
 # Builds ModernUO from source cleanly for Oracle ARM64 (or x86_64) hosts.
 # ==============================================================================
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git \
@@ -18,7 +18,7 @@ RUN chmod +x ./publish.sh && ./publish.sh release
 # ==============================================================================
 # Runtime stage (lightweight)
 # ==============================================================================
-FROM mcr.microsoft.com/dotnet/runtime:9.0 AS runtime
+FROM mcr.microsoft.com/dotnet/runtime:11.0 AS runtime
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libargon2-1 \
