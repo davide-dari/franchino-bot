@@ -9409,6 +9409,7 @@ async function checkMarketAlerts() {
 // ---------- MUSICA EXTRA: TESTI SINCRONIZZATI, SLEEP TIMER, VOTE-SKIP ----------
 let _lyricsSynced = [];
 let _lyricsLastTrack = '';
+let _lyricsLastPlain = '';
 async function toggleLyrics() {
   const card = document.getElementById('lyricsCard');
   const open = card.style.display === 'none';
@@ -9416,19 +9417,25 @@ async function toggleLyrics() {
   if (!open) return;
   const body = document.getElementById('lyricsBody');
   const title = state && state.current ? state.current.title : '';
+  const dur = state && state.current && state.current.duration ? '&duration=' + encodeURIComponent(Math.round(state.current.duration)) : '';
   if (!title) { body.textContent = 'Nessun brano in riproduzione.'; return; }
-  if (title === _lyricsLastTrack && _lyricsSynced.length) { syncLyricsHighlight(); return; }
+  if (title === _lyricsLastTrack && (_lyricsSynced.length || _lyricsLastPlain)) {
+    if (_lyricsSynced.length) syncLyricsHighlight();
+    return;
+  }
   body.textContent = '🔎 Cerco testo sincronizzato...';
-  const r = await api('/api/music/lyrics?q=' + encodeURIComponent(title));
-  if (!r.ok) { body.textContent = r.error || 'Testo non trovato.'; _lyricsSynced = []; return; }
+  const r = await api('/api/music/lyrics?q=' + encodeURIComponent(title) + dur);
+  if (!r.ok) { body.textContent = r.error || 'Testo non trovato.'; _lyricsSynced = []; _lyricsLastPlain = ''; return; }
   _lyricsLastTrack = title;
-  document.getElementById('lyricsTitle').textContent = `🎤 ${r.track}${r.artist ? ' — ' + r.artist : ''}`;
   _lyricsSynced = r.synced || [];
+  _lyricsLastPlain = r.plain || '';
+  const srcTag = r.source ? ` · ${r.source}` : '';
+  document.getElementById('lyricsTitle').textContent = `🎤 ${r.track}${r.artist ? ' — ' + r.artist : ''}${srcTag}`;
   if (_lyricsSynced.length) {
     body.innerHTML = _lyricsSynced.map((l, i) => `<div id="lyr_${i}" style="padding:2px 4px;border-radius:6px;transition:all .15s">${_esc(l.text)}</div>`).join('');
     syncLyricsHighlight();
   } else {
-    body.innerHTML = _esc(r.plain || 'Testo non disponibile.').replace(/\n/g, '<br>');
+    body.innerHTML = _esc(_lyricsLastPlain || 'Testo non disponibile.').replace(/\n/g, '<br>');
   }
 }
 function syncLyricsHighlight() {
@@ -9680,14 +9687,19 @@ async function openNowPlaying() {
   document.getElementById('npOverlay').classList.add('open');
   const pane = document.getElementById('npLyricsPane');
   const title = state && state.current ? state.current.title : '';
+  const dur = state && state.current && state.current.duration ? '&duration=' + encodeURIComponent(Math.round(state.current.duration)) : '';
   if (!title) { pane.textContent = 'Nessun brano in riproduzione.'; return; }
-  if (title !== _lyricsLastTrack || !_lyricsSynced.length) {
+  if (title !== _lyricsLastTrack || (!_lyricsSynced.length && !_lyricsLastPlain)) {
     pane.innerHTML = '<div class="skel"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:65%"></div>';
-    const r = await api('/api/music/lyrics?q=' + encodeURIComponent(title));
+    const r = await api('/api/music/lyrics?q=' + encodeURIComponent(title) + dur);
     if (r.ok && (r.synced || []).length) {
       _lyricsLastTrack = title;
       _lyricsSynced = r.synced;
+      _lyricsLastPlain = r.plain || '';
     } else if (r.ok && r.plain) {
+      _lyricsLastTrack = title;
+      _lyricsSynced = [];
+      _lyricsLastPlain = r.plain;
       pane.innerHTML = _esc(r.plain).replace(/\n/g, '<br>');
       return;
     } else {
@@ -9695,8 +9707,12 @@ async function openNowPlaying() {
       return;
     }
   }
-  pane.innerHTML = _lyricsSynced.map((l, i) => `<div class="np-lyr-line" id="nplyr_${i}">${_esc(l.text)}</div>`).join('');
-  syncNowPlayingLyrics();
+  if (_lyricsSynced.length) {
+    pane.innerHTML = _lyricsSynced.map((l, i) => `<div class="np-lyr-line" id="nplyr_${i}">${_esc(l.text)}</div>`).join('');
+    syncNowPlayingLyrics();
+  } else {
+    pane.innerHTML = _esc(_lyricsLastPlain || 'Testo non disponibile.').replace(/\n/g, '<br>');
+  }
 }
 function closeNowPlaying() {
   const el = document.getElementById('npOverlay');

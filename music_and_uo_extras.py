@@ -19,7 +19,8 @@ import os
 import re
 import time
 import uuid
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 import aiohttp
 from aiohttp import web
@@ -35,6 +36,8 @@ NOTES_FILE = os.path.join(DATA_DIR, "uo_guild_notes.json")
 _SLEEP_TIMERS: Dict[str, Dict[str, Any]] = {}
 _VOTE_SKIPS: Dict[str, Dict[str, Any]] = {}
 _SPAWN_TASKS: Dict[str, asyncio.Task] = {}
+_LYRICS_CACHE: Dict[str, Tuple[Dict[str, Any], float]] = {}
+_LYRICS_CACHE_TTL = 3600.0
 
 # Preset spawn timer rapidi UO Outlands
 SPAWN_PRESETS = [
@@ -62,11 +65,72 @@ def _save_json(path: str, data: Any) -> None:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
 
+_LYRICS_NOISE_BRACKETS = re.compile(
+    r"\s*[\(\[\{][^)\]\}]*(?:"
+    r"official|ufficiale|video|audio|lyrics?|testo|testi|karaoke|sub\s*ita|traduzione|"
+    r"hd|4k|8k|hq|mv|visualizer|remaster(?:ed)?|live|acoustic|acustic[oa]|"
+    r"radio\s*edit|extended|mix|version|clip|prod\.?|feat\.?|ft\.?|explicit|clean|"
+    r"sanremo|full\s*album|bonus\s*track|original|lyric\s*video|music\s*video"
+    r")[^)\]\}]*[\)\]\}]",
+    flags=re.IGNORECASE,
+)
+_LYRICS_FEAT_TAIL = re.compile(r"\s+(?:feat\.?|ft\.?|with|featuring)\s+.*$", flags=re.IGNORECASE)
+_LYRICS_PIPE_TAIL = re.compile(r"\s*[|｜]\s*.*$")
+_LYRICS_MULTI_SPACE = re.compile(r"\s+")
+
+
 def _clean_song_query(title: str) -> str:
-    t = str(title or "")
-    t = re.sub(r"\s*[\(\[](?:official\s*(?:music\s*)?video|audio|lyrics?|hd|4k|visualizer|remaster(?:ed)?|live)[\)\]]", "", t, flags=re.IGNORECASE)
-    t = re.sub(r"\s+", " ", t).strip()
+    t = str(title or "").strip()
+    if not t:
+        return ""
+    t = _LYRICS_PIPE_TAIL.sub("", t)
+    for _ in range(3):
+        nt = _LYRICS_NOISE_BRACKETS.sub("", t)
+        if nt == t:
+            break
+        t = nt
+    t = re.sub(r"\s*(?:official\s*(?:music\s*)?video|video\s*ufficiale|lyric\s*video|testo\s*ufficiale|lyrics?|testo)\s*$", "", t, flags=re.IGNORECASE)
+    t = t.replace('"', "").replace("“", "").replace("”", "")
+    t = _LYRICS_MULTI_SPACE.sub(" ", t).strip(" -–—:;,.")
     return t
+
+
+def _split_artist_track(cleaned: str) -> Tuple[str, str]:
+    """Estrae (artist, track) da titoli tipo 'Artista - Titolo'."""
+    for sep in (" - ", " – ", " — "):
+        if sep in cleaned:
+            left, right = cleaned.split(sep, 1)
+            artist = _LYRICS_FEAT_TAIL.sub("", left).strip(" -–—:;,.")
+            track = _LYRICS_FEAT_TAIL.sub("", right).strip(" -–—:;,.")
+            if artist and track:
+                return artist, track
+    return "", _LYRICS_FEAT_TAIL.sub("", cleaned).strip()
+
+
+def _pick_best_lrclib(results: List[Dict[str, Any]], duration: Optional[float] = None) -> Dict[str, Any]:
+    """Sceglie il miglior risultato LRCLIB preferendo syncedLyrics e durata più vicina."""
+    def _score(r: Dict[str, Any]) -> Tuple[int, float]:
+        has_synced = 2 if (r.get("syncedLyrics") or "").strip() else (1 if (r.get("plainLyrics") or "").strip() else 0)
+        if duration and duration > 0 and isinstance(r.get("duration"), (int, float)):
+            diff = abs(float(r["duration"]) - float(duration))
+        else:
+            diff = 0.0
+        return (-has_synced, diff)
+
+    return min(results, key=_score)
+
+
+def _format_lrclib_hit(best: Dict[str, Any], fallback_title: str) -> Dict[str, Any]:
+    synced = _parse_lrc(best.get("syncedLyrics") or "")
+    plain = (best.get("plainLyrics") or "").strip()
+    return {
+        "ok": True,
+        "track": best.get("trackName") or fallback_title,
+        "artist": best.get("artistName") or "",
+        "synced": synced,
+        "plain": plain,
+        "source": "LRCLIB" if synced else "LRCLIB (testo)",
+    }
 
 
 def _parse_lrc(lrc_text: str) -> List[Dict[str, Any]]:
@@ -81,33 +145,111 @@ def _parse_lrc(lrc_text: str) -> List[Dict[str, Any]]:
     return lines
 
 
-async def fetch_lyrics_lrclib(title: str) -> Dict[str, Any]:
+async def fetch_lyrics_lrclib(title: str, duration: Optional[float] = None) -> Dict[str, Any]:
     clean = _clean_song_query(title)
     if not clean:
         return {"ok": False, "error": "Nessun brano in riproduzione"}
-    url = "https://lrclib.net/api/search"
+
+    cache_key = clean.lower()
+    cached = _LYRICS_CACHE.get(cache_key)
+    if cached and (time.time() - cached[1]) < _LYRICS_CACHE_TTL:
+        return cached[0]
+
+    artist, track = _split_artist_track(clean)
+    headers = {"User-Agent": "FranchinoBot/2.0 (https://franchino-app.duckdns.org)"}
+    timeout = aiohttp.ClientTimeout(total=8.0)
+    search_queries: List[str] = []
+    if artist and track:
+        search_queries.append(f"{artist} {track}")
+    flat_clean = re.sub(r"[-–—]+", " ", clean)
+    flat_clean = _LYRICS_MULTI_SPACE.sub(" ", flat_clean).strip()
+    if flat_clean and flat_clean not in search_queries:
+        search_queries.append(flat_clean)
+    if track and track not in search_queries:
+        search_queries.append(track)
+
     try:
-        timeout = aiohttp.ClientTimeout(total=8.0)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(url, params={"q": clean}, headers={"User-Agent": "FranchinoBot/2.0"}) as resp:
-                if resp.status != 200:
-                    return {"ok": False, "error": f"LRCLIB HTTP {resp.status}"}
-                results = await resp.json()
-                if not isinstance(results, list) or not results:
-                    return {"ok": False, "error": f"Nessun testo trovato per '{clean}'"}
-                best = next((r for r in results if r.get("syncedLyrics")), results[0])
-                synced = _parse_lrc(best.get("syncedLyrics") or "")
-                plain = (best.get("plainLyrics") or "").strip()
-                return {
-                    "ok": True,
-                    "track": best.get("trackName") or clean,
-                    "artist": best.get("artistName") or "",
-                    "synced": synced,
-                    "plain": plain,
-                }
+        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
+            # 1) Match esatto su LRCLIB (/api/get) se abbiamo artista + titolo
+            if artist and track:
+                params: Dict[str, Any] = {"artist_name": artist, "track_name": track}
+                if duration and duration > 0:
+                    params["duration"] = int(round(duration))
+                try:
+                    async with session.get("https://lrclib.net/api/get", params=params) as resp:
+                        if resp.status == 200:
+                            data = await resp.json()
+                            if isinstance(data, dict) and ((data.get("syncedLyrics") or "").strip() or (data.get("plainLyrics") or "").strip()):
+                                out = _format_lrclib_hit(data, track or clean)
+                                _cache_lyrics(cache_key, out)
+                                return out
+                except Exception:
+                    pass
+
+            # 2) Ricerca multi-query su LRCLIB (/api/search)
+            best_plain_only: Optional[Dict[str, Any]] = None
+            for sq in search_queries:
+                try:
+                    async with session.get("https://lrclib.net/api/search", params={"q": sq}) as resp:
+                        if resp.status != 200:
+                            continue
+                        results = await resp.json()
+                        if not isinstance(results, list) or not results:
+                            continue
+                        valid = [
+                            r for r in results
+                            if isinstance(r, dict) and ((r.get("syncedLyrics") or "").strip() or (r.get("plainLyrics") or "").strip())
+                        ]
+                        if not valid:
+                            continue
+                        best = _pick_best_lrclib(valid, duration=duration)
+                        out = _format_lrclib_hit(best, track or clean)
+                        if out["synced"]:
+                            _cache_lyrics(cache_key, out)
+                            return out
+                        if best_plain_only is None and out["plain"]:
+                            best_plain_only = out
+                except Exception:
+                    continue
+
+            if best_plain_only:
+                _cache_lyrics(cache_key, best_plain_only)
+                return best_plain_only
+
+            # 3) Fallback automatico a lyrics.ovh se abbiamo artista + titolo
+            if artist and track:
+                try:
+                    ovh_url = f"https://api.lyrics.ovh/v1/{quote(artist)}/{quote(track)}"
+                    async with session.get(ovh_url) as resp:
+                        if resp.status == 200:
+                            data = await resp.json()
+                            plain = (data.get("lyrics") or "").strip() if isinstance(data, dict) else ""
+                            if plain:
+                                out = {
+                                    "ok": True,
+                                    "track": track,
+                                    "artist": artist,
+                                    "synced": [],
+                                    "plain": plain,
+                                    "source": "lyrics.ovh",
+                                }
+                                _cache_lyrics(cache_key, out)
+                                return out
+                except Exception:
+                    pass
+
+            return {"ok": False, "error": f"Nessun testo trovato per '{clean}'"}
     except Exception as e:
         logger.debug(f"Errore fetch lyrics '{clean}': {e}")
         return {"ok": False, "error": "Servizio testi temporaneamente non disponibile"}
+
+
+def _cache_lyrics(key: str, payload: Dict[str, Any]) -> None:
+    if len(_LYRICS_CACHE) > 128:
+        oldest = sorted(_LYRICS_CACHE.keys(), key=lambda k: _LYRICS_CACHE[k][1])[:32]
+        for k in oldest:
+            _LYRICS_CACHE.pop(k, None)
+    _LYRICS_CACHE[key] = (payload, time.time())
 
 
 def register_music_uo_routes(
@@ -123,13 +265,27 @@ def register_music_uo_routes(
     # ==================================================================
     async def api_music_lyrics(request: web.Request):
         q = (request.query.get("q") or "").strip()
-        if not q:
+        duration: Optional[float] = None
+        raw_dur = (request.query.get("duration") or "").strip()
+        if raw_dur:
+            try:
+                d_val = float(raw_dur)
+                if d_val > 0:
+                    duration = d_val
+            except Exception:
+                pass
+        if not q or duration is None:
             _, player = pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
             if player and getattr(player, "current", None):
-                q = getattr(player.current, "title", "") or ""
+                if not q:
+                    q = getattr(player.current, "title", "") or ""
+                if duration is None:
+                    cur_dur = getattr(player.current, "duration", None)
+                    if isinstance(cur_dur, (int, float)) and cur_dur > 0:
+                        duration = float(cur_dur)
         if not q:
             return web.json_response({"ok": False, "error": "Nessun brano in onda"})
-        res = await fetch_lyrics_lrclib(q)
+        res = await fetch_lyrics_lrclib(q, duration=duration)
         return web.json_response(res)
 
     # ==================================================================
