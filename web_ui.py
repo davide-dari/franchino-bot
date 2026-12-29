@@ -879,10 +879,16 @@ def create_web_app(bot, player_manager) -> web.Application:
             vc.resume()
             await _notify_discord(player, "▶️ Playback ripreso dalla **Web App**.")
         elif action == "skip":
-            await player.skip()
+            import inspect as _insp
+            _r = player.skip()
+            if _insp.isawaitable(_r):
+                await _r
             await _notify_discord(player, "⏭️ Brano saltato dalla **Web App**.")
         elif action == "stop":
-            await player.stop()
+            import inspect as _insp
+            _r = player.stop()
+            if _insp.isawaitable(_r):
+                await _r
             await _notify_discord(player, "⏹️ Riproduzione fermata e coda svuotata dalla **Web App**.")
         elif action == "shuffle":
             player.shuffle_queue()
