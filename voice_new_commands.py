@@ -111,6 +111,36 @@ async def try_handle_new_voice_command(
             return True
 
     # ------------------------------------------------------------------
+    # -1.15 LANCIA MAGIA UO OUTLANDS ("lancia un flamestrike", "casta un recall", "lancia una fireball")
+    # ------------------------------------------------------------------
+    m_magic = re.match(
+        r"^(?:lancia|casta|scaglia|evoca|fai|usa)\s+"
+        r"(?:(?:l['’]|il|lo|la|un|una|un['’])\s+)?(?:(?:magia|incantesimo|spell)(?:\s+(?:di|del|della|dello))?\s+)?(.+)$",
+        cmd_no_wake,
+        flags=re.IGNORECASE,
+    )
+    if m_magic:
+        magic_query = (m_magic.group(1) or "").strip(" .,!?\"'")
+        # Evita conflitti con "lancia un dado", "lancia una moneta", "lancia quiz", "lancia audio"
+        if magic_query and not re.search(r"\b(dado|dadi|moneta|testa|croce|quiz|sondaggio|audio|suono|effetto|sound|soundboard|radio|canzone|musica|brano|playlist)\b", magic_query, re.I):
+            from sfx_cooldown import check_sfx_cooldown, format_cooldown_message, mark_sfx_used
+            from web_ui import find_and_play_uo_magic
+            vc = getattr(player, "voice_client", None)
+            if vc and vc.is_connected():
+                gid = getattr(getattr(player, "guild", None), "id", None) or "default"
+                allowed, rem_s, _ = check_sfx_cooldown(gid)
+                if not allowed:
+                    await sink._notify_channel(f"⏳ {format_cooldown_message(rem_s)}")
+                    _speak(format_cooldown_message(rem_s, voice=True))
+                    return True
+                played_magic = await find_and_play_uo_magic(player, magic_query)
+                if played_magic:
+                    mark_sfx_used(gid)
+                    logger.info("✨ Magia UO lanciata a voce da %s: '%s' -> '%s'", uname, magic_query, played_magic)
+                    await sink._notify_channel(f"✨ **{uname}** ha lanciato **{played_magic}**!")
+                    return True
+
+    # ------------------------------------------------------------------
     # -1. CHE COSA SAI FARE? (elenco dinamico auto-aggiornato)
     # ------------------------------------------------------------------
     from capabilities import build_capabilities_embed_and_voice, is_capabilities_question

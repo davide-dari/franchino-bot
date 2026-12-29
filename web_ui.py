@@ -128,6 +128,132 @@ async def find_and_play_sfx(player, query: str) -> Optional[str]:
     if best_key and best_fx_score >= 0.62:
         return await player.play_sound_effect(best_key, resume=True)
     return None
+
+
+_UO_MAGIC_ALIASES: Dict[str, str] = {
+    "fireball": "uo:magic_fyrbal", "palla di fuoco": "uo:magic_fyrbal", "fyrbal": "uo:magic_fyrbal",
+    "flamestrike": "uo:flamstrk", "flame strike": "uo:flamstrk", "flamstrk": "uo:flamstrk", "fiamma": "uo:flamstrk",
+    "energy bolt": "uo:nrgybolt", "ebolt": "uo:nrgybolt", "nrgybolt": "uo:nrgybolt", "dardo energia": "uo:nrgybolt",
+    "lightning": "uo:lightningstrike", "fulmine": "uo:lightningstrike", "saetta": "uo:lightningstrike",
+    "thunderstorm": "uo:thunderstorm", "temporale": "uo:thunderstorm", "tuono": "uo:thunderstorm",
+    "earthquake": "uo:earthquake", "terremoto": "uo:earthquake",
+    "heal": "uo:heal", "cura": "uo:heal", "curami": "uo:heal", "mini heal": "uo:heal",
+    "greater heal": "uo:gratheal", "cura grande": "uo:gratheal", "mega cura": "uo:gratheal", "gheal": "uo:gratheal",
+    "cure": "uo:cure", "antidoto": "uo:cure", "cura veleno": "uo:cure",
+    "arch cure": "uo:archcure", "archcure": "uo:archcure",
+    "bless": "uo:bless", "benedizione": "uo:bless",
+    "curse": "uo:curse", "maledizione": "uo:curse",
+    "mass curse": "uo:masscurs", "maledizione di massa": "uo:masscurs",
+    "mass dispel": "uo:massdisp", "dispel": "uo:massdisp", "dissolvi": "uo:massdisp",
+    "paralyze": "uo:paralyze", "paralisi": "uo:paralyze", "para": "uo:paralyze",
+    "paralyze field": "uo:parafild", "campo paralisi": "uo:parafild", "parafield": "uo:parafild",
+    "poison": "uo:poison", "veleno": "uo:poison", "avvelena": "uo:poison",
+    "harm": "uo:harm", "danno": "uo:harm",
+    "mind blast": "uo:mindblst", "mindblast": "uo:mindblst",
+    "mana drain": "uo:manadran", "drena mana": "uo:manadran",
+    "mana vampire": "uo:manavamp", "vampiro mana": "uo:manavamp",
+    "mark": "uo:mark", "segna": "uo:mark", "marchia": "uo:mark",
+    "recall": "uo:recall", "teletrasporto": "uo:recall", "richiama": "uo:recall",
+    "gate": "uo:gatetrvl", "gate travel": "uo:gatetrvl", "portale": "uo:gatetrvl",
+    "teleport": "uo:teleport",
+    "invisibility": "uo:invisibl", "invisibile": "uo:invisibl", "invis": "uo:invisibl",
+    "reveal": "uo:reveal", "rivela": "uo:reveal",
+    "resurrect": "uo:resurect", "res": "uo:resurect", "rianima": "uo:resurect", "resurrezione": "uo:resurect",
+    "blade spirit": "uo:bladesprt", "bladespirit": "uo:bladesprt", "spirito lama": "uo:bladesprt", "lame": "uo:bladesprt",
+    "energy field": "uo:nergyfld", "campo energia": "uo:nergyfld",
+    "explosion": "uo:explode", "explode": "uo:explode", "esplosione": "uo:explode", "bomba": "uo:explode",
+    "feeblemind": "uo:feblmind",
+    "clumsy": "uo:clumsy",
+    "weaken": "uo:weaken", "indebolisci": "uo:weaken",
+    "protection": "uo:protect", "protezione": "uo:protect",
+    "arch protection": "uo:aprotect", "aprotect": "uo:aprotect",
+    "hailstorm": "uo:hailstorm", "grandine": "uo:hailstorm",
+    "whirlwind": "uo:whirlwind", "vortice": "uo:whirlwind",
+    "nether bolt": "uo:netherbolt", "netherbolt": "uo:netherbolt",
+    "flame": "uo:flame", "fuoco": "uo:flame",
+    "wind": "uo:wind", "vento": "uo:wind",
+    "wisp": "uo:wisp",
+    "arcane circle": "uo:arcanecircle",
+    "cleansing winds": "uo:cleansingwinds",
+    "spell plague": "uo:spellplague",
+    "mass sleep": "uo:masssleep",
+    "purge magic": "uo:purgemagic",
+}
+_uo_magic_rr: Dict[str, int] = {}
+
+
+async def find_and_play_uo_magic(player, query: str) -> Optional[str]:
+    """
+    Cerca e lancia un suono di magia reale di Ultima Online (categoria 'magie')
+    con alias italiani/inglesi, match fuzzy e rotazione round-robin delle varianti.
+    Ritorna l'etichetta della magia lanciata oppure None se non trovata.
+    """
+    from difflib import SequenceMatcher
+    from player import play_custom_audio_file
+
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    uo_dir = os.path.join(base_dir, "sounds", "uo")
+    cat_path = os.path.join(base_dir, "data", "uo_sounds_catalog.json")
+    try:
+        with open(cat_path, "r", encoding="utf-8") as fh:
+            groups = json.load(fh).get("groups") or []
+    except Exception:
+        return None
+    magie = [g for g in groups if g.get("category") == "magie"]
+    if not magie:
+        return None
+    by_key = {g["key"]: g for g in magie}
+
+    q_norm = re.sub(r"[^a-z0-9àèéìòùáéíóú\s]", " ", (query or "").lower())
+    q_norm = re.sub(r"^(?:una?|la|lo|il|l|magia|incantesimo|spell|di|del|della|dello)\s+", "", q_norm).strip()
+    q_norm = re.sub(r"\s+", " ", q_norm).strip()
+    if not q_norm:
+        return None
+
+    chosen = None
+    # 1. Alias esatto o contenuto
+    if q_norm in _UO_MAGIC_ALIASES:
+        chosen = by_key.get(_UO_MAGIC_ALIASES[q_norm])
+    if not chosen:
+        for alias, key in sorted(_UO_MAGIC_ALIASES.items(), key=lambda x: -len(x[0])):
+            if alias in q_norm or (len(q_norm) >= 4 and q_norm in alias):
+                chosen = by_key.get(key)
+                if chosen:
+                    break
+    # 2. Match fuzzy sul catalogo delle 71 magie
+    if not chosen:
+        best_score = 0.0
+        for g in magie:
+            for cand in (g.get("id", "").replace("_", " "), (g.get("label") or "").lower()):
+                if not cand:
+                    continue
+                if cand == q_norm:
+                    sc = 1.0
+                elif q_norm in cand or cand in q_norm:
+                    sc = 0.88
+                else:
+                    sc = SequenceMatcher(None, q_norm, cand).ratio()
+                if sc > best_score:
+                    best_score = sc
+                    chosen = g
+        if best_score < 0.62:
+            chosen = None
+
+    if not chosen or not chosen.get("files"):
+        return None
+    files = chosen["files"]
+    key = chosen["key"]
+    cur_idx = int(_uo_magic_rr.get(key, 0)) % len(files)
+    _uo_magic_rr[key] = (cur_idx + 1) % len(files)
+    path = os.path.join(uo_dir, os.path.basename(files[cur_idx]))
+    if not os.path.isfile(path):
+        return None
+    ok = await play_custom_audio_file(player, path, interrupt_music=True, resume=True)
+    if not ok:
+        return None
+    if len(files) > 1:
+        return f"{chosen['label']} ({cur_idx + 1}/{len(files)})"
+    return chosen["label"]
 TUNNEL_METRICS_URL = os.getenv(
     "TUNNEL_METRICS_URL",
     "http://franchino-tunnel:20241/quicktunnel",
