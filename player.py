@@ -1756,6 +1756,18 @@ class GuildPlayer:
 
         self._cancel_inactivity_timer()
 
+        # Se c'è una radio live attiva e l'utente mette una canzone, interrompi subito la radio!
+        if (
+            self.is_active
+            and getattr(self.current, "source_type", "") == "radio"
+            and any(getattr(s, "source_type", "") != "radio" for s in songs)
+        ):
+            logger.info("📻➡️🎵 Radio live interrotta automaticamente per avviare subito il brano richiesto.")
+            for song in reversed(songs):
+                self.queue.appendleft(song)
+            self.skip()
+            return
+
         for song in songs:
             self.queue.append(song)
 

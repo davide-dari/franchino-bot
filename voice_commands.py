@@ -477,6 +477,8 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
         "franchino", "frankino", "francino", "franchì", "franchí",
         "franchini", "franchin", "franghino", "franceschino",
         "franckino", "franchina", "franchinn", "franhino",
+        "franchio", "franchinoo", "frangino", "francinio",
+        "franchìno", "francìno", "franckìno", "frenckino", "frencino",
     )
 
     @classmethod
@@ -545,7 +547,7 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                     rest_part = ft_str[len(prefix_part):]
                     if len(rest_part) >= 6 and rest_part not in cls.EXCLUDED_WAKE_WORDS:
                         ratio = difflib.SequenceMatcher(None, rest_part, "franchino").ratio()
-                        if ratio >= 0.84:
+                        if ratio >= 0.78:
                             c_start = ft_match.start()
                             c_end = ft_match.end()
                             c_before = clean_text[:c_start].strip(" ,.!?:;-")
@@ -565,7 +567,7 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                 if tok in cls.EXCLUDED_WAKE_WORDS:
                     continue
                 ratio = difflib.SequenceMatcher(None, tok, "franchino").ratio()
-                if ratio >= 0.84:
+                if ratio >= 0.78:
                     prefix_str = clean_text[:tok_match.start()].rstrip(" ,.:;!?\'\"-")
                     hey_m = cls.HEY_PREFIX_RE.search(prefix_str)
                     if hey_m:
@@ -595,7 +597,7 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                 if len(joined) < 8 or joined in cls.EXCLUDED_WAKE_WORDS:
                     continue
                 ratio = difflib.SequenceMatcher(None, joined, "franchino").ratio()
-                if ratio >= 0.84:
+                if ratio >= 0.78:
                     prefix_str = clean_text[:all_tokens[i].start()].rstrip(" ,.:;!?\'\"-")
                     hey_m = cls.HEY_PREFIX_RE.search(prefix_str)
                     if hey_m:

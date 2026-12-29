@@ -322,12 +322,15 @@ class SourceManager:
             "extract_flat": False,
             "nocheckcertificate": True,
             "cachedir": self.ytdlp_cache_dir,
-            "concurrent_fragment_downloads": 4,
+            "concurrent_fragment_downloads": 8,
             "buffersize": 64 * 1024,
             "http_chunk_size": 10485760,
             "remote_components": ["ejs:github"],
             "extractor_args": yt_extractor_args,
-            "socket_timeout": 12.0,
+            "socket_timeout": 7.5,
+            "retries": 1,
+            "fragment_retries": 1,
+            "extractor_retries": 1,
         }
         if NODE_PATH:
             self.ydl_opts_stream["js_runtimes"] = {"node": {}}
@@ -343,7 +346,9 @@ class SourceManager:
             "cachedir": self.ytdlp_cache_dir,
             "remote_components": ["ejs:github"],
             "extractor_args": yt_extractor_args,
-            "socket_timeout": 12.0,
+            "socket_timeout": 7.5,
+            "retries": 1,
+            "extractor_retries": 1,
         }
         if NODE_PATH:
             self.ydl_opts_flat["js_runtimes"] = {"node": {}}
@@ -1089,11 +1094,10 @@ class SourceManager:
 
     def _do_extract_single(self, target: str, requester: Optional[Union[discord.Member, discord.User]], opts: Dict[str, Any], download: bool = False) -> SongInfo:
         cache_dir = "/tmp/franchino_cache"
-        os.makedirs(cache_dir, exist_ok=True)
-        self._cleanup_cache(cache_dir, max_files=32)
-
         run_opts = dict(opts)
         if download:
+            os.makedirs(cache_dir, exist_ok=True)
+            self._cleanup_cache(cache_dir, max_files=32)
             run_opts["outtmpl"] = os.path.join(cache_dir, "%(id)s.%(ext)s")
 
         with yt_dlp.YoutubeDL(run_opts) as ydl:
