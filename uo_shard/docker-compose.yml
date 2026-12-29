@@ -11,6 +11,8 @@ services:
         MODERNUO_REF: main
     container_name: franchino-modernuo
     restart: unless-stopped
+    stdin_open: true
+    tty: true
     environment:
       - TZ=Europe/Rome
     ports:
