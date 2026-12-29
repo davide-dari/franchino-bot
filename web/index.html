@@ -2412,6 +2412,12 @@
     backdrop-filter: blur(10px);
     color: var(--text); font-variant-numeric: tabular-nums;
   }
+  button.uo-status-pill {
+    cursor: pointer; font-family: inherit;
+    transition: transform .13s ease, border-color .15s ease, background .15s ease;
+  }
+  button.uo-status-pill:hover { border-color: rgba(246,217,146,.55); background: rgba(34,26,18,.88); }
+  button.uo-status-pill:active { transform: scale(.96); }
   html[data-theme="light"] .uo-status-pill { background: rgba(154,109,31,.09); }
   .uo-status-pill.online { border-color: rgba(48,209,88,.42); color: #7dff9b; }
   html[data-theme="light"] .uo-status-pill.online { color: #167a32; }
@@ -4255,7 +4261,7 @@
           </div>
         </div>
         <div class="uo-status-row">
-          <span class="uo-status-pill" id="uoHeroStatus">⏳ Controllo shard...</span>
+          <button type="button" class="uo-status-pill" id="uoHeroStatus" onclick="openUoTab('news')" title="Apri Stato & News">⏳ Controllo shard...</button>
           <span class="uo-status-pill" id="uoSocietyCountdown">🔁 Reset Society: --</span>
         </div>
       </div>
@@ -4303,8 +4309,8 @@
         <canvas class="uo-tiles-canvas" id="uoTilesCanvas" aria-hidden="true"></canvas>
       </div>
 
-      <!-- LEVEL 1: 4 Category Pillars (Bespoke Ultima Online Medieval Icons) -->
-      <div class="uo-cat-deck" id="uoCats" role="tablist" aria-label="Categorie UO Outlands">
+      <!-- LEVEL 1: 3 Category Pillars (Bespoke Ultima Online Medieval Icons) -->
+      <div class="uo-cat-deck" id="uoCats" role="tablist" aria-label="Categorie UO Outlands" style="grid-template-columns:repeat(3,minmax(0,1fr))">
         <button class="uo-cat-card" data-uocat="market" onclick="openUoCategory('market')">
           <span class="uo-cat-ico" aria-hidden="true">
             <!-- UO Gold Coin Pouch / Merchant -->
@@ -4336,30 +4342,7 @@
             <span class="uo-cat-sub">4 strumenti</span>
           </span>
         </button>
-        <button class="uo-cat-card" data-uocat="server" onclick="openUoCategory('server')">
-          <span class="uo-cat-ico" aria-hidden="true">
-            <!-- UO Moongate Portal -->
-            <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="6.5" ry="9"/><ellipse cx="12" cy="12" rx="3.2" ry="5.4"/><path d="M12 2.2v1.6M12 20.2v1.6M4 12h1.5M18.5 12H20"/><path d="M6.8 6.5l1 1M16.2 16.5l1 1M17.2 6.5l-1 1M7.8 16.5l-1 1"/></svg>
-          </span>
-          <span class="uo-cat-meta">
-            <span class="uo-cat-title">Server</span>
-            <span class="uo-cat-sub">Stato &amp; Mappa live</span>
-          </span>
-          <span class="uo-cat-pill" id="uoCatServerPill" style="display:none">ON</span>
-        </button>
       </div>
-
-      <!-- Accesso diretto 1-tap alla Mappa Interattiva Explore Outlands -->
-      <button class="uo-cat-card" style="width:100%;margin-bottom:10px;padding:10px 14px" onclick="openUoTab('map')">
-        <span class="uo-cat-ico" aria-hidden="true" style="width:36px;height:36px">
-          <svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-        </span>
-        <span class="uo-cat-meta">
-          <span class="uo-cat-title">Mappa Interattiva Outlands</span>
-          <span class="uo-cat-sub">exploreoutlands.com • Prevalia, dungeon &amp; vendor</span>
-        </span>
-        <span style="color:var(--uo-gold-hi);font-weight:800;font-size:15px">›</span>
-      </button>
 
       <!-- LEVEL 2: Contextual Sub-Navigation (UO Vector Icons) -->
       <div class="uo-tabs" id="uoTabs">
@@ -4390,42 +4373,11 @@
         </button>
 
         <button class="uo-tab cat-hidden" data-uotab="vendor" data-uocat="market" onclick="openUoTab('vendor', this)">
-          <svg viewBox="0 0 24 24"><path d="M9 3h6l-1 3c2.8 1.2 5 4.2 5 8 0 3.7-2.6 6.7-7 6.7s-7-3-7-6.7c0-3.8 2.2-6.8 5-8L9 3z"/></svg>Vendor &amp; Market
+          <svg viewBox="0 0 24 24"><path d="M9 3h6l-1 3c2.8 1.2 5 4.2 5 8 0 3.7-2.6 6.7-7 6.7s-7-3-7-6.7c0-3.8 2.2-6.8 5-8L9 3z"/></svg>Vendor Search
         </button>
         <button class="uo-tab cat-hidden" data-uotab="news" data-uocat="server" onclick="openUoTab('news', this)">
           <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="6.5" ry="9"/><ellipse cx="12" cy="12" rx="3" ry="5"/></svg>Stato &amp; News
         </button>
-        <button class="uo-tab cat-hidden" data-uotab="map" data-uocat="server" onclick="openUoTab('map', this)">
-          <svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>Mappa Live
-        </button>
-      </div>
-
-      <!-- EXPLORE OUTLANDS MAPPA INTERATTIVA (riadattata al tema Obsidian & Gold) -->
-      <div class="uo-pane" id="uo-map">
-        <div class="uo-explore-card" id="uoExploreCard">
-          <div class="uo-explore-head">
-            <div>
-              <div class="uo-explore-title">🗺️ Mappa Interattiva Outlands</div>
-              <div class="uo-explore-sub" id="uoExplorePosLabel">Prevalia • 2721, 1641 (zoom 3)</div>
-            </div>
-            <div class="uo-explore-coords">
-              <input type="text" id="uoExploreCoordInput" placeholder="es. 2721,1641" onkeydown="if(event.key==='Enter')jumpExploreCustom()">
-              <button class="btn uo-gold-btn" style="padding:6px 11px;font-size:11.5px;border-radius:10px" onclick="jumpExploreCustom()">Vai</button>
-              <button class="btn sec" id="uoExploreExpandBtn" style="padding:6px 10px;font-size:11.5px;border-radius:10px" onclick="toggleExploreExpand()">⛶</button>
-            </div>
-          </div>
-          <div class="uo-explore-frame-wrap">
-            <iframe id="uoExploreIframe" title="Explore Outlands Map" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
-          </div>
-          <div class="uo-explore-pins">
-            <button class="uo-explore-pin" onclick="jumpExploreMap(2721,1641,3,'Prevalia')">🏠 Prevalia</button>
-            <button class="uo-explore-pin" onclick="jumpExploreMap(1910,2060,3,'Outpost')">⚓ Outpost</button>
-            <button class="uo-explore-pin" onclick="jumpExploreMap(3345,1470,4,'Inferno')">🌋 Inferno</button>
-            <button class="uo-explore-pin" onclick="jumpExploreMap(1922,1266,4,'Mausoleum')">💀 Mausoleum</button>
-            <button class="uo-explore-pin" onclick="jumpExploreMap(2564,2595,4,'Pulma')">🌊 Pulma</button>
-            <button class="uo-explore-pin" onclick="jumpExploreMap(2048,2048,1,'Tutto')">🌐 Tutto</button>
-          </div>
-        </div>
       </div>
 
       <div class="uo-pane active" id="uo-calc">
@@ -7605,46 +7557,28 @@ const _UO_TAB_CAT = {
   vendor: 'market',
   calc: 'build', builds: 'build', wiki: 'build', scripts: 'build',
   spawns: 'guild', alerts: 'guild', loot: 'guild', notes: 'guild',
-  news: 'server', map: 'server',
+  news: 'server',
 };
 const _UO_CAT_DEFAULT = {
   market: 'vendor',
   build: 'calc',
   guild: 'spawns',
-  server: 'map',
+  server: 'news',
 };
-let _uoExploreLoaded = false;
-function ensureExploreMapLoaded() {
-  const f = document.getElementById('uoExploreIframe');
-  if (!f || _uoExploreLoaded) return;
-  _uoExploreLoaded = true;
-  f.src = 'https://exploreoutlands.com/#pos:2721,1641,3';
-}
-function jumpExploreMap(x, y, z, label) {
-  const f = document.getElementById('uoExploreIframe');
-  const lbl = document.getElementById('uoExplorePosLabel');
-  _uoExploreLoaded = true;
-  if (f) f.src = `https://exploreoutlands.com/#pos:${x},${y},${z || 4}`;
-  if (lbl) lbl.textContent = `${label ? label + ' • ' : ''}${x}, ${y} (zoom ${z || 4})`;
-}
-function jumpExploreCustom() {
-  const raw = (document.getElementById('uoExploreCoordInput').value || '').replace(/[()]/g, '').trim();
-  const m = raw.match(/(\d+)\s*[,\s]\s*(\d+)/);
-  if (!m) { toast('Inserisci coordinate valide (es. 2721, 1641)', true); return; }
-  jumpExploreMap(parseInt(m[1], 10), parseInt(m[2], 10), 4, 'Posizione');
-}
 function openCoordsOnExploreMap(loc) {
   const m = String(loc || '').match(/(\d+)\s*[,\s]\s*(\d+)/);
   closeVendorDetail();
-  openUoTab('map');
-  if (m) jumpExploreMap(parseInt(m[1], 10), parseInt(m[2], 10), 5, 'Vendor');
-}
-function toggleExploreExpand() {
-  const card = document.getElementById('uoExploreCard');
-  const btn = document.getElementById('uoExploreExpandBtn');
-  if (!card) return;
-  const exp = card.classList.toggle('expanded');
-  if (btn) btn.textContent = exp ? '✕' : '⛶';
+  const card = document.getElementById('uoMap3dCard');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  if (m) {
+    initUoGlobe3D();
+    if (window._uoGE) {
+      window._uoGE.cx3 = parseInt(m[1], 10) * 0.121;
+      window._uoGE.cy3 = parseInt(m[2], 10) * 0.121;
+      window._uoGE.targetZ = 6.2;
+      window._uoGE.dirty = true;
+    }
+  }
 }
 const _uoLastTabByCat = { ..._UO_CAT_DEFAULT };
 
@@ -7680,7 +7614,6 @@ function openUoTab(tab, btnEl) {
   const el = document.getElementById('uo-' + tab);
   if (el) el.classList.add('active');
   if (tab === 'alerts') loadAlerts();
-  if (tab === 'map') ensureExploreMapLoaded();
   if (tab === 'vendor') loadMarketAlerts();
   if (tab === 'loot') loadUoLoot();
   if (tab === 'spawns') loadUoSpawns();
