@@ -554,8 +554,8 @@ class SourceManager:
             clean["extractor_args"] = {"youtubepot-bgutilhttp": {"base_url": [POT_PROVIDER_URL.rstrip("/")]}}
         else:
             clean.pop("extractor_args", None)
-        # Non forzare lo spawn di node ad ogni brano (risparmia ~2-5s per canzone!)
-        clean.pop("js_runtimes", None)
+        if NODE_PATH:
+            clean["js_runtimes"] = {"node": {}}
         return clean
 
     async def resolve_url_or_query(self, query: str, requester: Optional[Union[discord.Member, discord.User]] = None) -> List[SongInfo]:
@@ -957,13 +957,12 @@ class SourceManager:
         elif in_blocco:
             tentativi = [("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False)]
         elif YOUTUBE_PROXY:
-            # Con proxy SOCKS5 (es. Cloudflare WARP), YouTube lega l'URL stream all'IPv6
-            # del proxy: scaricare il file audio Opus/WebM localmente (~0.7s) garantisce
-            # che FFmpeg lo riproduca senza mai ricevere 403 o errori IPv6.
+            # 1. Prova prima client mobile + bgutil PO Token (zero download, ~2s!)
+            # 2. Fallback download locale via proxy + JS runtime (garantisce zero 403)
             tentativi = [
+                ("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False),
                 ("proxy_download", self._get_proxy_download_opts(self.ydl_opts_stream), True),
                 ("cookie", self.ydl_opts_stream, False),
-                ("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False),
             ]
         else:
             tentativi = [
