@@ -1,0 +1,48 @@
+services:
+  # ============================================================================
+  # 1. ModernUO Game Server (TCP 2593)
+  # Richiede i file originali del client UO (.mul / .uop) in ./uodata
+  # ============================================================================
+  modernuo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        MODERNUO_REF: main
+    container_name: franchino-modernuo
+    restart: unless-stopped
+    environment:
+      - TZ=Europe/Rome
+    ports:
+      # Esposto per client desktop ClassicUO (opzionale aprire TCP 2593 sul firewall OCI)
+      - "0.0.0.0:2593:2593"
+    volumes:
+      - ./config:/app/Configuration
+      - ./saves:/app/Saves
+      - ./logs:/app/Logs
+      - ./uodata:/app/uodata:ro
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+        reservations:
+          memory: 384M
+
+  # ============================================================================
+  # 2. Ponte WebSocket <-> TCP (websockify)
+  # Espone ModernUO TCP:2593 su WebSocket locale 127.0.0.1:6080
+  # Caddy pubblica poi wss://franchino-app.duckdns.org/uo-ws -> 127.0.0.1:6080
+  # ============================================================================
+  uo-websockify:
+    image: novnc/websockify:latest
+    container_name: franchino-uo-ws
+    restart: unless-stopped
+    command: ["6080", "modernuo:2593"]
+    ports:
+      - "127.0.0.1:6080:6080"
+    depends_on:
+      - modernuo
+    deploy:
+      resources:
+        limits:
+          memory: 64M
