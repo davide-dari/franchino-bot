@@ -552,10 +552,12 @@ class SourceManager:
         clean["socket_timeout"] = 6.0
         if POT_PROVIDER_URL:
             clean["extractor_args"] = {"youtubepot-bgutilhttp": {"base_url": [POT_PROVIDER_URL.rstrip("/")]}}
+            # Con bgutil-provider attivo, evitare lo spawn di Node.js risparmia ~7s per brano su ARM!
+            clean.pop("js_runtimes", None)
         else:
             clean.pop("extractor_args", None)
-        if NODE_PATH:
-            clean["js_runtimes"] = {"node": {}}
+            if NODE_PATH:
+                clean["js_runtimes"] = {"node": {}}
         return clean
 
     async def resolve_url_or_query(self, query: str, requester: Optional[Union[discord.Member, discord.User]] = None) -> List[SongInfo]:
