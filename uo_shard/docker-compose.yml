@@ -34,7 +34,9 @@ services:
   # Caddy pubblica poi wss://franchino-app.duckdns.org/uo-ws -> 127.0.0.1:6080
   # ============================================================================
   uo-websockify:
-    image: novnc/websockify:latest
+    build:
+      context: .
+      dockerfile: websockify.Dockerfile
     container_name: franchino-uo-ws
     restart: unless-stopped
     command: ["6080", "modernuo:2593"]
