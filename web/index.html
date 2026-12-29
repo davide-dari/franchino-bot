@@ -10279,10 +10279,10 @@ async function deleteCitoMsg(id) {
     S.vel = delta * (16.6 / dt);
     const degPerSec = (delta / dt) * 1000;
     _playScratchBurst(degPerSec);
-    // Invia lo scratch reale in tempo reale al canale Discord tramite Franchino (throttle 70ms)
-    if (S.playing && now - _lastScratchSend >= 70) {
+    // Invia lo scratch reale in tempo reale al canale Discord tramite Franchino (throttle 45ms, alta sensibilità)
+    if (S.playing && now - _lastScratchSend >= 45) {
       _lastScratchSend = now;
-      const rate = Math.max(-3.5, Math.min(3.5, degPerSec / 200));
+      const rate = Math.max(-4.0, Math.min(4.0, degPerSec / 110));
       _sendDiscordScratch('scratch', rate);
     }
     if (hint) hint.textContent = `💿 SCRATCH LIVE! ${degPerSec.toFixed(0)}°/s`;

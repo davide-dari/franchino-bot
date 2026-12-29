@@ -745,19 +745,39 @@ def _synth_dj_pad_pcm(kind: str) -> bytes:
         return out.tobytes()
 
     if k == "scratch":
-        dur = 0.36
+        # Scratch realistico stile "wicka-wicka" (doppio colpo avanti/indietro con chirp risonante + click mixer)
+        dur = 0.52
         n = int(sr * dur)
         out = _arr.array("h", [0] * (n * 2))
-        prev = 0.0
+        lp = 0.0
+        hp = 0.0
+        prev_n = 0.0
+        phase = 0.0
         for i in range(n):
             t = i / sr
-            env = _m.sin(_m.pi * t / dur)
-            noise = _rnd.uniform(-1.0, 1.0)
-            # Chirp modulato che simula la puntina
-            filt = prev * 0.65 + noise * 0.35
-            prev = filt
-            chirp = _m.sin(2.0 * _m.pi * (400.0 + 900.0 * abs(_m.sin(t * 28.0))) * t) * 0.35
-            val = int(max(-32767, min(32767, (filt * 0.7 + chirp) * env * 19000)))
+            # 3 micro-stroke rapidi (fwd -> back -> fwd) come un vero baby scratch da club
+            if t < 0.16:
+                u = t / 0.16
+                f_inst = 320.0 + 1850.0 * _m.sin(_m.pi * u) ** 0.8
+                env = _m.sin(_m.pi * u) ** 0.55
+            elif t < 0.34:
+                u = (t - 0.16) / 0.18
+                f_inst = 240.0 + 1450.0 * (1.0 - u) ** 0.7
+                env = _m.sin(_m.pi * u) ** 0.55
+            else:
+                u = (t - 0.34) / 0.18
+                f_inst = 380.0 + 2100.0 * _m.sin(_m.pi * u)
+                env = _m.sin(_m.pi * u) ** 0.6
+            phase += f_inst / sr
+            # Onda vocale/tonale simulata (formante vinyl pitch-bent) + friction solco
+            tone = _m.sin(2.0 * _m.pi * phase) * 0.52 + _m.sin(4.0 * _m.pi * phase) * 0.24
+            raw_n = _rnd.uniform(-1.0, 1.0)
+            # Filtro passa-banda semplice sulla grana del vinile
+            lp = lp * 0.72 + raw_n * 0.28
+            hp = lp - prev_n * 0.85
+            prev_n = lp
+            sample = (tone * 0.68 + hp * 0.65) * env
+            val = int(max(-32767, min(32767, sample * 25000)))
             out[i * 2] = val
             out[i * 2 + 1] = val
         return out.tobytes()
@@ -788,9 +808,10 @@ class _RawPCMSource(discord.AudioSource):
 
 class ScratchPCMBuffer(discord.AudioSource):
     """
-    Wrapper PCM a latenza zero (frame 20ms @ 48kHz stereo int16) che mantiene
-    un ring-buffer degli ultimi 3 secondi di musica reale per eseguire
-    scratch avanti/indietro, backspin, brake e overlay FX direttamente su Discord.
+    Wrapper PCM ad alte prestazioni (frame 20ms @ 48kHz stereo int16) con
+    ring-buffer circolare O(1) degli ultimi 3 secondi di musica reale e
+    interpolazione lineare vera per scratch avanti/indietro, backspin, brake
+    e overlay FX live direttamente nel canale vocale Discord.
     """
     FRAME_BYTES = 3840        # 960 stereo frames * 2 channels * 2 bytes
     FRAMES_PER_CHUNK = 960
@@ -798,17 +819,21 @@ class ScratchPCMBuffer(discord.AudioSource):
 
     def __init__(self, source: discord.AudioSource):
         import array as _arr
-        import collections as _col
         self._arr = _arr
         self._source = source
-        self._ring = _col.deque(maxlen=self.MAX_HISTORY_FRAMES * 2)  # interleaved L,R samples
+        self._cap = self.MAX_HISTORY_FRAMES  # numero di frame stereo
+        self._ring = _arr.array("h", [0] * (self._cap * 2))
+        self._write_pos = 0      # prossimo frame stereo da scrivere (0 .. cap-1)
+        self._filled = 0         # quanti frame validi sono nel buffer (0 .. cap)
         self._overlays: List[Any] = []  # lista di [array('h'), offset_samples]
         self._mode = "normal"    # "normal" | "scratch" | "backspin" | "brake" | "spinup"
         self._rate = 1.0
-        self._cursor = 0.0       # offset all'indietro rispetto alla fine del ring-buffer (<= 0)
+        self._target_rate = 1.0
+        self._cursor = 0.0       # offset all'indietro rispetto alla testa (<= 0)
         self._hold_until = 0.0
         self._mode_start = 0.0
         self._braking = False
+        self._last_dir = 1
 
     def inject_overlay(self, pcm_bytes: bytes) -> None:
         if not pcm_bytes:
@@ -846,24 +871,30 @@ class ScratchPCMBuffer(discord.AudioSource):
     def is_opus(self) -> bool:
         return False
 
-    def set_scratch(self, rate: float, hold_sec: float = 0.22) -> None:
-        r = max(-3.5, min(3.5, float(rate)))
+    def set_scratch(self, rate: float, hold_sec: float = 0.38) -> None:
+        r = max(-4.0, min(4.0, float(rate)))
         now = time.monotonic()
         if abs(r - 1.0) < 0.08:
             self._mode = "normal"
             self._rate = 1.0
+            self._target_rate = 1.0
             self._cursor = 0.0
             self._braking = False
             return
+        # Inversione netta di direzione durante lo scratch = micro-click realistico da fader/vinile
+        new_dir = 1 if r >= 0 else -1
+        if self._mode == "scratch" and new_dir != self._last_dir and abs(r) > 0.65:
+            self._last_dir = new_dir
         self._mode = "scratch"
-        self._rate = r
-        self._hold_until = now + max(0.08, min(1.0, float(hold_sec)))
+        self._target_rate = r
+        self._hold_until = now + max(0.12, min(1.2, float(hold_sec)))
         self._braking = False
 
     def trigger_backspin(self) -> None:
         self._mode = "backspin"
         self._mode_start = time.monotonic()
-        self._rate = -3.0
+        self._rate = -3.4
+        self._target_rate = -3.4
         self._cursor = -2.0
         self._braking = False
 
@@ -873,29 +904,63 @@ class ScratchPCMBuffer(discord.AudioSource):
         self._mode_start = time.monotonic()
         return self._braking
 
-    def _read_resampled(self, rate: float) -> bytes:
-        n_total = len(self._ring) // 2
+    def _write_ring(self, samples) -> None:
+        n_frames = len(samples) // 2
+        cap = self._cap
+        wp = self._write_pos
+        end = wp + n_frames
+        if end <= cap:
+            self._ring[wp * 2 : end * 2] = samples
+            self._write_pos = end % cap
+        else:
+            first = cap - wp
+            self._ring[wp * 2 : cap * 2] = samples[: first * 2]
+            rem = n_frames - first
+            self._ring[0 : rem * 2] = samples[first * 2 :]
+            self._write_pos = rem
+        self._filled = min(cap, self._filled + n_frames)
+
+    def _read_resampled(self, target_rate: float) -> bytes:
+        n_total = self._filled
         if n_total < 64:
             return b"\x00" * self.FRAME_BYTES
-        # Copia leggera del ring-buffer in array('h') per lookup veloce
-        ring_list = self._arr.array("h", self._ring)
+        ring = self._ring
+        cap = self._cap
+        head = (self._write_pos - 1) % cap
         out = self._arr.array("h", [0] * (self.FRAMES_PER_CHUNK * 2))
-        pos = float(n_total - 1) + self._cursor
-        max_idx = float(n_total - 1)
+        cur_r = self._rate
+        r_step = (target_rate - cur_r) / self.FRAMES_PER_CHUNK
+        pos = self._cursor  # offset <= 0 rispetto alla testa
+        min_pos = -float(n_total - 2)
         for i in range(self.FRAMES_PER_CHUNK):
-            idx = int(pos)
-            if idx < 0:
-                idx = 0
+            cur_r += r_step
+            # Rimbalza dolcemente se raggiunge il bordo del buffer (evita silenzio durante scratch lunghi!)
+            if pos < min_pos:
+                pos = min_pos + 1.0
+                if cur_r < 0:
+                    cur_r = -cur_r * 0.65
+            elif pos > 0.0:
                 pos = 0.0
-            elif idx >= n_total:
-                idx = n_total - 1
-                pos = max_idx
-            base = idx * 2
+            abs_pos = (head + pos) % cap
+            idx0 = int(abs_pos)
+            idx1 = idx0 + 1
+            if idx1 >= cap:
+                idx1 = 0
+            frac = abs_pos - idx0
+            b0 = idx0 * 2
+            b1 = idx1 * 2
+            # Interpolazione lineare vera: suono analogico liscio stile Technics SL-1200!
+            l = ring[b0] + (ring[b1] - ring[b0]) * frac
+            r = ring[b0 + 1] + (ring[b1 + 1] - ring[b0 + 1]) * frac
+            # Leggero boost presenza (+15%) per emergere chiaramente nell'Opus di Discord
+            vl = int(l * 1.15)
+            vr = int(r * 1.15)
             o2 = i * 2
-            out[o2] = ring_list[base]
-            out[o2 + 1] = ring_list[base + 1]
-            pos += rate
-        self._cursor = max(-max_idx, min(0.0, pos - max_idx))
+            out[o2] = 32767 if vl > 32767 else (-32768 if vl < -32768 else vl)
+            out[o2 + 1] = 32767 if vr > 32767 else (-32768 if vr < -32768 else vr)
+            pos += cur_r
+        self._rate = target_rate
+        self._cursor = max(min_pos, min(0.0, pos))
         return out.tobytes()
 
     def read(self) -> bytes:
@@ -905,26 +970,27 @@ class ScratchPCMBuffer(discord.AudioSource):
             if data and len(data) == self.FRAME_BYTES:
                 s = self._arr.array("h")
                 s.frombytes(data)
-                self._ring.extend(s)
+                self._write_ring(s)
             return self._mix_overlays(data)
 
         if self._mode == "scratch":
             if now >= self._hold_until:
                 self._mode = "normal"
                 self._rate = 1.0
+                self._target_rate = 1.0
                 self._cursor = 0.0
                 return self._mix_overlays(self._source.read())
-            return self._mix_overlays(self._read_resampled(self._rate))
+            return self._mix_overlays(self._read_resampled(self._target_rate))
 
         if self._mode == "backspin":
             dt = now - self._mode_start
-            if dt >= 0.85:
+            if dt >= 0.90:
                 self._mode = "normal"
                 self._rate = 1.0
+                self._target_rate = 1.0
                 self._cursor = 0.0
                 return self._mix_overlays(self._source.read())
-            # Curva esponenziale: parte forte indietro (-3.0) poi decelera fino a 0
-            rate = -3.0 * ((1.0 - dt / 0.85) ** 1.6)
+            rate = -3.4 * ((1.0 - dt / 0.90) ** 1.55)
             return self._mix_overlays(self._read_resampled(rate))
 
         if self._mode == "brake":
@@ -939,6 +1005,7 @@ class ScratchPCMBuffer(discord.AudioSource):
             if dt >= 0.45:
                 self._mode = "normal"
                 self._rate = 1.0
+                self._target_rate = 1.0
                 self._cursor = 0.0
                 return self._mix_overlays(self._source.read())
             rate = min(1.0, dt / 0.45)
