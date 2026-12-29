@@ -2556,8 +2556,68 @@
   }
   html[data-theme="light"] .uo-tabs { background: rgba(154,109,31,.07); }
   .uo-tabs.hidden { display: none; }
+  .uo-tabs.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   @media (min-width: 720px) {
     .uo-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+
+  /* Native Adapted Explore Outlands Map Pane */
+  .uo-explore-card {
+    background: var(--uo-panel);
+    border: 1px solid var(--uo-border-soft);
+    border-radius: 22px; padding: 12px;
+    box-shadow: 0 16px 36px rgba(0,0,0,.38), inset 0 1px 0 rgba(246,217,146,.14);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .uo-explore-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap;
+  }
+  .uo-explore-title {
+    font-family: var(--uo-serif); font-size: 16px; font-weight: 700;
+    color: var(--uo-gold-hi); line-height: 1.15;
+  }
+  .uo-explore-sub { font-size: 11px; color: var(--muted); }
+  .uo-explore-coords {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .uo-explore-coords input {
+    width: 112px; padding: 6px 10px !important; border-radius: 10px !important;
+    font-size: 12px !important; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .uo-explore-frame-wrap {
+    position: relative; width: 100%;
+    height: min(64dvh, 560px); min-height: 400px;
+    border-radius: 16px; overflow: hidden;
+    border: 1px solid var(--uo-border-soft);
+    background: #0a0c10;
+  }
+  .uo-explore-frame-wrap iframe {
+    width: 100%; height: 100%; border: 0; display: block; background: #0a0c10;
+  }
+  .uo-explore-pins {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+  }
+  @media (min-width: 720px) { .uo-explore-pins { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .uo-explore-pin {
+    border: 1px solid var(--uo-border-soft); background: rgba(255,255,255,.04);
+    color: var(--text); font-size: 11.5px; font-weight: 700;
+    padding: 7px 8px; border-radius: 10px; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: background .14s ease, border-color .14s ease;
+  }
+  .uo-explore-pin:hover { background: rgba(224,180,92,.18); border-color: var(--uo-border); }
+  .uo-explore-card.expanded {
+    position: fixed; inset: 8px; z-index: 95; margin: 0;
+    border-radius: 18px; background: rgba(14,13,12,.98);
+    backdrop-filter: blur(20px);
+  }
+  .uo-explore-card.expanded .uo-explore-frame-wrap {
+    flex: 1; height: auto; min-height: 0;
+  }
+  @media (max-width: 519px) {
+    .uo-explore-coords input { font-size: 16px !important; width: 116px; }
+    .uo-explore-frame-wrap { height: 58dvh; min-height: 360px; }
   }
   .uo-tab {
     width: 100%; min-width: 0; min-height: 40px;
@@ -4147,7 +4207,7 @@
           </span>
           <span class="uo-cat-meta">
             <span class="uo-cat-title">Server</span>
-            <span class="uo-cat-sub">Stato, patch &amp; news</span>
+            <span class="uo-cat-sub">Stato &amp; Mappa live</span>
           </span>
           <span class="uo-cat-pill" id="uoCatServerPill" style="display:none">ON</span>
         </button>
@@ -4187,6 +4247,37 @@
         <button class="uo-tab cat-hidden" data-uotab="news" data-uocat="server" onclick="openUoTab('news', this)">
           <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="6.5" ry="9"/><ellipse cx="12" cy="12" rx="3" ry="5"/></svg>Stato &amp; News
         </button>
+        <button class="uo-tab cat-hidden" data-uotab="map" data-uocat="server" onclick="openUoTab('map', this)">
+          <svg viewBox="0 0 24 24"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>Mappa Live
+        </button>
+      </div>
+
+      <!-- EXPLORE OUTLANDS MAPPA INTERATTIVA (riadattata al tema Obsidian & Gold) -->
+      <div class="uo-pane" id="uo-map">
+        <div class="uo-explore-card" id="uoExploreCard">
+          <div class="uo-explore-head">
+            <div>
+              <div class="uo-explore-title">🗺️ Mappa Interattiva Outlands</div>
+              <div class="uo-explore-sub" id="uoExplorePosLabel">Prevalia • 2721, 1641 (zoom 3)</div>
+            </div>
+            <div class="uo-explore-coords">
+              <input type="text" id="uoExploreCoordInput" placeholder="es. 2721,1641" onkeydown="if(event.key==='Enter')jumpExploreCustom()">
+              <button class="btn uo-gold-btn" style="padding:6px 11px;font-size:11.5px;border-radius:10px" onclick="jumpExploreCustom()">Vai</button>
+              <button class="btn sec" id="uoExploreExpandBtn" style="padding:6px 10px;font-size:11.5px;border-radius:10px" onclick="toggleExploreExpand()">⛶</button>
+            </div>
+          </div>
+          <div class="uo-explore-frame-wrap">
+            <iframe id="uoExploreIframe" title="Explore Outlands Map" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+          </div>
+          <div class="uo-explore-pins">
+            <button class="uo-explore-pin" onclick="jumpExploreMap(2721,1641,3,'Prevalia')">🏠 Prevalia</button>
+            <button class="uo-explore-pin" onclick="jumpExploreMap(1910,2060,3,'Outpost')">⚓ Outpost</button>
+            <button class="uo-explore-pin" onclick="jumpExploreMap(3345,1470,4,'Inferno')">🌋 Inferno</button>
+            <button class="uo-explore-pin" onclick="jumpExploreMap(1922,1266,4,'Mausoleum')">💀 Mausoleum</button>
+            <button class="uo-explore-pin" onclick="jumpExploreMap(2564,2595,4,'Pulma')">🌊 Pulma</button>
+            <button class="uo-explore-pin" onclick="jumpExploreMap(2048,2048,1,'Tutto')">🌐 Tutto</button>
+          </div>
+        </div>
       </div>
 
       <div class="uo-pane active" id="uo-calc">
@@ -6740,14 +6831,47 @@ const _UO_TAB_CAT = {
   vendor: 'market',
   calc: 'build', builds: 'build', wiki: 'build', scripts: 'build',
   spawns: 'guild', alerts: 'guild', loot: 'guild', notes: 'guild',
-  news: 'server',
+  news: 'server', map: 'server',
 };
 const _UO_CAT_DEFAULT = {
   market: 'vendor',
   build: 'calc',
   guild: 'spawns',
-  server: 'news',
+  server: 'map',
 };
+let _uoExploreLoaded = false;
+function ensureExploreMapLoaded() {
+  const f = document.getElementById('uoExploreIframe');
+  if (!f || _uoExploreLoaded) return;
+  _uoExploreLoaded = true;
+  f.src = 'https://exploreoutlands.com/#pos:2721,1641,3';
+}
+function jumpExploreMap(x, y, z, label) {
+  const f = document.getElementById('uoExploreIframe');
+  const lbl = document.getElementById('uoExplorePosLabel');
+  _uoExploreLoaded = true;
+  if (f) f.src = `https://exploreoutlands.com/#pos:${x},${y},${z || 4}`;
+  if (lbl) lbl.textContent = `${label ? label + ' • ' : ''}${x}, ${y} (zoom ${z || 4})`;
+}
+function jumpExploreCustom() {
+  const raw = (document.getElementById('uoExploreCoordInput').value || '').replace(/[()]/g, '').trim();
+  const m = raw.match(/(\d+)\s*[,\s]\s*(\d+)/);
+  if (!m) { toast('Inserisci coordinate valide (es. 2721, 1641)', true); return; }
+  jumpExploreMap(parseInt(m[1], 10), parseInt(m[2], 10), 4, 'Posizione');
+}
+function openCoordsOnExploreMap(loc) {
+  const m = String(loc || '').match(/(\d+)\s*[,\s]\s*(\d+)/);
+  closeVendorDetail();
+  openUoTab('map');
+  if (m) jumpExploreMap(parseInt(m[1], 10), parseInt(m[2], 10), 5, 'Vendor');
+}
+function toggleExploreExpand() {
+  const card = document.getElementById('uoExploreCard');
+  const btn = document.getElementById('uoExploreExpandBtn');
+  if (!card) return;
+  const exp = card.classList.toggle('expanded');
+  if (btn) btn.textContent = exp ? '✕' : '⛶';
+}
 const _uoLastTabByCat = { ..._UO_CAT_DEFAULT };
 
 function openUoCategory(cat) {
@@ -6773,12 +6897,16 @@ function openUoTab(tab, btnEl) {
     if (inCat) visibleCount++;
     c.classList.toggle('active', btnEl ? c === btnEl : c.dataset.uotab === tab);
   });
-  if (tabsBar) tabsBar.classList.toggle('hidden', visibleCount <= 1);
+  if (tabsBar) {
+    tabsBar.classList.toggle('hidden', visibleCount <= 1);
+    tabsBar.classList.toggle('two-col', visibleCount === 2);
+  }
 
   document.querySelectorAll('.uo-pane').forEach(p => p.classList.remove('active'));
   const el = document.getElementById('uo-' + tab);
   if (el) el.classList.add('active');
   if (tab === 'alerts') loadAlerts();
+  if (tab === 'map') ensureExploreMapLoaded();
   if (tab === 'vendor') loadMarketAlerts();
   if (tab === 'loot') loadUoLoot();
   if (tab === 'spawns') loadUoSpawns();
@@ -7204,7 +7332,10 @@ function openVendorDetail(idx) {
     </div>
     ${it.location ? `<div class="mkt-detail-kv" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px">
       <div><span>Coordinate</span><b style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${_esc(it.location)}</b></div>
-      <button class="btn sec" style="padding:5px 10px;font-size:11px;border-radius:10px" onclick="copyVendorCoords('${escAttr(it.location)}')">📋 Copia</button>
+      <div style="display:flex;gap:5px;flex-shrink:0">
+        <button class="btn uo-gold-btn" style="padding:5px 9px;font-size:11px;border-radius:10px" onclick="openCoordsOnExploreMap('${escAttr(it.location)}')">🗺️ Mappa</button>
+        <button class="btn sec" style="padding:5px 9px;font-size:11px;border-radius:10px" onclick="copyVendorCoords('${escAttr(it.location)}')">📋 Copia</button>
+      </div>
     </div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn uo-gold-btn" style="flex:1;border-radius:12px" onclick="watchVendorItem('${escAttr(it.name)}', ${suggest})">♡ Avvisa se scende</button>
