@@ -5065,15 +5065,37 @@
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">
-          <button class="btn" style="background:linear-gradient(135deg,#e0b45c,#c48f2e);color:#14110b;font-weight:800;border-radius:12px;padding:10px 18px" onclick="document.getElementById('uofClientCard').scrollIntoView({behavior:'smooth',block:'start'})">▶ Gioca nel Browser</button>
-          <a class="btn sec" href="https://play.classicuo.org/" target="_blank" rel="noopener noreferrer" style="border-radius:12px;padding:10px 16px;text-decoration:none">↗ ClassicUO Web (esterna)</a>
+          <button class="btn" style="background:linear-gradient(135deg,#e0b45c,#c48f2e);color:#14110b;font-weight:800;border-radius:12px;padding:10px 18px" onclick="launchAnimaPlayer()">▶ Gioca Ora (Grafica Reale UO)</button>
+          <a class="btn sec" href="/uo-play/" target="_blank" rel="noopener noreferrer" style="border-radius:12px;padding:10px 16px;text-decoration:none">⤢ Apri a schermo intero</a>
           <button class="btn sec" style="border-radius:12px;padding:10px 14px" onclick="testUoFranchinoWs()">⚡ Test ponte WS</button>
           <button class="btn sec" style="border-radius:12px;padding:10px 14px" onclick="loadUoFranchinoStatus()">↻ Aggiorna</button>
         </div>
       </div>
 
-      <!-- CLIENT WEB/CANVAS NATIVO CONNESSO A wss://franchino-app.duckdns.org/uo-ws -->
-      <div class="card" id="uofClientCard" style="margin-bottom:14px;border:1px solid rgba(224,180,92,.32);background:linear-gradient(180deg,rgba(20,18,14,.94),rgba(11,13,16,.98))">
+      <!-- ANIMA: VERO CLIENT ULTIMA ONLINE ISOMETRICO (PixiJS WebGPU/WebGL2 self-hosted!) -->
+      <div class="card" id="uofAnimaCard" style="padding:0;overflow:hidden;margin-bottom:14px;border:1px solid rgba(224,180,92,.36);background:#0a0a0c">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(16,14,11,.92);border-bottom:1px solid rgba(224,180,92,.2)">
+          <div>
+            <span style="font-size:13px;font-weight:800;color:#e0b45c">⚔️ Ultima Online Live (Anima · WebGPU/WebGL2)</span>
+            <span class="muted" style="font-size:11.5px;margin-left:8px">Server: <code>modernuo</code> · Porta: <code>2593</code></span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn sec" style="padding:4px 10px;font-size:11px;border-radius:99px" onclick="const f=document.getElementById('uofAnimaFrame');if(f)f.src='/uo-play/';">↻ Ricarica</button>
+            <a class="btn sec" href="/uo-play/" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;font-size:11px;border-radius:99px;text-decoration:none">⤢ Schermo intero</a>
+          </div>
+        </div>
+        <div style="position:relative;width:100%;height:72vh;min-height:520px;max-height:820px;background:#0a0a0c">
+          <iframe id="uofAnimaFrame" src="/uo-play/" style="width:100%;height:100%;border:0;display:block" allow="fullscreen; autoplay; clipboard-read; clipboard-write"></iframe>
+        </div>
+        <div class="muted" style="padding:8px 14px;font-size:11.5px;background:rgba(16,14,11,.9);border-top:1px solid rgba(255,255,255,.06)">
+          Inserisci nel login sopra: Host <code>modernuo</code> · Porta <code>2593</code> · Account <code>davide</code> (usa la GPU del tuo PC tramite PixiJS WebGPU/WebGL2, audio e file ufficiali da <code>/opt/franchino-uo/uodata</code>).
+        </div>
+      </div>
+
+      <!-- CLIENT WEB/CANVAS LEGGERO DI BACKUP (collassabile) -->
+      <details class="card" id="uofClientCard" style="margin-bottom:14px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(180deg,rgba(20,18,14,.85),rgba(11,13,16,.95))">
+        <summary style="cursor:pointer;font-size:13px;font-weight:700;color:rgba(255,255,255,.78);list-style:none">🧪 Client Canvas Ultra-Leggero (backup WS / debug pacchetti)</summary>
+        <div style="height:10px"></div>
         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
           <div>
             <div style="font-size:14px;font-weight:800;color:#fef3c7">⚔️ Client Web Nativo UO Franchino</div>
@@ -5148,7 +5170,7 @@
           <div class="muted">Pronto per connetterti a <code>uo-franchino</code> via ponte WebSocket.</div>
         </div>
         <div id="uofPktLog" class="muted" style="margin-top:6px;font-size:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
-      </div>
+      </details>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px">
         <div class="card">
@@ -10685,16 +10707,14 @@ function testUoFranchinoWs() {
     finish(false, 'WS errore');
   }
 }
+function launchAnimaPlayer() {
+  const card = document.getElementById('uofAnimaCard');
+  const frame = document.getElementById('uofAnimaFrame');
+  if (frame && (!frame.src || frame.src === 'about:blank')) frame.src = '/uo-play/';
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 function launchUoFranchinoBrowser() {
-  const stage = document.getElementById('uofStage');
-  const iframe = document.getElementById('uofIframe');
-  if (!stage || !iframe) return;
-  stage.style.display = 'block';
-  if (!iframe.src || iframe.src === 'about:blank') {
-    iframe.src = 'https://play.classicuo.org/';
-  }
-  stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  testUoFranchinoWs();
+  launchAnimaPlayer();
 }
 function reloadUoFranchinoFrame() {
   const iframe = document.getElementById('uofIframe');
