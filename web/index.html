@@ -2586,6 +2586,11 @@
     will-change: opacity, mask-image, -webkit-mask-image;
   }
   .uo-tiles-canvas:active { cursor: grabbing; }
+  .uo-globe-pins {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%; display: block;
+    pointer-events: none; z-index: 12;
+  }
   .uo-globe-dive {
     position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%) translateY(8px);
     padding: 7px 14px; border-radius: 99px;
@@ -4346,6 +4351,7 @@
           </svg>
         </div>
         <canvas class="uo-globe-canvas" id="uoGlobeCanvas" aria-label="Mappamondo 3D UO Outlands"></canvas>
+        <canvas class="uo-globe-pins" id="uoGlobePinsCanvas" aria-hidden="true"></canvas>
         <canvas class="uo-tiles-canvas" id="uoTilesCanvas" aria-hidden="true"></canvas>
       </div>
 
@@ -7106,6 +7112,76 @@ function initUoGlobe3D() {
     }
   }
 
+  // Proiezione 3D esatta dei marker direttamente sulla superficie del globo rotante
+  const _globePinsCanvas = document.getElementById('uoGlobePinsCanvas');
+  const _globePinsCtx = _globePinsCanvas ? _globePinsCanvas.getContext('2d') : null;
+  function _projectPx3ToGlobeScreen(px3, py3, W, H) {
+    const u = ((px3 + 224) % 1024) / 1024;
+    const v = py3 / 512;
+    const phi = u * 2 * Math.PI;
+    const theta = v * Math.PI;
+    const sinT = Math.sin(theta), cosT = Math.cos(theta);
+    // Posizione punto sulla sfera unitaria (identica alla geometria WebGL)
+    const wx = -Math.sin(phi) * sinT;
+    const wy = cosT;
+    const wz = -Math.cos(phi) * sinT;
+    // Trasforma in view space: Rx(pitch) * Ry(yaw) * p_world
+    const cy = Math.cos(_uoGlobe.yaw), sy = Math.sin(_uoGlobe.yaw);
+    const x1 = cy * wx + sy * wz;
+    const z1 = -sy * wx + cy * wz;
+    const y1 = wy;
+    const cp = Math.cos(_uoGlobe.pitch), sp = Math.sin(_uoGlobe.pitch);
+    const vx = x1;
+    const vy = cp * y1 - sp * z1;
+    const vz = sp * y1 + cp * z1;
+    // Nasconde i marker sul lato posteriore del globo (culling emisfero)
+    const facing = (vz * _uoGlobe.dist - 1.0) / Math.max(0.25, _uoGlobe.dist);
+    if (vz <= 0.04 || facing <= -0.02) return null;
+    const zCam = _uoGlobe.dist - vz;
+    if (zCam <= 0.15) return null;
+    const f = 1.0 / Math.tan(0.38);
+    const aspect = W / Math.max(1, H);
+    const ndcX = (vx * f) / (aspect * zCam);
+    const ndcY = (vy * f) / zCam;
+    return [
+      (ndcX * 0.5 + 0.5) * W,
+      (0.5 - ndcY * 0.5) * H,
+      Math.max(0, Math.min(1, facing * 3.5)),
+    ];
+  }
+  function _drawGlobePins(fadeOut) {
+    if (!_globePinsCanvas || !_globePinsCtx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = Math.max(10, Math.floor(_globePinsCanvas.clientWidth * dpr));
+    const H = Math.max(10, Math.floor(_globePinsCanvas.clientHeight * dpr));
+    if (_globePinsCanvas.width !== W || _globePinsCanvas.height !== H) {
+      _globePinsCanvas.width = W;
+      _globePinsCanvas.height = H;
+    }
+    _globePinsCtx.clearRect(0, 0, W, H);
+    if (fadeOut <= 0.02) return;
+    if (!_EO_LAYERS.cities && !_EO_LAYERS.dungeons && !_EO_LAYERS.moongates && !_EO_LAYERS.shrines) return;
+
+    const groups = [];
+    if (_EO_LAYERS.cities) groups.push([_EO_CITIES, '#f5c451', 'circle', true]);
+    if (_EO_LAYERS.dungeons) groups.push([_EO_DUNGEONS, '#ff5c5c', 'diamond', false]);
+    if (_EO_LAYERS.moongates) groups.push([_EO_MOONGATES, '#4ad5ff', 'ring', true]);
+    if (_EO_LAYERS.shrines) groups.push([_EO_SHRINES, '#c084fc', 'diamond', true]);
+
+    for (const [list, color, shape, useScale] of groups) {
+      for (const item of list) {
+        const px3 = useScale ? item.x * _EO_SCALE : item.px3;
+        const py3 = useScale ? item.y * _EO_SCALE : item.py3;
+        const proj = _projectPx3ToGlobeScreen(px3, py3, W, H);
+        if (!proj) continue;
+        _globePinsCtx.save();
+        _globePinsCtx.globalAlpha = proj[2] * fadeOut;
+        _drawEoPin(_globePinsCtx, proj[0], proj[1], item.name, color, dpr * 0.92, shape);
+        _globePinsCtx.restore();
+      }
+    }
+  }
+
   // Popola i pulsanti del menu sinistro Explore Outlands
   (function _populateEoDrawer() {
     const cEl = document.getElementById('uoEoCitiesList');
@@ -7595,6 +7671,9 @@ function initUoGlobe3D() {
       gl.uniformMatrix4fv(uModel, false, _mat4Model(_uoGlobe.yaw, _uoGlobe.pitch, _uoGlobe.dist));
       gl.uniform1f(uHasTex, _uoGlobe.texReady ? 1.0 : 0.0);
       gl.drawElements(gl.TRIANGLES, _uoGlobe.bufCount, gl.UNSIGNED_SHORT, 0);
+      _drawGlobePins(1 - e);
+    } else {
+      _drawGlobePins(0);
     }
 
     if (GE.blend > 0.02) {
