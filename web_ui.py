@@ -777,7 +777,13 @@ def create_web_app(bot, player_manager) -> web.Application:
             songs = await player.source_manager.resolve_url_or_query(query, requester=req_user)
             if not songs:
                 return web.json_response({"ok": False, "error": "Nessun brano trovato"}, status=404)
-            was_radio = getattr(getattr(player, "current", None), "source_type", "") == "radio"
+            cur = getattr(player, "current", None)
+            was_radio = bool(
+                cur and (
+                    getattr(cur, "source_type", "") == "radio"
+                    or getattr(cur, "uploader", "") == "Radio Live"
+                )
+            )
             text_ch = getattr(player, "text_channel", None)
             if was_radio and hasattr(player, "play_now"):
                 await player.play_now(songs, text_channel=text_ch)

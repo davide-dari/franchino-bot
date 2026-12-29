@@ -5383,7 +5383,7 @@ async function playSong(directQuery) {
     body:JSON.stringify({query, user_id: u.user_id, user_name: u.user_name || 'Web App'})
   });
   if (r.ok) {
-    toast('▶️ ' + (r.first?.title || 'Aggiunto!'));
+    toast((r.replaced_radio ? '📻➡️▶️ ' : '▶️ ') + (r.first?.title || 'Aggiunto!'));
     if (directQuery === undefined) inp.value = '';
     refreshState();
     setTimeout(loadMusicInsights, 800);
