@@ -5319,8 +5319,17 @@
 
         <div id="sfxBaseSection" style="margin-top:18px">
           <div class="sfx-sec-head">
-            <h3>🔊 Audio di base</h3>
+            <h3>⚔️ Suoni di Ultima Online</h3>
             <span class="sfx-sec-badge" id="sfxBaseBadge">0 clip</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+            <input type="search" id="uoSfxSearch" placeholder="Cerca suono UO (es. cat, dragon, heal, lute)..." oninput="renderSfxSections()" style="flex:1;min-width:180px">
+          </div>
+          <div class="chips" id="uoSfxCatChips" style="margin-bottom:10px">
+            <button class="chip active" data-uocat="all" onclick="setUoSfxCat('all', this)">Tutti</button>
+            <button class="chip" data-uocat="magie" onclick="setUoSfxCat('magie', this)">✨ Magie</button>
+            <button class="chip" data-uocat="animali" onclick="setUoSfxCat('animali', this)">🐾 Animali</button>
+            <button class="chip" data-uocat="gioco" onclick="setUoSfxCat('gioco', this)">⚔️ Suoni in Gioco</button>
           </div>
           <div id="sfxBaseGrid" class="sfx-grid"></div>
         </div>
@@ -5959,14 +5968,27 @@ function setSfxTab(tab, btnEl) {
   renderSfxSections();
 }
 
+let _uoSfxCat = 'all';
+function setUoSfxCat(cat, btnEl) {
+  _uoSfxCat = cat;
+  document.querySelectorAll('#uoSfxCatChips .chip').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderSfxSections();
+}
 function renderSfxSections() {
   const custom = _sfxCache.filter(e => !!e.custom);
-  const base = _sfxCache.filter(e => !e.custom);
+  const baseAll = _sfxCache.filter(e => !e.custom);
+  const q = ((document.getElementById('uoSfxSearch') || {}).value || '').trim().toLowerCase();
+  const base = baseAll.filter(e => {
+    if (_uoSfxCat !== 'all' && (e.category || 'gioco') !== _uoSfxCat) return false;
+    if (q && !String(e.label || '').toLowerCase().includes(q) && !String(e.key || '').toLowerCase().includes(q)) return false;
+    return true;
+  });
   document.getElementById('sfxCntAll').textContent = _sfxCache.length;
   document.getElementById('sfxCntCustom').textContent = custom.length;
-  document.getElementById('sfxCntBase').textContent = base.length;
+  document.getElementById('sfxCntBase').textContent = baseAll.length;
   document.getElementById('sfxCustomBadge').textContent = `${custom.length} clip`;
-  document.getElementById('sfxBaseBadge').textContent = `${base.length} clip`;
+  document.getElementById('sfxBaseBadge').textContent = `${base.length} suoni`;
 
   const cSec = document.getElementById('sfxCustomSection');
   const bSec = document.getElementById('sfxBaseSection');
@@ -5994,11 +6016,15 @@ function renderSfxSections() {
   }
 
   const bGrid = document.getElementById('sfxBaseGrid');
-  bGrid.innerHTML = base.map(e => `
-    <button class="sfx-pad" onclick="playSfx('${escAttr(e.key)}')">
-      <span class="sfx-pad-icon">${e.emoji}</span>
-      <span class="tx">${_esc(e.label)}</span>
-    </button>`).join('');
+  bGrid.innerHTML = base.length
+    ? base.map(e => {
+        const cntBadge = (e.count && e.count > 1) ? `<small style="opacity:.72;font-size:10px;font-weight:800;margin-left:3px">×${e.count}</small>` : '';
+        return `<button class="sfx-pad" onclick="playSfx('${escAttr(e.key)}')" title="${escAttr(e.count > 1 ? 'Clicca più volte per cambiare variante (' + e.count + ' suoni)' : e.label)}">
+          <span class="sfx-pad-icon">${e.emoji}</span>
+          <span class="tx">${_esc(e.label)}${cntBadge}</span>
+        </button>`;
+      }).join('')
+    : `<div class="sfx-empty" style="grid-column:1/-1">Nessun suono UO trovato con questo filtro.</div>`;
 }
 
 let _sfxCdEndMs = 0;

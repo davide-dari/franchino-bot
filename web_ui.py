@@ -1144,37 +1144,56 @@ def create_web_app(bot, player_manager) -> web.Application:
             await player.add_songs([song], text_channel=text_ch)
         return web.json_response({"ok": True, "name": stream.station, "logo": logo or ""})
 
+    _UO_SOUNDS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds", "uo")
+    _UO_SOUNDS_CATALOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "uo_sounds_catalog.json")
+    _uo_sfx_state: dict = {"catalog": None, "by_key": {}, "idx": {}}
+
+    def _get_uo_sfx_catalog():
+        if _uo_sfx_state["catalog"] is None:
+            try:
+                with open(_UO_SOUNDS_CATALOG, "r", encoding="utf-8") as fh:
+                    data = json.load(fh)
+                groups = data.get("groups") or []
+                _uo_sfx_state["catalog"] = groups
+                _uo_sfx_state["by_key"] = {g["key"]: g for g in groups}
+            except Exception:
+                _uo_sfx_state["catalog"] = []
+                _uo_sfx_state["by_key"] = {}
+        return _uo_sfx_state["catalog"]
+
     async def api_sfx_list(request: web.Request):
         from sfx_cooldown import get_sfx_cooldown_state
-        from sound_effects import soundboard_effects
         guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
         gid = str(guild.id) if guild else "default"
         custom_items = _load_custom_sfx()
-        all_fx = soundboard_effects()
-        # Prima le voci reali di Franchino + i suoni realistici curati (niente effetti sci-fi datati)
-        realistic_keys = [
-            "franchino_magia", "franchino_favola", "franchino_grazie",
-            "applause", "laugh", "drumroll", "whistle", "airhorn",
-            "fail", "victory", "booo", "siren", "censor", "drop", "alarm",
-        ]
         items = [
-            {"key": c["key"], "label": c["label"], "emoji": c.get("emoji", "🎙️"), "custom": True, "description": "Suono personalizzato"}
+            {
+                "key": c["key"],
+                "label": c["label"],
+                "emoji": c.get("emoji", "🎙️"),
+                "custom": True,
+                "category": "custom",
+                "count": 1,
+                "description": "Suono personalizzato",
+            }
             for c in custom_items
         ]
-        items.append({"key": "spumante_pop", "label": "Stappo Spumante", "emoji": "🍾", "custom": False, "description": "Tappo e bollicine realistiche"})
-        for k in realistic_keys:
-            if k in all_fx:
-                v = all_fx[k]
-                items.append({
-                    "key": k,
-                    "label": v.get("label", k),
-                    "emoji": v.get("emoji", "🔊"),
-                    "custom": False,
-                    "description": v.get("description", ""),
-                })
+        # Sostituisci i suoni di base con i veri suoni categorizzati di Ultima Online
+        uo_groups = _get_uo_sfx_catalog()
+        for g in uo_groups:
+            items.append({
+                "key": g["key"],
+                "label": g["label"],
+                "emoji": g.get("emoji", "🔊"),
+                "custom": False,
+                "category": g.get("category", "gioco"),
+                "count": int(g.get("count", 1)),
+                "description": f"{g.get('category', 'gioco').title()} • {g.get('count', 1)} varianti",
+            })
         return web.json_response({
             "effects": items,
             "custom_count": len(custom_items),
+            "uo_count": len(uo_groups),
             "cooldown": get_sfx_cooldown_state(gid),
         })
 
@@ -1192,6 +1211,27 @@ def create_web_app(bot, player_manager) -> web.Application:
                 {"ok": False, "error": format_cooldown_message(rem_s), "cooldown": cd_state},
                 status=429,
             )
+        if key.startswith("uo:"):
+            from player import play_custom_audio_file
+            _get_uo_sfx_catalog()
+            g = _uo_sfx_state["by_key"].get(key)
+            if not g or not g.get("files"):
+                return web.json_response({"ok": False, "error": "Suono UO non trovato"}, status=404)
+            files = g["files"]
+            # Rotazione automatica round-robin: cliccando più volte cambia il suono!
+            cur_idx = int(_uo_sfx_state["idx"].get(key, 0)) % len(files)
+            _uo_sfx_state["idx"][key] = (cur_idx + 1) % len(files)
+            fname = os.path.basename(files[cur_idx])
+            path = os.path.join(_UO_SOUNDS_DIR, fname)
+            if not os.path.isfile(path):
+                return web.json_response({"ok": False, "error": "File audio UO mancante sul server"}, status=404)
+            ok = await play_custom_audio_file(player, path, interrupt_music=True, resume=True)
+            if not ok:
+                return web.json_response({"ok": False, "error": "Impossibile riprodurre il suono in vocale"}, status=500)
+            label = f"{g['label']} ({cur_idx + 1}/{len(files)})" if len(files) > 1 else g["label"]
+            new_cd = mark_sfx_used(gid)
+            await _notify_discord(player, f"{g.get('emoji', '⚔️')} **{label}** lanciato dalla **Web App**!")
+            return web.json_response({"ok": True, "label": label, "variant": cur_idx + 1, "total": len(files), "cooldown": new_cd})
         if key.startswith("custom:"):
             from player import play_custom_audio_file
             cid = key.split("custom:", 1)[1]
