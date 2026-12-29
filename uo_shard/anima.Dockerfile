@@ -32,7 +32,8 @@ WORKDIR /app
 COPY --from=build /src/target/release/play /app/play
 COPY --from=build /src/web /app/web
 COPY franchino_anima_patch.js /app/web/franchino_anima_patch.js
-RUN sed -i 's|</body>|<script src="franchino_anima_patch.js?v=1"></script></body>|' /app/web/index.html
+RUN sed -i 's|</body>|<script src="franchino_anima_patch.js?v=2"></script></body>|' /app/web/index.html \
+    && sed -i 's|fetch("/input"|fetch("input"|g; s|fetch("/housecatalog"|fetch("housecatalog"|g; s|fetch("/log"|fetch("log"|g' /app/web/js/*.js
 
 ENV ANIMA_LOGIN=1 \
     ANIMA_BIND=0.0.0.0 \
