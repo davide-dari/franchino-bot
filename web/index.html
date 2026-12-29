@@ -5065,29 +5065,89 @@
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">
-          <button class="btn" style="background:linear-gradient(135deg,#e0b45c,#c48f2e);color:#14110b;font-weight:800;border-radius:12px;padding:10px 18px" onclick="launchUoFranchinoBrowser()">▶ Gioca nel Browser</button>
-          <a class="btn sec" href="https://play.classicuo.org/" target="_blank" rel="noopener noreferrer" style="border-radius:12px;padding:10px 16px;text-decoration:none">↗ Apri ClassicUO Web</a>
+          <button class="btn" style="background:linear-gradient(135deg,#e0b45c,#c48f2e);color:#14110b;font-weight:800;border-radius:12px;padding:10px 18px" onclick="document.getElementById('uofClientCard').scrollIntoView({behavior:'smooth',block:'start'})">▶ Gioca nel Browser</button>
+          <a class="btn sec" href="https://play.classicuo.org/" target="_blank" rel="noopener noreferrer" style="border-radius:12px;padding:10px 16px;text-decoration:none">↗ ClassicUO Web (esterna)</a>
           <button class="btn sec" style="border-radius:12px;padding:10px 14px" onclick="testUoFranchinoWs()">⚡ Test ponte WS</button>
           <button class="btn sec" style="border-radius:12px;padding:10px 14px" onclick="loadUoFranchinoStatus()">↻ Aggiorna</button>
         </div>
       </div>
 
-      <!-- PLAYER BROWSER INTEGRATO -->
-      <div class="card" id="uofStage" style="display:none;padding:0;overflow:hidden;margin-bottom:14px;border:1px solid rgba(224,180,92,.28)">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;background:rgba(0,0,0,.45);border-bottom:1px solid rgba(255,255,255,.08)">
-          <div style="font-size:12.5px;font-weight:700;color:#e0b45c">🎮 ClassicUO Web · Bridge wss://franchino-app.duckdns.org/uo-ws</div>
-          <div style="display:flex;gap:6px">
-            <button class="btn sec" style="padding:4px 10px;font-size:11px;border-radius:99px" onclick="reloadUoFranchinoFrame()">↻</button>
-            <a class="btn sec" href="https://play.classicuo.org/" target="_blank" rel="noopener noreferrer" style="padding:4px 10px;font-size:11px;border-radius:99px;text-decoration:none">⤢ Schermo intero</a>
-            <button class="btn sec" style="padding:4px 10px;font-size:11px;border-radius:99px" onclick="closeUoFranchinoBrowser()">Chiudi</button>
+      <!-- CLIENT WEB/CANVAS NATIVO CONNESSO A wss://franchino-app.duckdns.org/uo-ws -->
+      <div class="card" id="uofClientCard" style="margin-bottom:14px;border:1px solid rgba(224,180,92,.32);background:linear-gradient(180deg,rgba(20,18,14,.94),rgba(11,13,16,.98))">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+          <div>
+            <div style="font-size:14px;font-weight:800;color:#fef3c7">⚔️ Client Web Nativo UO Franchino</div>
+            <div class="muted" style="font-size:11.5px">Connessione binaria diretta via <code>/uo-ws</code> → <code>ModernUO:2593</code> (Huffman + WASD + Chat live)</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span id="uofClientPill" style="padding:5px 11px;border-radius:99px;font-size:11.5px;font-weight:700;color:#9ca3af;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1)">● Disconnesso</span>
+            <button id="uofDisconnectBtn" class="btn sec" style="display:none;padding:5px 12px;font-size:11.5px;border-radius:99px" onclick="window.UOClient && UOClient.disconnect()">Disconnetti</button>
           </div>
         </div>
-        <div style="position:relative;width:100%;aspect-ratio:16/9;min-height:420px;background:#0a0a0c">
-          <iframe id="uofIframe" src="about:blank" style="width:100%;height:100%;border:0;display:block" allow="fullscreen; autoplay; clipboard-read; clipboard-write" referrerpolicy="no-referrer-when-downgrade"></iframe>
+
+        <!-- FASE 1: LOGIN -->
+        <div id="uofLoginPanel" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+          <label style="flex:1;min-width:150px;display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:rgba(255,255,255,.7)">
+            Username
+            <input id="uofUser" type="text" placeholder="es. davide" autocomplete="username" style="padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:14px">
+          </label>
+          <label style="flex:1;min-width:150px;display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:rgba(255,255,255,.7)">
+            Password
+            <input id="uofPass" type="password" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')window.UOClient&&UOClient.connect()" style="padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:14px">
+          </label>
+          <button class="btn" style="background:linear-gradient(135deg,#e0b45c,#c48f2e);color:#14110b;font-weight:800;border-radius:10px;padding:10px 20px;min-height:40px" onclick="window.UOClient && UOClient.connect()">Connetti</button>
         </div>
-        <div class="muted" style="padding:10px 14px;font-size:12px;background:rgba(0,0,0,.35)">
-          Se il browser blocca il caricamento nel riquadro interno (politiche di sicurezza di <code>play.classicuo.org</code>), usa <strong>↗ Apri ClassicUO Web</strong> oppure connettiti con ClassicUO Desktop ai dati qui sotto.
+
+        <!-- FASE 2: SCELTA SHARD -->
+        <div id="uofServersPanel" style="display:none;margin-top:8px">
+          <div class="muted" style="font-size:12px;margin-bottom:8px">Seleziona lo shard:</div>
+          <div id="uofServerList" style="display:flex;flex-wrap:wrap;gap:8px"></div>
         </div>
+
+        <!-- FASE 3: PERSONAGGI -->
+        <div id="uofCharsPanel" style="display:none;margin-top:8px">
+          <div class="muted" style="font-size:12px;margin-bottom:8px">Personaggi dell'account:</div>
+          <div id="uofCharList" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)">
+            <input id="uofNewCharName" type="text" maxlength="20" placeholder="Nome nuovo personaggio" style="flex:1;min-width:160px;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:13.5px">
+            <button class="btn sec" style="border-radius:10px;padding:9px 14px" onclick="window.UOClient && UOClient.createChar()">+ Crea e gioca</button>
+          </div>
+        </div>
+
+        <!-- FASE 4: MONDO CANVAS LIVE -->
+        <div id="uofGamePanel" style="display:none;margin-top:10px">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:12px">
+            <span id="uofHudPos" style="color:#e0b45c;font-weight:700">(0, 0, 0)</span>
+            <span id="uofHudVitals" style="color:#f8fafc;font-weight:600">HP — · MP — · ST —</span>
+            <span id="uofHudNear" class="muted">0 mob · 0 ogg</span>
+            <button class="btn sec" style="padding:3px 9px;font-size:11px;border-radius:99px" onclick="window.UOClient && UOClient.toggleGrid()">Griglia</button>
+          </div>
+          <div style="position:relative;width:100%;height:360px;border-radius:14px;overflow:hidden;border:1px solid rgba(224,180,92,.25);background:#0b0d10">
+            <canvas id="uofCanvas" style="width:100%;height:100%;display:block"></canvas>
+            <!-- D-Pad touch compatto in basso a sinistra -->
+            <div style="position:absolute;left:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,34px);gap:4px;opacity:.9">
+              <div></div>
+              <button class="btn sec" style="padding:0;height:34px;font-size:14px" onclick="UOClient.walk(0)">↑</button>
+              <div></div>
+              <button class="btn sec" style="padding:0;height:34px;font-size:14px" onclick="UOClient.walk(6)">←</button>
+              <button class="btn sec" style="padding:0;height:34px;font-size:12px" onclick="UOClient.sendCommand('[where')">◎</button>
+              <button class="btn sec" style="padding:0;height:34px;font-size:14px" onclick="UOClient.walk(2)">→</button>
+              <div></div>
+              <button class="btn sec" style="padding:0;height:34px;font-size:14px" onclick="UOClient.walk(4)">↓</button>
+              <div></div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <input id="uofChatInput" type="text" placeholder="Scrivi in chat o un comando GM (es. [CreateWorld, [save)..." onkeydown="if(event.key==='Enter'){UOClient.sendSpeech(this.value);this.value='';}" style="flex:1;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:13.5px">
+            <button class="btn" style="background:linear-gradient(135deg,#e0b45c,#c48f2e);color:#14110b;font-weight:800;border-radius:10px;padding:9px 16px" onclick="const i=document.getElementById('uofChatInput');UOClient.sendSpeech(i.value);i.value='';">Invia</button>
+          </div>
+        </div>
+
+        <!-- JOURNAL & LOG LIVE -->
+        <div id="uofJournal" style="margin-top:12px;max-height:130px;overflow-y:auto;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.38);border:1px solid rgba(255,255,255,.06);font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace">
+          <div class="muted">Pronto per connetterti a <code>uo-franchino</code> via ponte WebSocket.</div>
+        </div>
+        <div id="uofPktLog" class="muted" style="margin-top:6px;font-size:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
       </div>
 
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px">
@@ -10647,6 +10707,7 @@ function closeUoFranchinoBrowser() {
   if (stage) stage.style.display = 'none';
 }
 </script>
+<script src="/assets/uo_client.js?v=1"></script>
 <script>
 /* PWA: registra il service worker minimale (nessuna cache: solo installabilità) */
 if ('serviceWorker' in navigator) {
