@@ -2382,51 +2382,124 @@
   }
 
   .uo-hero {
-    position: relative; overflow: hidden;
-    border-radius: 24px; padding: 20px; margin-bottom: 14px;
-    border: 1px solid var(--uo-border);
-    background:
-      radial-gradient(520px 220px at 8% 0%, rgba(224,180,92,.20), transparent 65%),
-      radial-gradient(460px 220px at 96% 100%, rgba(214,90,49,.20), transparent 65%),
-      var(--uo-panel);
-    box-shadow: 0 20px 46px rgba(0,0,0,.44), inset 0 1px 0 rgba(246,217,146,.22);
-    display: flex; flex-direction: column; gap: 14px;
+    position: relative;
+    padding: 4px 2px 6px; margin-bottom: 6px;
+    border: none; background: transparent; box-shadow: none;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: nowrap;
   }
   .uo-hero-top {
-    display: flex; align-items: center; gap: 16px; min-width: 0;
+    display: flex; align-items: center; gap: 10px; min-width: 0; flex-shrink: 0;
   }
   .uo-emblem-wrap {
-    width: 72px; height: 72px; border-radius: 20px; flex-shrink: 0;
+    width: 44px; height: 44px; border-radius: 13px; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(circle, rgba(224,180,92,.22) 0%, rgba(0,0,0,.35) 72%);
+    background: radial-gradient(circle, rgba(224,180,92,.22) 0%, rgba(0,0,0,.38) 76%);
     border: 1px solid var(--uo-border);
-    box-shadow: 0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(246,217,146,.28);
+    box-shadow: 0 6px 18px rgba(0,0,0,.42), inset 0 1px 0 rgba(246,217,146,.28);
   }
-  .uo-emblem-wrap img { width: 54px; height: 54px; object-fit: contain; filter: drop-shadow(0 4px 10px rgba(0,0,0,.55)); }
-  .uo-hero-meta { flex: 1; min-width: 0; }
-  .uo-kicker {
-    font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase;
-    color: var(--uo-gold); margin-bottom: 3px;
-  }
-  .uo-hero-title {
-    margin: 0; font-family: var(--uo-serif);
-    font-size: clamp(24px, 3vw, 32px); font-weight: 700; line-height: 1.08;
-    letter-spacing: -.01em; color: var(--uo-gold-hi);
-  }
-  .uo-hero-sub { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .uo-emblem-wrap img { width: 34px; height: 34px; object-fit: contain; filter: drop-shadow(0 2px 6px rgba(0,0,0,.55)); }
   .uo-status-row {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    display: flex; align-items: center; justify-content: flex-end;
+    gap: 6px; flex-wrap: wrap; min-width: 0; flex: 1;
   }
   .uo-status-pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 11px; border-radius: 99px;
-    font-size: 11.5px; font-weight: 700;
-    background: rgba(0,0,0,.28); border: 1px solid var(--uo-border-soft);
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 99px;
+    font-size: 11px; font-weight: 700; white-space: nowrap;
+    background: rgba(18,15,12,.68); border: 1px solid var(--uo-border-soft);
+    backdrop-filter: blur(10px);
     color: var(--text); font-variant-numeric: tabular-nums;
   }
   html[data-theme="light"] .uo-status-pill { background: rgba(154,109,31,.09); }
   .uo-status-pill.online { border-color: rgba(48,209,88,.42); color: #7dff9b; }
   html[data-theme="light"] .uo-status-pill.online { color: #167a32; }
+
+  /* Explore Outlands collapsible left sidebar inside map stage */
+  .uo-eo-burger {
+    position: absolute; top: 10px; left: 10px; z-index: 24;
+    width: 38px; height: 38px; border-radius: 12px;
+    border: 1px solid rgba(224,180,92,.38);
+    background: rgba(14,12,9,.78); color: var(--uo-gold-hi);
+    backdrop-filter: blur(14px);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 17px; cursor: pointer;
+    box-shadow: 0 8px 22px rgba(0,0,0,.5);
+    transition: transform .14s ease, background .15s ease, border-color .15s ease;
+  }
+  .uo-eo-burger:hover { background: rgba(34,26,18,.92); border-color: rgba(246,217,146,.65); }
+  .uo-eo-burger:active { transform: scale(.94); }
+  .uo-eo-drawer {
+    position: absolute; top: 0; left: 0; bottom: 0; z-index: 25;
+    width: min(252px, 80%);
+    background: rgba(14,12,10,.92);
+    backdrop-filter: blur(18px);
+    border-right: 1px solid rgba(224,180,92,.28);
+    border-radius: 22px 0 0 22px;
+    box-shadow: 16px 0 38px rgba(0,0,0,.62);
+    display: flex; flex-direction: column;
+    transform: translateX(-106%);
+    transition: transform .24s cubic-bezier(.22,1,.36,1);
+    overflow: hidden;
+  }
+  .uo-eo-drawer.open { transform: translateX(0); }
+  .uo-eo-dhdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 12px; border-bottom: 1px solid rgba(224,180,92,.16);
+    flex-shrink: 0;
+  }
+  .uo-eo-dtitle {
+    font-size: 11.5px; font-weight: 800; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--uo-gold-hi);
+  }
+  .uo-eo-dclose {
+    width: 28px; height: 28px; border-radius: 8px;
+    border: 1px solid rgba(224,180,92,.22); background: rgba(255,255,255,.04);
+    color: var(--text); font-size: 13px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .uo-eo-dbody {
+    flex: 1; overflow-y: auto; padding: 10px 10px 14px;
+    display: flex; flex-direction: column; gap: 11px;
+    scrollbar-width: thin;
+  }
+  .uo-eo-sec { display: flex; flex-direction: column; gap: 5px; }
+  .uo-eo-lbl {
+    font-size: 10px; font-weight: 800; letter-spacing: .12em;
+    text-transform: uppercase; color: rgba(224,180,92,.78); padding: 0 4px;
+  }
+  .uo-eo-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .uo-eo-btn {
+    border: 1px solid rgba(224,180,92,.20);
+    background: rgba(255,255,255,.04);
+    color: var(--text); font-size: 11px; font-weight: 700;
+    padding: 6px 8px; border-radius: 9px; cursor: pointer;
+    text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: background .14s ease, border-color .14s ease;
+  }
+  .uo-eo-btn:hover { background: rgba(224,180,92,.14); border-color: rgba(224,180,92,.45); }
+  .uo-eo-btn.active {
+    background: rgba(224,180,92,.22); border-color: rgba(246,217,146,.65);
+    color: var(--uo-gold-hi);
+  }
+  .uo-eo-tog {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 8px; border-radius: 9px;
+    border: 1px solid rgba(255,255,255,.06);
+    background: rgba(255,255,255,.025);
+    font-size: 11.5px; font-weight: 600; color: var(--text); cursor: pointer;
+  }
+  .uo-eo-tog input { accent-color: #e0b45c; width: 15px; height: 15px; cursor: pointer; }
+  .uo-eo-coords {
+    position: absolute; bottom: 10px; right: 10px; z-index: 22;
+    padding: 4px 10px; border-radius: 99px;
+    background: rgba(12,10,8,.82); border: 1px solid rgba(224,180,92,.32);
+    backdrop-filter: blur(10px);
+    font-size: 10.5px; font-weight: 700; color: var(--uo-gold-hi);
+    font-variant-numeric: tabular-nums; pointer-events: none;
+    display: none;
+  }
+  .uo-eo-coords.show { display: inline-flex; align-items: center; gap: 5px; }
   .uo-portal-strip {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
   }
@@ -4172,17 +4245,12 @@
       </div>
     </div>
 
-    <!-- APP: UO OUTLANDS (Hub Gilda Obsidian & Gold) -->
+    <!-- APP: UO OUTLANDS (Header minimale + Globo 3D / Explore Outlands) -->
     <div class="screen" id="screen-uo">
       <div class="uo-hero">
         <div class="uo-hero-top">
-          <div class="uo-emblem-wrap">
+          <div class="uo-emblem-wrap" title="Ultima Online Outlands">
             <img src="/assets/uo_outlands.png" alt="UO Outlands">
-          </div>
-          <div class="uo-hero-meta">
-            <div class="uo-kicker">Ultima Online • Custom Shard</div>
-            <h1 class="uo-hero-title">UO Outlands</h1>
-            <p class="uo-hero-sub">Console di Gilda: calcolatori, vendor live, Wiki, build, boss timer &amp; diario.</p>
           </div>
         </div>
         <div class="uo-status-row">
@@ -4191,8 +4259,45 @@
         </div>
       </div>
 
-      <!-- MAPPAMONDO 3D -> ZOOM HD GOOGLE EARTH (senza UI, sopra le 4 categorie) -->
+      <!-- MAPPAMONDO 3D -> ZOOM HD GOOGLE EARTH + MENU SINISTRO EXPLORE OUTLANDS -->
       <div class="uo-globe-bare" id="uoMap3dCard">
+        <button class="uo-eo-burger" id="uoEoBurger" onclick="toggleUoEoDrawer()" title="Menu Explore Outlands" aria-label="Menu Explore Outlands">☰</button>
+        <aside class="uo-eo-drawer" id="uoEoDrawer" aria-label="Controlli Explore Outlands">
+          <div class="uo-eo-dhdr">
+            <span class="uo-eo-dtitle">Explore Outlands</span>
+            <button class="uo-eo-dclose" onclick="toggleUoEoDrawer(false)" aria-label="Chiudi">✕</button>
+          </div>
+          <div class="uo-eo-dbody">
+            <div class="uo-eo-sec">
+              <div class="uo-eo-lbl">Vista Mondo</div>
+              <div class="uo-eo-grid2">
+                <button class="uo-eo-btn" onclick="flyUoEo('overworld')">🌍 Overworld</button>
+                <button class="uo-eo-btn" onclick="flyUoEo('dungeons')">🕳️ Dungeon</button>
+              </div>
+              <button class="uo-eo-btn" onclick="flyUoEo('reset')" style="text-align:center">↻ Reset Globo 3D</button>
+            </div>
+            <div class="uo-eo-sec">
+              <div class="uo-eo-lbl">Marker &amp; Layer</div>
+              <label class="uo-eo-tog"><span>🏙️ Città</span><input type="checkbox" onchange="toggleUoEoLayer('cities', this.checked)"></label>
+              <label class="uo-eo-tog"><span>🕳️ Dungeon</span><input type="checkbox" onchange="toggleUoEoLayer('dungeons', this.checked)"></label>
+              <label class="uo-eo-tog"><span>🌀 Moongate</span><input type="checkbox" onchange="toggleUoEoLayer('moongates', this.checked)"></label>
+              <label class="uo-eo-tog"><span>⚔️ Shrine</span><input type="checkbox" onchange="toggleUoEoLayer('shrines', this.checked)"></label>
+              <label class="uo-eo-tog"><span>🧭 Coordinate Live</span><input type="checkbox" onchange="toggleUoEoLayer('coords', this.checked)"></label>
+            </div>
+            <div class="uo-eo-sec">
+              <div class="uo-eo-lbl">Città Principali</div>
+              <div class="uo-eo-grid2" id="uoEoCitiesList"></div>
+            </div>
+            <div class="uo-eo-sec">
+              <div class="uo-eo-lbl">Dungeon &amp; Istanze</div>
+              <div class="uo-eo-grid2" id="uoEoDungeonsList"></div>
+            </div>
+            <div class="uo-eo-sec">
+              <a class="uo-eo-btn" href="https://exploreoutlands.com/" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">↗ Apri ExploreOutlands</a>
+            </div>
+          </div>
+        </aside>
+        <span class="uo-eo-coords" id="uoEoCoords">X: — • Y: —</span>
         <canvas class="uo-globe-canvas" id="uoGlobeCanvas" aria-label="Mappamondo 3D UO Outlands"></canvas>
         <canvas class="uo-tiles-canvas" id="uoTilesCanvas" aria-hidden="true"></canvas>
       </div>
@@ -6884,8 +6989,207 @@ function initUoGlobe3D() {
         }
       }
     }
+    _drawEoOverlays(ctx, W, H, halfW, halfH, pxPerZ3, dpr);
     GE.dirty = false;
   }
+
+  // Layer & POI di Explore Outlands (scala verificata: 0.121 px z=3 per tile UO)
+  const _EO_SCALE = 0.121;
+  const _EO_LAYERS = { cities: false, dungeons: false, moongates: false, shrines: false, coords: false };
+  const _EO_CITIES = [
+    { name: 'Prevalia',       x: 1675, y: 1605 },
+    { name: 'Andaria',        x: 2140, y: 620 },
+    { name: 'Cambria',        x: 1725, y: 2970 },
+    { name: 'Corpse Creek',   x: 1200, y: 1290 },
+    { name: 'Terran',         x: 785,  y: 1620 },
+    { name: 'Horseshoe Bay',  x: 1960, y: 2230 },
+    { name: 'Outpost',        x: 1910, y: 1185 },
+    { name: 'Shelter Island', x: 1955, y: 2595 },
+    { name: "Anchor's Rest",  x: 2585, y: 2205 },
+  ];
+  const _EO_DUNGEONS = [
+    { name: 'Ossuary',        px3: 650, py3: 80 },
+    { name: 'Darkmire',       px3: 705, py3: 95 },
+    { name: 'Pulma',          px3: 770, py3: 75 },
+    { name: 'Inferno',        px3: 815, py3: 145 },
+    { name: 'Nusero',         px3: 655, py3: 165 },
+    { name: 'Mt. Petram',     px3: 735, py3: 185 },
+    { name: 'Kraul Hive',     px3: 865, py3: 95 },
+    { name: 'Mausoleum',      px3: 660, py3: 265 },
+    { name: 'Cavernam',       px3: 755, py3: 270 },
+    { name: 'Time Dungeon',   px3: 855, py3: 245 },
+  ];
+  const _EO_MOONGATES = [
+    { name: 'MG Prevalia',    x: 1620, y: 1495 },
+    { name: 'MG Andaria',     x: 2225, y: 690 },
+    { name: 'MG Cambria',     x: 1825, y: 2990 },
+    { name: 'MG Terran',      x: 710,  y: 1585 },
+    { name: 'MG Horseshoe',   x: 1875, y: 2295 },
+    { name: 'MG Outpost',     x: 1965, y: 1095 },
+    { name: 'MG Corpse',      x: 1120, y: 1325 },
+    { name: 'MG Shelter',     x: 1985, y: 2635 },
+  ];
+  const _EO_SHRINES = [
+    { name: 'Compassion',     x: 1410, y: 1935 },
+    { name: 'Honesty',        x: 2425, y: 985 },
+    { name: 'Honor',          x: 1210, y: 2680 },
+    { name: 'Humility',       x: 3420, y: 2810 },
+    { name: 'Justice',        x: 1765, y: 905 },
+    { name: 'Sacrifice',      x: 2980, y: 1390 },
+    { name: 'Spirituality',   x: 1995, y: 1865 },
+    { name: 'Valor',          x: 1085, y: 2150 },
+  ];
+
+  function _drawEoPin(ctx, sx, sy, label, color, dpr, shape) {
+    if (sx < -60 || sy < -40 || sx > ctx.canvas.width + 60 || sy > ctx.canvas.height + 40) return;
+    ctx.save();
+    const r = 4.5 * dpr;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = 'rgba(0,0,0,.85)';
+    ctx.lineWidth = 1.6 * dpr;
+    ctx.beginPath();
+    if (shape === 'diamond') {
+      ctx.moveTo(sx, sy - r * 1.25);
+      ctx.lineTo(sx + r * 1.25, sy);
+      ctx.lineTo(sx, sy + r * 1.25);
+      ctx.lineTo(sx - r * 1.25, sy);
+      ctx.closePath();
+    } else if (shape === 'ring') {
+      ctx.arc(sx, sy, r * 1.1, 0, Math.PI * 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.2 * dpr;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * 0.45, 0, Math.PI * 2);
+    } else {
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (shape !== 'ring') ctx.stroke();
+    if (label) {
+      ctx.font = `700 ${Math.round(10.5 * dpr)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeStyle = 'rgba(0,0,0,.88)';
+      ctx.strokeText(label, sx, sy + r + 2.5 * dpr);
+      ctx.fillStyle = '#f8f1dd';
+      ctx.fillText(label, sx, sy + r + 2.5 * dpr);
+    }
+    ctx.restore();
+  }
+
+  function _drawEoOverlays(ctx, W, H, halfW, halfH, pxPerZ3, dpr) {
+    if (_EO_LAYERS.cities) {
+      for (const c of _EO_CITIES) {
+        _drawEoPin(ctx, halfW + (c.x * _EO_SCALE - GE.cx3) * pxPerZ3, halfH + (c.y * _EO_SCALE - GE.cy3) * pxPerZ3, c.name, '#f5c451', dpr, 'circle');
+      }
+    }
+    if (_EO_LAYERS.dungeons) {
+      for (const d of _EO_DUNGEONS) {
+        _drawEoPin(ctx, halfW + (d.px3 - GE.cx3) * pxPerZ3, halfH + (d.py3 - GE.cy3) * pxPerZ3, d.name, '#ff5c5c', dpr, 'diamond');
+      }
+    }
+    if (_EO_LAYERS.moongates) {
+      for (const m of _EO_MOONGATES) {
+        _drawEoPin(ctx, halfW + (m.x * _EO_SCALE - GE.cx3) * pxPerZ3, halfH + (m.y * _EO_SCALE - GE.cy3) * pxPerZ3, m.name, '#4ad5ff', dpr, 'ring');
+      }
+    }
+    if (_EO_LAYERS.shrines) {
+      for (const s of _EO_SHRINES) {
+        _drawEoPin(ctx, halfW + (s.x * _EO_SCALE - GE.cx3) * pxPerZ3, halfH + (s.y * _EO_SCALE - GE.cy3) * pxPerZ3, s.name, '#c084fc', dpr, 'diamond');
+      }
+    }
+  }
+
+  // Popola i pulsanti del menu sinistro Explore Outlands
+  (function _populateEoDrawer() {
+    const cEl = document.getElementById('uoEoCitiesList');
+    if (cEl && !cEl.dataset.ready) {
+      cEl.dataset.ready = '1';
+      cEl.innerHTML = _EO_CITIES.map((c, i) =>
+        `<button class="uo-eo-btn" onclick="flyUoEo('city',${i})">${c.name}</button>`
+      ).join('');
+    }
+    const dEl = document.getElementById('uoEoDungeonsList');
+    if (dEl && !dEl.dataset.ready) {
+      dEl.dataset.ready = '1';
+      dEl.innerHTML = _EO_DUNGEONS.map((d, i) =>
+        `<button class="uo-eo-btn" onclick="flyUoEo('dungeon',${i})">${d.name}</button>`
+      ).join('');
+    }
+  })();
+
+  window._uoEoAPI = {
+    toggleLayer(key, on) {
+      _EO_LAYERS[key] = !!on;
+      if (key === 'coords') {
+        const el = document.getElementById('uoEoCoords');
+        if (el) el.classList.toggle('show', !!on);
+      } else if (on && GE.mode === 'globe') {
+        _prewarmAroundGlobe();
+      }
+      GE.dirty = true;
+    },
+    fly(type, idx) {
+      let px3 = 288, py3 = 256, targetZ = 5.4, goTiles = true;
+      if (type === 'overworld') {
+        px3 = 288; py3 = 256; goTiles = false;
+      } else if (type === 'dungeons') {
+        px3 = 760; py3 = 185; goTiles = false;
+      } else if (type === 'reset') {
+        _exitTilesToGlobe();
+        _uoGlobe.targetYaw = 0.0;
+        _uoGlobe.targetPitch = 0.14;
+        _uoGlobe.targetDist = 2.82;
+        return;
+      } else if (type === 'city' && _EO_CITIES[idx]) {
+        px3 = _EO_CITIES[idx].x * _EO_SCALE;
+        py3 = _EO_CITIES[idx].y * _EO_SCALE;
+        targetZ = 6.2;
+      } else if (type === 'dungeon' && _EO_DUNGEONS[idx]) {
+        px3 = _EO_DUNGEONS[idx].px3;
+        py3 = _EO_DUNGEONS[idx].py3;
+        targetZ = 5.8;
+      }
+      if (!goTiles) {
+        if (GE.mode === 'tiles') _exitTilesToGlobe();
+        const [yaw, pitch] = _px3ToGlobe(px3, py3);
+        _uoGlobe.targetYaw = yaw;
+        _uoGlobe.targetPitch = pitch;
+        _uoGlobe.targetDist = type === 'dungeons' ? 2.45 : 2.72;
+      } else {
+        if (GE.mode === 'globe') {
+          const [yaw, pitch] = _px3ToGlobe(px3, py3);
+          _uoGlobe.yaw = yaw;
+          _uoGlobe.pitch = pitch;
+          _uoGlobe.dist = 1.48;
+          _uoGlobe.targetDist = 1.35;
+          _enterTilesFromGlobe();
+        }
+        GE.cx3 = px3;
+        GE.cy3 = py3;
+        GE.targetZ = targetZ;
+        GE.dirty = true;
+      }
+      if (window.innerWidth < 760) toggleUoEoDrawer(false);
+    },
+    updateCoords() {
+      if (!_EO_LAYERS.coords) return;
+      const el = document.getElementById('uoEoCoords');
+      if (!el) return;
+      let px3 = GE.cx3, py3 = GE.cy3, zTxt = `Z ${GE.tileZ.toFixed(1)}`;
+      if (GE.mode === 'globe') {
+        [px3, py3] = _globeToPx3(_uoGlobe.yaw, _uoGlobe.pitch);
+        zTxt = '3D';
+      }
+      if (px3 < 576) {
+        el.textContent = `X: ${Math.round(px3 / _EO_SCALE)} • Y: ${Math.round(py3 / _EO_SCALE)} • ${zTxt}`;
+      } else {
+        el.textContent = `Dungeon (${Math.round(px3)}, ${Math.round(py3)}) • ${zTxt}`;
+      }
+    },
+  };
 
   // Calcola lo zoom tile ESATTO che corrisponde alla scala in pixel del centro del globo 3D
   // così lo stacco tra globo e tile HD è completamente invisibile.
@@ -7213,10 +7517,26 @@ function initUoGlobe3D() {
       }
       if (GE.dirty) _drawTiles();
     }
+    if (window._uoEoAPI) window._uoEoAPI.updateCoords();
   }
   _resizeUoGlobe();
   _resizeTiles();
   frame();
+}
+
+function toggleUoEoDrawer(force) {
+  const dr = document.getElementById('uoEoDrawer');
+  if (!dr) return;
+  if (typeof force === 'boolean') dr.classList.toggle('open', force);
+  else dr.classList.toggle('open');
+}
+function toggleUoEoLayer(key, on) {
+  initUoGlobe3D();
+  if (window._uoEoAPI) window._uoEoAPI.toggleLayer(key, on);
+}
+function flyUoEo(type, idx) {
+  initUoGlobe3D();
+  if (window._uoEoAPI) window._uoEoAPI.fly(type, idx);
 }
 
 function zoomUoGlobe(delta) {
