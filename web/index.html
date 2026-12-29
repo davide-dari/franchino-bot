@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0b0b0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="description" content="La dashboard di Franchino: musica, radio, soundboard, sport live, UO Outlands e AI.">
+<link rel="preload" as="image" href="/assets/uo_outlands_map.jpg?v=uhd3" fetchpriority="high">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
@@ -6817,6 +6818,8 @@ function initUoGlobe3D() {
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 57, 82, 255]));
   const img = new Image();
+  img.decoding = 'async';
+  img.fetchPriority = 'high';
   img.onload = () => {
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -6857,14 +6860,16 @@ function initUoGlobe3D() {
     ptrs: new Map(),
     lastPinch: 0,
     tiles: new Map(),  // cache LRU: "z/x/y" -> { img, state: 0|1|2, used }
-    maxCache: 260,
+    maxCache: 420,
     tick: 0,
     dirty: true,
     canvas: document.getElementById('uoTilesCanvas'),
     ctx: null,
   };
-  if (GE.canvas) GE.ctx = GE.canvas.getContext('2d');
+  if (GE.canvas) GE.ctx = GE.canvas.getContext('2d', { alpha: false, desynchronized: true });
   window._uoGE = GE;
+  // Precarica subito i tile base z=3 (4x2 = 8 immagini) appena si apre la mappa
+  setTimeout(() => { for (let y = 0; y <= 1; y++) for (let x = 0; x <= 3; x++) _getTile(3, x, y); }, 80);
 
   function _globeToPx3(yaw, pitch) {
     const u = ((0.5 - yaw / (2 * Math.PI)) % 1 + 1) % 1;
@@ -6957,35 +6962,42 @@ function initUoGlobe3D() {
     const maxY = Math.floor((GE.cy3 * worldScale + (halfH / pxPerZ3) * worldScale) / 256);
 
     ctx.imageSmoothingEnabled = GE.tileZ < 8.5;
+    // Ordina i tile visibili dal centro verso il bordo: l'area che guardi si carica per prima!
+    const vis = [];
     for (let ty = minY; ty <= maxY; ty++) {
       for (let tx = minX; tx <= maxX; tx++) {
         if (tx < 0 || ty < 0 || tx > maxTileX || ty > maxTileY) continue;
         const dx = halfW + (tx * 256 / worldScale - GE.cx3) * pxPerZ3;
         const dy = halfH + (ty * 256 / worldScale - GE.cy3) * pxPerZ3;
-        const entry = _getTile(zInt, tx, ty);
-        if (entry.state === 1 && entry.img.naturalWidth > 1) {
-          ctx.drawImage(entry.img, dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
-        } else {
-          // Fallback piramidale: usa il tile genitore già caricato (zero flash vuoti!)
-          let drawn = false;
-          for (let pz = zInt - 1; pz >= 3; pz--) {
-            const div = Math.pow(2, zInt - pz);
-            const ptx = Math.floor(tx / div);
-            const pty = Math.floor(ty / div);
-            const pEntry = _getTile(pz, ptx, pty);
-            if (pEntry.state === 1 && pEntry.img.naturalWidth > 1) {
-              const sub = 256 / div;
-              const sx = (tx % div) * sub;
-              const sy = (ty % div) * sub;
-              ctx.drawImage(pEntry.img, sx, sy, sub, sub, dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
-              drawn = true;
-              break;
-            }
+        const dist2 = Math.pow(dx + tileScreenPx * 0.5 - halfW, 2) + Math.pow(dy + tileScreenPx * 0.5 - halfH, 2);
+        vis.push([tx, ty, dx, dy, dist2]);
+      }
+    }
+    vis.sort((a, b) => a[4] - b[4]);
+    for (const [tx, ty, dx, dy] of vis) {
+      const entry = _getTile(zInt, tx, ty);
+      if (entry.state === 1 && entry.img.naturalWidth > 1) {
+        ctx.drawImage(entry.img, dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
+      } else {
+        // Fallback piramidale: usa il tile genitore già caricato (zero flash vuoti!)
+        let drawn = false;
+        for (let pz = zInt - 1; pz >= 3; pz--) {
+          const div = Math.pow(2, zInt - pz);
+          const ptx = Math.floor(tx / div);
+          const pty = Math.floor(ty / div);
+          const pEntry = _getTile(pz, ptx, pty);
+          if (pEntry.state === 1 && pEntry.img.naturalWidth > 1) {
+            const sub = 256 / div;
+            const sx = (tx % div) * sub;
+            const sy = (ty % div) * sub;
+            ctx.drawImage(pEntry.img, sx, sy, sub, sub, dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
+            drawn = true;
+            break;
           }
-          if (!drawn && entry.state !== 1) {
-            ctx.fillStyle = (tx * 256 / worldScale) < 576 ? '#003751' : '#000000';
-            ctx.fillRect(dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
-          }
+        }
+        if (!drawn && entry.state !== 1) {
+          ctx.fillStyle = (tx * 256 / worldScale) < 576 ? '#003751' : '#000000';
+          ctx.fillRect(dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
         }
       }
     }

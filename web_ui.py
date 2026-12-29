@@ -755,7 +755,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     async def uo_map_asset(_request: web.Request):
         map_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "uo_outlands_map.jpg")
         if os.path.isfile(map_path):
-            return web.FileResponse(map_path, headers={"Cache-Control": "public, max-age=86400"})
+            return web.FileResponse(map_path, headers={"Cache-Control": "public, max-age=604800, immutable"})
         return web.Response(status=404)
 
     _MAP_TILE_CACHE_DIR = os.path.join("/tmp", "franchino_map_tiles")
@@ -764,9 +764,23 @@ def create_web_app(bot, player_manager) -> web.Application:
         b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\x60(\x15\x00"
         b"\x00\x00\x9e\x00N\xe7\xc1\x1e\xa9\x00\x00\x00\x00IEND\xaeB`\x82"
     )
+    _map_tile_state: dict = {"session": None}
+
+    async def _get_map_tile_session():
+        import aiohttp as _aio
+        sess = _map_tile_state.get("session")
+        if sess is None or sess.closed:
+            connector = _aio.TCPConnector(limit=24, limit_per_host=16, ttl_dns_cache=300, enable_cleanup_closed=True)
+            sess = _aio.ClientSession(
+                connector=connector,
+                timeout=_aio.ClientTimeout(total=6),
+                headers={"User-Agent": "Mozilla/5.0"},
+            )
+            _map_tile_state["session"] = sess
+        return sess
 
     async def uo_map_tile_proxy(request: web.Request):
-        """Proxy con cache disco per la piramide ad alta definizione exploreoutlands.com (zoom 0..11)."""
+        """Proxy ad alte prestazioni con connection pooling e cache disco per exploreoutlands.com (zoom 0..11)."""
         try:
             z = int(request.match_info["z"])
             x = int(request.match_info["x"])
@@ -780,34 +794,36 @@ def create_web_app(bot, player_manager) -> web.Application:
         if os.path.isfile(cache_path) and os.path.getsize(cache_path) > 0:
             return web.FileResponse(
                 cache_path,
-                headers={"Content-Type": "image/png", "Cache-Control": "public, max-age=604800"},
+                headers={
+                    "Content-Type": "image/png",
+                    "Cache-Control": "public, max-age=2592000, immutable",
+                },
             )
 
         url = f"https://exploreoutlands.com/outlands_newCav/{z}/{x}/{y}.png"
         try:
-            import aiohttp as _aio
-            async with _aio.ClientSession(timeout=_aio.ClientTimeout(total=8)) as sess:
-                async with sess.get(url, headers={"User-Agent": "Mozilla/5.0"}) as resp:
-                    if resp.status == 200:
-                        data = await resp.read()
-                        if data:
-                            try:
-                                os.makedirs(os.path.dirname(cache_path), exist_ok=True)
-                                with open(cache_path, "wb") as fh:
-                                    fh.write(data)
-                            except Exception:
-                                pass
-                            return web.Response(
-                                body=data,
-                                content_type="image/png",
-                                headers={"Cache-Control": "public, max-age=604800"},
-                            )
-                    if resp.status == 404:
+            sess = await _get_map_tile_session()
+            async with sess.get(url) as resp:
+                if resp.status == 200:
+                    data = await resp.read()
+                    if data:
+                        try:
+                            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                            with open(cache_path, "wb") as fh:
+                                fh.write(data)
+                        except Exception:
+                            pass
                         return web.Response(
-                            body=_OCEAN_TILE_1X1_PNG,
+                            body=data,
                             content_type="image/png",
-                            headers={"Cache-Control": "public, max-age=86400"},
+                            headers={"Cache-Control": "public, max-age=2592000, immutable"},
                         )
+                if resp.status == 404:
+                    return web.Response(
+                        body=_OCEAN_TILE_1X1_PNG,
+                        content_type="image/png",
+                        headers={"Cache-Control": "public, max-age=86400"},
+                    )
         except Exception:
             pass
         return web.Response(
@@ -815,6 +831,14 @@ def create_web_app(bot, player_manager) -> web.Application:
             content_type="image/png",
             headers={"Cache-Control": "public, max-age=300"},
         )
+
+    async def _close_map_tile_session(_app):
+        sess = _map_tile_state.get("session")
+        if sess is not None and not sess.closed:
+            await sess.close()
+            _map_tile_state["session"] = None
+
+    app.on_cleanup.append(_close_map_tile_session)
 
     async def api_state(request: web.Request):
         gid = request.query.get("guild_id")
