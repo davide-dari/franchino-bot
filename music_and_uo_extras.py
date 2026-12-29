@@ -602,7 +602,47 @@ def register_music_uo_routes(
         _save_guild_notes(gid, notes)
         return web.json_response({"ok": True, "notes": notes})
 
+    # ==================================================================
+    # 7. 🏰 STATO LIVE SHARD PRIVATO "UO FRANCHINO" (ModernUO + WS bridge)
+    # ==================================================================
+    async def api_uo_franchino_status(request: web.Request):
+        port = int(os.getenv("UO_SHARD_PORT", "2593"))
+        env_host = (os.getenv("UO_SHARD_HOST") or "").strip()
+        candidates = [h for h in (env_host, "172.17.0.1", "129.152.26.163", "127.0.0.1") if h]
+        online = False
+        latency_ms: Optional[float] = None
+        for host in candidates:
+            t0 = time.perf_counter()
+            try:
+                reader, writer = await asyncio.wait_for(asyncio.open_connection(host, port), timeout=1.5)
+                latency_ms = round((time.perf_counter() - t0) * 1000, 1)
+                online = True
+                writer.close()
+                try:
+                    await writer.wait_closed()
+                except Exception:
+                    pass
+                break
+            except Exception:
+                continue
+        public_host = os.getenv("UO_SHARD_PUBLIC_HOST", "franchino-app.duckdns.org")
+        return web.json_response({
+            "ok": True,
+            "online": online,
+            "latency_ms": latency_ms,
+            "name": os.getenv("UO_SHARD_NAME", "uo-franchino"),
+            "engine": "ModernUO 0.15.6 (.NET 11)",
+            "client_version": "7.0.118.46",
+            "host": public_host,
+            "port": port,
+            "ws_url": f"wss://{public_host}/uo-ws",
+            "web_client_url": "https://play.classicuo.org/",
+            "maps": 7,
+            "regions": 1005,
+        })
+
     # Registra tutte le route
+    app.router.add_get("/api/uo/franchino/status", api_uo_franchino_status)
     app.router.add_get("/api/music/lyrics", api_music_lyrics)
     app.router.add_get("/api/music/sleep", api_music_sleep_get)
     app.router.add_post("/api/music/sleep", api_music_sleep_set)
