@@ -1047,6 +1047,16 @@ def create_web_app(bot, player_manager) -> web.Application:
             if _insp.isawaitable(_r):
                 await _r
             await _notify_discord(player, f"🎛️ Effetto DJ impostato su **`{eff}`** dalla **Web App**.")
+        elif action == "scratch":
+            rate = float(data.get("value") or 0.0)
+            ok = bool(player.set_scratch_rate(rate, hold_sec=0.26)) if hasattr(player, "set_scratch_rate") else False
+            return web.json_response({"ok": ok})
+        elif action == "backspin":
+            ok = bool(player.trigger_backspin()) if hasattr(player, "trigger_backspin") else False
+            return web.json_response({"ok": ok})
+        elif action == "brake":
+            braking = bool(player.toggle_brake()) if hasattr(player, "toggle_brake") else False
+            return web.json_response({"ok": True, "braking": braking})
         else:
             return web.json_response({"ok": False, "error": f"Azione sconosciuta: {action}"}, status=400)
 

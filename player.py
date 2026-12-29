@@ -685,6 +685,139 @@ def build_commands_embed() -> discord.Embed:
     return embed
 
 
+class ScratchPCMBuffer(discord.AudioSource):
+    """
+    Wrapper PCM a latenza zero (frame 20ms @ 48kHz stereo int16) che mantiene
+    un ring-buffer degli ultimi 3 secondi di musica reale per eseguire
+    scratch avanti/indietro, backspin e brake direttamente nel canale vocale Discord.
+    """
+    FRAME_BYTES = 3840        # 960 stereo frames * 2 channels * 2 bytes
+    FRAMES_PER_CHUNK = 960
+    MAX_HISTORY_FRAMES = 960 * 150  # 3.0 secondi @ 48kHz
+
+    def __init__(self, source: discord.AudioSource):
+        import array as _arr
+        import collections as _col
+        self._arr = _arr
+        self._source = source
+        self._ring = _col.deque(maxlen=self.MAX_HISTORY_FRAMES * 2)  # interleaved L,R samples
+        self._mode = "normal"    # "normal" | "scratch" | "backspin" | "brake" | "spinup"
+        self._rate = 1.0
+        self._cursor = 0.0       # offset all'indietro rispetto alla fine del ring-buffer (<= 0)
+        self._hold_until = 0.0
+        self._mode_start = 0.0
+        self._braking = False
+
+    def is_opus(self) -> bool:
+        return False
+
+    def set_scratch(self, rate: float, hold_sec: float = 0.22) -> None:
+        r = max(-3.5, min(3.5, float(rate)))
+        now = time.monotonic()
+        if abs(r - 1.0) < 0.08:
+            self._mode = "normal"
+            self._rate = 1.0
+            self._cursor = 0.0
+            self._braking = False
+            return
+        self._mode = "scratch"
+        self._rate = r
+        self._hold_until = now + max(0.08, min(1.0, float(hold_sec)))
+        self._braking = False
+
+    def trigger_backspin(self) -> None:
+        self._mode = "backspin"
+        self._mode_start = time.monotonic()
+        self._rate = -3.0
+        self._cursor = -2.0
+        self._braking = False
+
+    def toggle_brake(self) -> bool:
+        self._braking = not self._braking
+        self._mode = "brake" if self._braking else "spinup"
+        self._mode_start = time.monotonic()
+        return self._braking
+
+    def _read_resampled(self, rate: float) -> bytes:
+        n_total = len(self._ring) // 2
+        if n_total < 64:
+            return b"\x00" * self.FRAME_BYTES
+        # Copia leggera del ring-buffer in array('h') per lookup veloce
+        ring_list = self._arr.array("h", self._ring)
+        out = self._arr.array("h", [0] * (self.FRAMES_PER_CHUNK * 2))
+        pos = float(n_total - 1) + self._cursor
+        max_idx = float(n_total - 1)
+        for i in range(self.FRAMES_PER_CHUNK):
+            idx = int(pos)
+            if idx < 0:
+                idx = 0
+                pos = 0.0
+            elif idx >= n_total:
+                idx = n_total - 1
+                pos = max_idx
+            base = idx * 2
+            o2 = i * 2
+            out[o2] = ring_list[base]
+            out[o2 + 1] = ring_list[base + 1]
+            pos += rate
+        self._cursor = max(-max_idx, min(0.0, pos - max_idx))
+        return out.tobytes()
+
+    def read(self) -> bytes:
+        now = time.monotonic()
+        if self._mode == "normal":
+            data = self._source.read()
+            if data and len(data) == self.FRAME_BYTES:
+                s = self._arr.array("h")
+                s.frombytes(data)
+                self._ring.extend(s)
+            return data
+
+        if self._mode == "scratch":
+            if now >= self._hold_until:
+                self._mode = "normal"
+                self._rate = 1.0
+                self._cursor = 0.0
+                return self._source.read()
+            return self._read_resampled(self._rate)
+
+        if self._mode == "backspin":
+            dt = now - self._mode_start
+            if dt >= 0.85:
+                self._mode = "normal"
+                self._rate = 1.0
+                self._cursor = 0.0
+                return self._source.read()
+            # Curva esponenziale: parte forte indietro (-3.0) poi decelera fino a 0
+            rate = -3.0 * ((1.0 - dt / 0.85) ** 1.6)
+            return self._read_resampled(rate)
+
+        if self._mode == "brake":
+            dt = now - self._mode_start
+            if dt >= 0.65:
+                return b"\x00" * self.FRAME_BYTES
+            rate = max(0.0, 1.0 - (dt / 0.65))
+            return self._read_resampled(rate)
+
+        if self._mode == "spinup":
+            dt = now - self._mode_start
+            if dt >= 0.45:
+                self._mode = "normal"
+                self._rate = 1.0
+                self._cursor = 0.0
+                return self._source.read()
+            rate = min(1.0, dt / 0.45)
+            return self._read_resampled(rate)
+
+        return self._source.read()
+
+    def cleanup(self) -> None:
+        try:
+            self._source.cleanup()
+        except Exception:
+            pass
+
+
 class GuildPlayer:
     """Gestisce la riproduzione musicale, la coda, gli effetti DJ, la radio e i preferiti per un server Discord."""
 
@@ -1114,7 +1247,32 @@ class GuildPlayer:
         else:
             audio_source = discord.FFmpegPCMAudio(stream_url, options=opts)
 
-        return discord.PCMVolumeTransformer(audio_source, volume=self.volume)
+        scratch_wrapped = ScratchPCMBuffer(audio_source)
+        self._scratch_source = scratch_wrapped
+        return discord.PCMVolumeTransformer(scratch_wrapped, volume=self.volume)
+
+    def set_scratch_rate(self, rate: float, hold_sec: float = 0.22) -> bool:
+        """Applica scratch reale in tempo reale sul flusso PCM verso Discord."""
+        src = getattr(self, "_scratch_source", None)
+        if not src or not self.is_playing():
+            return False
+        src.set_scratch(rate, hold_sec=hold_sec)
+        return True
+
+    def trigger_backspin(self) -> bool:
+        """Esegue un vero backspin sul brano in onda su Discord."""
+        src = getattr(self, "_scratch_source", None)
+        if not src or not self.is_playing():
+            return False
+        src.trigger_backspin()
+        return True
+
+    def toggle_brake(self) -> bool:
+        """Attiva/disattiva il freno vinile (decelerazione stile Technics SL-1200) su Discord."""
+        src = getattr(self, "_scratch_source", None)
+        if not src or not self.is_playing():
+            return False
+        return src.toggle_brake()
 
     async def set_effect(self, effect_key: str) -> str:
         """Imposta un filtro audio DJ e lo applica in tempo reale al brano in corso senza interromperlo."""

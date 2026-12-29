@@ -10246,6 +10246,16 @@ async function deleteCitoMsg(id) {
     return Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI);
   }
 
+  let _lastScratchSend = 0;
+  function _sendDiscordScratch(action, value) {
+    const gid = (typeof selectedGuildId !== 'undefined' && selectedGuildId) ? selectedGuildId : undefined;
+    fetch('/api/control', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, value, guild_id: gid }),
+    }).catch(() => {});
+  }
+
   platter.addEventListener('pointerdown', ev => {
     _ensureAudio();
     platter.setPointerCapture(ev.pointerId);
@@ -10269,11 +10279,18 @@ async function deleteCitoMsg(id) {
     S.vel = delta * (16.6 / dt);
     const degPerSec = (delta / dt) * 1000;
     _playScratchBurst(degPerSec);
-    if (hint) hint.textContent = `💿 SCRATCH! ${degPerSec.toFixed(0)}°/s`;
+    // Invia lo scratch reale in tempo reale al canale Discord tramite Franchino (throttle 70ms)
+    if (S.playing && now - _lastScratchSend >= 70) {
+      _lastScratchSend = now;
+      const rate = Math.max(-3.5, Math.min(3.5, degPerSec / 200));
+      _sendDiscordScratch('scratch', rate);
+    }
+    if (hint) hint.textContent = `💿 SCRATCH LIVE! ${degPerSec.toFixed(0)}°/s`;
   });
   const _endScratch = () => {
     if (!S.scratching) return;
     S.scratching = false;
+    if (S.playing) _sendDiscordScratch('scratch', 1.0);
     if (S.scratchGain && S.ctx) S.scratchGain.gain.setTargetAtTime(0, S.ctx.currentTime, 0.06);
   };
   platter.addEventListener('pointerup', _endScratch);
@@ -10338,10 +10355,12 @@ async function deleteCitoMsg(id) {
     _ensureAudio();
     S.vel = -26;
     S.braking = false;
+    _sendDiscordScratch('backspin', 0);
   };
   window.djBrake = function () {
     _ensureAudio();
     S.braking = !S.braking;
+    _sendDiscordScratch('brake', 0);
     if (hint) hint.textContent = S.braking ? '■ Brake vinile attivo' : '✋ Trascina il disco per fare scratch';
   };
   window.setDjPitch = function (val) {
