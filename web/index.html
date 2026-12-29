@@ -5963,7 +5963,7 @@ function renderSportsList() {
 // === DIRETTA SPORT: Risultati Live, Loghi Squadre, Statistiche & Classifiche ===
 let _lsSport = 'soccer';
 let _lsDayOffset = 0;
-let _lsLiveOnly = true;
+let _lsLiveOnly = false;
 let _lsStreamOnly = false;
 let _lsLeague = 'serie-a';
 let _lsPollTimer = null;
@@ -6079,9 +6079,13 @@ function refreshCurrentSportView() {
 async function loadLsScores() {
   const out = document.getElementById('lsScoresOut');
   if (!out) return;
-  const ds = _lsDateStr(_lsDayOffset);
-  const r = await api(`/api/sports/scores?sport=${encodeURIComponent(_lsSport)}&date=${ds}&live_only=${_lsLiveOnly ? 1 : 0}`);
-  _lsLastScoresRes = r;
+  try {
+    const ds = _lsDateStr(_lsDayOffset);
+    const r = await api(`/api/sports/scores?sport=${encodeURIComponent(_lsSport)}&date=${ds}&live_only=${_lsLiveOnly ? 1 : 0}`);
+    _lsLastScoresRes = (r && typeof r === 'object') ? r : { stages: [], live_count: 0 };
+  } catch (e) {
+    _lsLastScoresRes = { stages: [], live_count: 0, error: String(e || 'Errore rete') };
+  }
   renderUnifiedSportView();
 }
 function renderUnifiedSportView() {
@@ -6109,6 +6113,7 @@ function renderUnifiedSportView() {
     for (const st of stages) {
       for (const ev of (st.matches || [])) {
         const eh = norm(ev.home), ea = norm(ev.away);
+        if (eh.length < 3 || ea.length < 3) continue;
         if (((nh.includes(eh) || eh.includes(nh)) && (na.includes(ea) || ea.includes(na))) ||
             ((nh.includes(ea) || ea.includes(nh)) && (na.includes(eh) || eh.includes(na)))) {
           return ev;
@@ -6213,7 +6218,11 @@ function renderUnifiedSportView() {
   if (matchesCatFilter(activeScoreCat)) {
     for (const st of stages) {
       const matchRows = [];
-      for (const m of st.matches) {
+      const orderedMatches = [...(st.matches || [])].sort((a, b) => {
+        if (!!a.is_live !== !!b.is_live) return a.is_live ? -1 : 1;
+        return String(a.time || '99:99').localeCompare(String(b.time || '99:99'));
+      });
+      for (const m of orderedMatches) {
         if (m.is_finished) continue; // Rimuovi subito le partite finite
         const stream = _findStreamForMatch(m);
         if (stream) matchedStreamIds.add(String(stream.id || stream.title));
@@ -6380,11 +6389,18 @@ async function openMatchDetail(btnEl) {
 }
 
 async function loadSportsStreamOnly() {
-  const r = await api('/api/sports');
-  document.getElementById('followedList').innerHTML = (r.followed||[]).length
-    ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
-    : 'Nessuna squadra seguita.';
-  _allSportMatches = r.matches || [];
+  try {
+    const r = await api('/api/sports');
+    const fl = document.getElementById('followedList');
+    if (fl) {
+      fl.innerHTML = (r.followed||[]).length
+        ? r.followed.map(t => `<div class="row-item"><span>⚽ ${t}</span><button class="btn sec" style="padding:3px 9px;font-size:11px" onclick="unfollowTeam('${t}')">Togli</button></div>`).join('')
+        : 'Nessuna squadra seguita.';
+    }
+    _allSportMatches = r.matches || [];
+  } catch (e) {
+    _allSportMatches = [];
+  }
   renderUnifiedSportView();
 }
 async function loadSports() {
