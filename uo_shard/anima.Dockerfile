@@ -1,0 +1,41 @@
+# ==============================================================================
+# Anima Web Client (uotavern/anima-client) - Multi-stage ARM64 Rust build
+# Serves real isometric UO graphics (artLegacyMUL/anim/hues/light) via PixiJS
+# WebGPU/WebGL2 right inside the browser, speaking native TCP to ModernUO.
+# ==============================================================================
+FROM rust:1.86-bookworm AS build
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git \
+        pkg-config \
+        libssl-dev \
+        ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+RUN git clone --depth 1 https://github.com/uotavern/anima-client.git .
+
+# Build only the lightweight human-playable `play` server binary
+RUN cargo build --release -p anima-net --bin play
+
+# ==============================================================================
+# Runtime stage (minimal)
+# ==============================================================================
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        libssl3 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY --from=build /src/target/release/play /app/play
+COPY --from=build /src/web /app/web
+
+ENV ANIMA_LOGIN=1 \
+    ANIMA_BIND=0.0.0.0 \
+    ANIMA_PROFILE_DIR=/app/profile
+
+EXPOSE 8095
+
+CMD ["/app/play", "modernuo", "2593", "", "", "8095", "/app/web", "/app/uodata"]

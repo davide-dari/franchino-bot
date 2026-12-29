@@ -50,3 +50,30 @@ services:
       resources:
         limits:
           memory: 64M
+
+  # ============================================================================
+  # 3. Anima Web Client (VERA grafica isometrica UO via PixiJS WebGPU/WebGL2)
+  # Legge ./uodata in sola lettura e parla TCP diretto con modernuo:2593
+  # Caddy pubblica https://franchino-app.duckdns.org/uo-play/ -> 127.0.0.1:8095
+  # ============================================================================
+  anima:
+    build:
+      context: .
+      dockerfile: anima.Dockerfile
+    container_name: franchino-anima
+    restart: unless-stopped
+    environment:
+      - ANIMA_LOGIN=1
+      - ANIMA_BIND=0.0.0.0
+      - ANIMA_PROFILE_DIR=/app/profile
+    ports:
+      - "127.0.0.1:8095:8095"
+    volumes:
+      - ./uodata:/app/uodata:ro
+      - ./anima_profile:/app/profile
+    depends_on:
+      - modernuo
+    deploy:
+      resources:
+        limits:
+          memory: 512M
