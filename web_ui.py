@@ -639,6 +639,7 @@ def create_web_app(bot, player_manager) -> web.Application:
         if (
             path in ("/auth", "/auth/discord", "/auth/discord/callback", "/auth/logout", "/api/me")
             or path.startswith("/icons/")
+            or path.startswith("/assets/cursors/")
             or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png", "/assets/default_cover.jpg", "/assets/uo_outlands_map.jpg")
         ):
             return await handler(request)
@@ -756,6 +757,20 @@ def create_web_app(bot, player_manager) -> web.Application:
         map_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "uo_outlands_map.jpg")
         if os.path.isfile(map_path):
             return web.FileResponse(map_path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+        return web.Response(status=404)
+
+    _ALLOWED_CURSORS = {"uo_normal.png", "uo_link.png", "uo_text.png", "uo_busy.png", "uo_wib.png"}
+
+    async def uo_cursor_asset(request: web.Request):
+        name = request.match_info.get("name", "")
+        if name not in _ALLOWED_CURSORS:
+            return web.Response(status=404)
+        cur_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "cursors", name)
+        if os.path.isfile(cur_path):
+            return web.FileResponse(
+                cur_path,
+                headers={"Content-Type": "image/png", "Cache-Control": "public, max-age=2592000, immutable"},
+            )
         return web.Response(status=404)
 
     _MAP_TILE_CACHE_DIR = os.path.join("/tmp", "franchino_map_tiles")
@@ -1978,6 +1993,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/assets/uo_outlands.png", uo_logo_asset)
     app.router.add_get("/assets/default_cover.jpg", default_cover_asset)
     app.router.add_get("/assets/uo_outlands_map.jpg", uo_map_asset)
+    app.router.add_get("/assets/cursors/{name}", uo_cursor_asset)
     app.router.add_get("/api/uo/map/tiles/{z}/{x}/{y}.png", uo_map_tile_proxy)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/play", api_play)

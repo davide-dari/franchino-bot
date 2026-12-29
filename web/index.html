@@ -2507,6 +2507,36 @@
     display: none;
   }
   .uo-eo-coords.show { display: inline-flex; align-items: center; gap: 5px; }
+
+  /* Cursori classici Ultima Online su tutto il portale web */
+  html, body {
+    cursor: url('/assets/cursors/uo_normal.png') 1 1, auto;
+  }
+  a, button, [role="button"], label, select, .chip, .uo-cat-card, .uo-tab, .uo-eo-btn, .uo-eo-tog, .nav-item, .mkt-card {
+    cursor: url('/assets/cursors/uo_link.png') 2 2, pointer !important;
+  }
+  input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="password"], textarea {
+    cursor: url('/assets/cursors/uo_text.png') 4 19, text !important;
+  }
+  [aria-busy="true"] {
+    cursor: url('/assets/cursors/uo_busy.png') 16 16, wait !important;
+  }
+
+  /* Mirino di precisione sul mappamondo quando Coordinate Live è attivo */
+  .uo-globe-bare.coords-on .uo-globe-canvas,
+  .uo-globe-bare.coords-on .uo-tiles-canvas {
+    cursor: none !important;
+  }
+  .uo-eo-reticle {
+    position: absolute; top: 0; left: 0; z-index: 21;
+    width: 34px; height: 34px;
+    margin-left: -17px; margin-top: -17px;
+    pointer-events: none;
+    display: none;
+    will-change: transform;
+    filter: drop-shadow(0 0 3px rgba(0,0,0,.95));
+  }
+  .uo-globe-bare.coords-on .uo-eo-reticle.visible { display: block; }
   .uo-portal-strip {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
   }
@@ -4305,6 +4335,16 @@
           </div>
         </aside>
         <span class="uo-eo-coords" id="uoEoCoords">X: — • Y: —</span>
+        <div class="uo-eo-reticle" id="uoEoReticle" aria-hidden="true">
+          <svg viewBox="0 0 34 34" width="34" height="34" fill="none">
+            <circle cx="17" cy="17" r="9" stroke="#f6d992" stroke-width="1.4" opacity=".95"/>
+            <line x1="17" y1="2" x2="17" y2="11" stroke="#f6d992" stroke-width="1.5"/>
+            <line x1="17" y1="23" x2="17" y2="32" stroke="#f6d992" stroke-width="1.5"/>
+            <line x1="2" y1="17" x2="11" y2="17" stroke="#f6d992" stroke-width="1.5"/>
+            <line x1="23" y1="17" x2="32" y2="17" stroke="#f6d992" stroke-width="1.5"/>
+            <circle cx="17" cy="17" r="1.8" fill="#ff5c5c"/>
+          </svg>
+        </div>
         <canvas class="uo-globe-canvas" id="uoGlobeCanvas" aria-label="Mappamondo 3D UO Outlands"></canvas>
         <canvas class="uo-tiles-canvas" id="uoTilesCanvas" aria-hidden="true"></canvas>
       </div>
@@ -7084,12 +7124,102 @@ function initUoGlobe3D() {
     }
   })();
 
+  // Tracciamento esatto del cursore + mirino sul mappamondo (globo 3D + tile HD)
+  const _eoCursor = { active: false, x: 0, y: 0, px3: null, py3: null };
+  function _screenToPx3(clientX, clientY) {
+    const mapCard = document.getElementById('uoMap3dCard');
+    if (!mapCard) return null;
+    const rect = mapCard.getBoundingClientRect();
+    const lx = clientX - rect.left;
+    const ly = clientY - rect.top;
+    if (lx < 0 || ly < 0 || lx > rect.width || ly > rect.height) return null;
+
+    if (GE.mode === 'tiles') {
+      const pxPerZ3 = Math.pow(2, GE.tileZ - 3) * 1.15;
+      const px3 = GE.cx3 + (lx - rect.width * 0.5) / pxPerZ3;
+      const py3 = GE.cy3 + (ly - rect.height * 0.5) / pxPerZ3;
+      return [Math.max(0, Math.min(1024, px3)), Math.max(0, Math.min(512, py3))];
+    }
+
+    // Intersezione raggio-sfera esatta nel mondo 3D ruotato da Rx(pitch)*Ry(yaw)
+    const ndcX = (lx / rect.width) * 2 - 1;
+    const ndcY = 1 - (ly / rect.height) * 2;
+    const aspect = rect.width / Math.max(1, rect.height);
+    const tanHalf = Math.tan(0.38);
+    let dx = ndcX * aspect * tanHalf;
+    let dy = ndcY * tanHalf;
+    let dz = -1;
+    const len = Math.hypot(dx, dy, dz);
+    dx /= len; dy /= len; dz /= len;
+
+    // Origine camera in view space: (0, 0, dist)
+    const oz = _uoGlobe.dist;
+    const b = oz * dz;
+    const c = oz * oz - 1.0;
+    const disc = b * b - c;
+    if (disc < 0) return null;
+    const t = -b - Math.sqrt(disc);
+    if (t < 0) return null;
+
+    const vx = t * dx;
+    const vy = t * dy;
+    const vz = oz + t * dz;
+
+    // Ruota indietro: Ry(-yaw) * Rx(-pitch) * (vx, vy, vz)
+    const cp = Math.cos(_uoGlobe.pitch), sp = Math.sin(_uoGlobe.pitch);
+    const x1 = vx;
+    const y1 = cp * vy + sp * vz;
+    const z1 = -sp * vy + cp * vz;
+
+    const cy = Math.cos(_uoGlobe.yaw), sy = Math.sin(_uoGlobe.yaw);
+    const wx = cy * x1 - sy * z1;
+    const wy = y1;
+    const wz = sy * x1 + cy * z1;
+
+    const theta = Math.acos(Math.max(-1, Math.min(1, wy)));
+    const phi = Math.atan2(-wx, -wz);
+    const u = ((phi / (2 * Math.PI)) % 1 + 1) % 1;
+    const v = theta / Math.PI;
+    const px3 = (u * 1024 - 224 + 1024) % 1024;
+    const py3 = Math.max(0, Math.min(512, v * 512));
+    return [px3, py3];
+  }
+
+  (function _bindEoReticle() {
+    const mapCard = document.getElementById('uoMap3dCard');
+    const ret = document.getElementById('uoEoReticle');
+    if (!mapCard || !ret) return;
+    mapCard.addEventListener('pointermove', ev => {
+      if (!_EO_LAYERS.coords) return;
+      const rect = mapCard.getBoundingClientRect();
+      const lx = ev.clientX - rect.left;
+      const ly = ev.clientY - rect.top;
+      _eoCursor.active = true;
+      _eoCursor.x = lx;
+      _eoCursor.y = ly;
+      _eoCursor.hit = _screenToPx3(ev.clientX, ev.clientY);
+      ret.style.transform = `translate(${lx.toFixed(1)}px, ${ly.toFixed(1)}px)`;
+      ret.classList.add('visible');
+      if (window._uoEoAPI) window._uoEoAPI.updateCoords();
+    });
+    mapCard.addEventListener('pointerleave', () => {
+      _eoCursor.active = false;
+      _eoCursor.hit = null;
+      ret.classList.remove('visible');
+      if (window._uoEoAPI) window._uoEoAPI.updateCoords();
+    });
+  })();
+
   window._uoEoAPI = {
     toggleLayer(key, on) {
       _EO_LAYERS[key] = !!on;
       if (key === 'coords') {
         const el = document.getElementById('uoEoCoords');
+        const mapCard = document.getElementById('uoMap3dCard');
+        const ret = document.getElementById('uoEoReticle');
         if (el) el.classList.toggle('show', !!on);
+        if (mapCard) mapCard.classList.toggle('coords-on', !!on);
+        if (!on && ret) ret.classList.remove('visible');
       } else if (on && GE.mode === 'globe') {
         _prewarmAroundGlobe();
       }
@@ -7142,15 +7272,18 @@ function initUoGlobe3D() {
       if (!_EO_LAYERS.coords) return;
       const el = document.getElementById('uoEoCoords');
       if (!el) return;
-      let px3 = GE.cx3, py3 = GE.cy3, zTxt = `Z ${GE.tileZ.toFixed(1)}`;
-      if (GE.mode === 'globe') {
+      let px3, py3, zTxt = GE.mode === 'tiles' ? `Z ${GE.tileZ.toFixed(1)}` : '3D';
+      if (_eoCursor.active && _eoCursor.hit) {
+        [px3, py3] = _eoCursor.hit;
+      } else if (GE.mode === 'tiles') {
+        px3 = GE.cx3; py3 = GE.cy3;
+      } else {
         [px3, py3] = _globeToPx3(_uoGlobe.yaw, _uoGlobe.pitch);
-        zTxt = '3D';
       }
       if (px3 < 576) {
-        el.textContent = `X: ${Math.round(px3 / _EO_SCALE)} • Y: ${Math.round(py3 / _EO_SCALE)} • ${zTxt}`;
+        el.textContent = `⌖ X: ${Math.round(px3 / _EO_SCALE)} • Y: ${Math.round(py3 / _EO_SCALE)} • ${zTxt}`;
       } else {
-        el.textContent = `Dungeon (${Math.round(px3)}, ${Math.round(py3)}) • ${zTxt}`;
+        el.textContent = `⌖ Dungeon (${Math.round(px3)}, ${Math.round(py3)}) • ${zTxt}`;
       }
     },
   };
