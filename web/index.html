@@ -5885,11 +5885,20 @@ async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='')
   document.getElementById('streamModalTitle').textContent = '🔴 ' + (title || 'Streaming Live');
   const bar = document.getElementById('streamSourcesBar');
   const renderSources = (list) => {
-    bar.innerHTML = list.map((s, idx) =>
-      `<a class="btn ${idx===0?'':'sec'}" href="${s.url}" target="_blank" rel="noreferrer noopener" onclick="setTimeout(closeStreamModal,150)" style="text-decoration:none;text-align:left;display:flex;align-items:center;justify-content:space-between;padding:12px 14px"><span>${s.label}</span><span>↗</span></a>`
+    const clean = (list || []).filter(s => s && s.url && /^https?:\/\//i.test(s.url));
+    if (matchUrl && /^https?:\/\//i.test(matchUrl) && !clean.some(s => s.url === matchUrl)) {
+      clean.push({ label: '🌐 Pagina partita originale (MadPlay)', url: matchUrl });
+    }
+    if (!clean.length) {
+      bar.innerHTML = '<div class="muted" style="padding:10px 0">Nessuna fonte streaming disponibile al momento per questa partita.</div>';
+      return;
+    }
+    bar.innerHTML = clean.map((s, idx) =>
+      `<a class="btn ${idx===0?'':'sec'}" href="${escAttr(s.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:left;display:flex;align-items:center;justify-content:space-between;padding:12px 14px"><span>${_esc(s.label || 'Player')}</span><span>↗</span></a>`
     ).join('');
   };
-  const fallback = [{ label: '📡 Player 1 (Diretto)', url }];
+  const primaryUrl = (url && /^https?:\/\//i.test(url)) ? url : matchUrl;
+  const fallback = primaryUrl ? [{ label: '📡 Player 1 (Diretto)', url: primaryUrl }] : [];
   renderSources(fallback);
   document.getElementById('streamModal').classList.add('open');
 
