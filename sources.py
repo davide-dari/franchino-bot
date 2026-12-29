@@ -537,16 +537,25 @@ class SourceManager:
         return clean
 
     def _get_proxy_download_opts(self, base_opts: Dict[str, Any]) -> Dict[str, Any]:
-        """Opzioni pulite per download audio via proxy (es. WARP SOCKS5): niente cookie ruotati, niente source_address IPv4 forzato, client di default yt-dlp."""
+        """Opzioni ultra-veloci per download audio via proxy (es. WARP SOCKS5 + bgutil PO token)."""
         clean = dict(base_opts)
         clean.pop("cookiefile", None)
         clean.pop("source_address", None)
+        # Formato ottimale per Discord Opus 96kbps: metà peso, stessa qualità, download fulmineo!
+        clean["format"] = "bestaudio[abr<=128]/bestaudio[ext=webm]/bestaudio[ext=m4a]/bestaudio/best"
+        clean["concurrent_fragment_downloads"] = 16
+        clean["buffersize"] = 65536
+        clean["http_chunk_size"] = 10485760
+        clean["nopart"] = True
+        clean["noprogress"] = True
+        clean["no_color"] = True
+        clean["socket_timeout"] = 6.0
         if POT_PROVIDER_URL:
             clean["extractor_args"] = {"youtubepot-bgutilhttp": {"base_url": [POT_PROVIDER_URL.rstrip("/")]}}
         else:
             clean.pop("extractor_args", None)
-        if NODE_PATH:
-            clean["js_runtimes"] = {"node": {}}
+        # Non forzare lo spawn di node ad ogni brano (risparmia ~2-5s per canzone!)
+        clean.pop("js_runtimes", None)
         return clean
 
     async def resolve_url_or_query(self, query: str, requester: Optional[Union[discord.Member, discord.User]] = None) -> List[SongInfo]:
@@ -1055,7 +1064,7 @@ class SourceManager:
         run_opts = dict(opts)
         if download:
             os.makedirs(cache_dir, exist_ok=True)
-            self._cleanup_cache(cache_dir, max_files=32)
+            self._cleanup_cache(cache_dir, max_files=120)
             run_opts["outtmpl"] = os.path.join(cache_dir, "%(id)s.%(ext)s")
 
         with yt_dlp.YoutubeDL(run_opts) as ydl:
