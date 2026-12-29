@@ -525,7 +525,7 @@ class SourceManager:
         clean.pop("cookiefile", None)
         extractor_args: Dict[str, Any] = {
             "youtube": {
-                "player_client": ["android", "visionos", "android_vr", "web_creator", "mweb", "ios", "tv"],
+                "player_client": ["android_vr", "mweb"],
             }
         }
         # Il PO token provider deve sopravvivere al cambio di client: è l'unica
@@ -957,11 +957,11 @@ class SourceManager:
         elif in_blocco:
             tentativi = [("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False)]
         elif YOUTUBE_PROXY:
-            # 1. Prova prima client mobile + bgutil PO Token (zero download, ~2s!)
-            # 2. Fallback download locale via proxy + JS runtime (garantisce zero 403)
+            # Con bgutil-provider + WARP SOCKS5, un singolo passaggio diretto abr<=128
+            # senza la lista gonfiata di 7 client è il più veloce (~2-3s) e zero 403 per FFmpeg!
             tentativi = [
-                ("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False),
                 ("proxy_download", self._get_proxy_download_opts(self.ydl_opts_stream), True),
+                ("client", self._get_mobile_extractor_opts(self.ydl_opts_stream), False),
                 ("cookie", self.ydl_opts_stream, False),
             ]
         else:

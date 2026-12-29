@@ -262,8 +262,8 @@ class TestMusicPlaybackSpeedAndOptimization(unittest.IsolatedAsyncioTestCase):
             second_call = call_records[1]
             self.assertNotIn("cookiefile", second_call["opts"])
             clients = second_call["opts"]["extractor_args"]["youtube"]["player_client"]
-            self.assertIn("android", clients)
-            self.assertIn("visionos", clients)
+            self.assertIn("android_vr", clients)
+            self.assertIn("mweb", clients)
 
     async def test_ensure_stream_url_falls_back_to_download_audio_on_error(self):
         """Verifica che ensure_stream_url ripieghi su _download_youtube_audio se l'estrazione streaming solleva eccezione."""
