@@ -685,11 +685,112 @@ def build_commands_embed() -> discord.Embed:
     return embed
 
 
+def _synth_dj_pad_pcm(kind: str) -> bytes:
+    """Sintetizza in puro Python (zero dipendenze) effetti FX DJ a 48kHz stereo int16."""
+    import array as _arr
+    import math as _m
+    import random as _rnd
+
+    sr = 48000
+    k = (kind or "").strip().lower()
+    if k == "airhorn":
+        dur = 0.72
+        freqs = (440.0, 554.37, 659.25, 880.0)
+        n = int(sr * dur)
+        out = _arr.array("h", [0] * (n * 2))
+        for i in range(n):
+            t = i / sr
+            env = min(1.0, t / 0.015) * max(0.0, 1.0 - (t / dur) ** 2.2)
+            # Triplo colpo da airhorn classico
+            if 0.14 < t < 0.17 or 0.30 < t < 0.33:
+                env *= 0.25
+            s = 0.0
+            for f in freqs:
+                phase = (t * f) % 1.0
+                s += (2.0 * phase - 1.0) * 0.22
+            val = int(max(-32767, min(32767, s * env * 22000)))
+            out[i * 2] = val
+            out[i * 2 + 1] = val
+        return out.tobytes()
+
+    if k == "siren":
+        dur = 0.95
+        n = int(sr * dur)
+        out = _arr.array("h", [0] * (n * 2))
+        phase = 0.0
+        for i in range(n):
+            t = i / sr
+            env = min(1.0, t / 0.02) * max(0.0, 1.0 - (t / dur) ** 3.0)
+            freq = 820.0 + 380.0 * _m.sin(2.0 * _m.pi * 2.6 * t)
+            phase += freq / sr
+            tri = 4.0 * abs((phase % 1.0) - 0.5) - 1.0
+            val = int(max(-32767, min(32767, tri * env * 18000)))
+            out[i * 2] = val
+            out[i * 2 + 1] = val
+        return out.tobytes()
+
+    if k == "drop":
+        dur = 0.80
+        n = int(sr * dur)
+        out = _arr.array("h", [0] * (n * 2))
+        phase = 0.0
+        for i in range(n):
+            t = i / sr
+            env = min(1.0, t / 0.01) * max(0.0, (1.0 - t / dur) ** 1.4)
+            freq = 34.0 + 135.0 * ((1.0 - t / dur) ** 2.8)
+            phase += freq / sr
+            val = int(max(-32767, min(32767, _m.sin(2.0 * _m.pi * phase) * env * 28000)))
+            out[i * 2] = val
+            out[i * 2 + 1] = val
+        return out.tobytes()
+
+    if k == "scratch":
+        dur = 0.36
+        n = int(sr * dur)
+        out = _arr.array("h", [0] * (n * 2))
+        prev = 0.0
+        for i in range(n):
+            t = i / sr
+            env = _m.sin(_m.pi * t / dur)
+            noise = _rnd.uniform(-1.0, 1.0)
+            # Chirp modulato che simula la puntina
+            filt = prev * 0.65 + noise * 0.35
+            prev = filt
+            chirp = _m.sin(2.0 * _m.pi * (400.0 + 900.0 * abs(_m.sin(t * 28.0))) * t) * 0.35
+            val = int(max(-32767, min(32767, (filt * 0.7 + chirp) * env * 19000)))
+            out[i * 2] = val
+            out[i * 2 + 1] = val
+        return out.tobytes()
+
+    return b""
+
+
+class _RawPCMSource(discord.AudioSource):
+    """Sorgente PCM usa-e-getta per riprodurre FX pad quando nessun brano è in corso."""
+    FRAME_BYTES = 3840
+
+    def __init__(self, pcm: bytes):
+        self._pcm = pcm
+        self._off = 0
+
+    def is_opus(self) -> bool:
+        return False
+
+    def read(self) -> bytes:
+        if self._off >= len(self._pcm):
+            return b""
+        chunk = self._pcm[self._off : self._off + self.FRAME_BYTES]
+        self._off += self.FRAME_BYTES
+        if len(chunk) < self.FRAME_BYTES:
+            chunk += b"\x00" * (self.FRAME_BYTES - len(chunk))
+        return chunk
+
+
 class ScratchPCMBuffer(discord.AudioSource):
     """
     Wrapper PCM a latenza zero (frame 20ms @ 48kHz stereo int16) che mantiene
     un ring-buffer degli ultimi 3 secondi di musica reale per eseguire
-    scratch avanti/indietro, backspin e brake direttamente nel canale vocale Discord.
+    scratch avanti/indietro, backspin, brake e overlay FX direttamente su Discord.
     """
     FRAME_BYTES = 3840        # 960 stereo frames * 2 channels * 2 bytes
     FRAMES_PER_CHUNK = 960
@@ -701,12 +802,46 @@ class ScratchPCMBuffer(discord.AudioSource):
         self._arr = _arr
         self._source = source
         self._ring = _col.deque(maxlen=self.MAX_HISTORY_FRAMES * 2)  # interleaved L,R samples
+        self._overlays: List[Any] = []  # lista di [array('h'), offset_samples]
         self._mode = "normal"    # "normal" | "scratch" | "backspin" | "brake" | "spinup"
         self._rate = 1.0
         self._cursor = 0.0       # offset all'indietro rispetto alla fine del ring-buffer (<= 0)
         self._hold_until = 0.0
         self._mode_start = 0.0
         self._braking = False
+
+    def inject_overlay(self, pcm_bytes: bytes) -> None:
+        if not pcm_bytes:
+            return
+        a = self._arr.array("h")
+        a.frombytes(pcm_bytes)
+        if a:
+            self._overlays.append([a, 0])
+
+    def _mix_overlays(self, data: bytes) -> bytes:
+        if not self._overlays or not data:
+            return data
+        if len(data) != self.FRAME_BYTES:
+            return data
+        base = self._arr.array("h")
+        base.frombytes(data)
+        n = len(base)
+        alive = []
+        for entry in self._overlays:
+            ov, off = entry
+            rem = len(ov) - off
+            if rem <= 0:
+                continue
+            take = n if rem >= n else rem
+            for i in range(take):
+                v = base[i] + ov[off + i]
+                base[i] = 32767 if v > 32767 else (-32768 if v < -32768 else v)
+            off += take
+            if off < len(ov):
+                entry[1] = off
+                alive.append(entry)
+        self._overlays = alive
+        return base.tobytes()
 
     def is_opus(self) -> bool:
         return False
@@ -771,15 +906,15 @@ class ScratchPCMBuffer(discord.AudioSource):
                 s = self._arr.array("h")
                 s.frombytes(data)
                 self._ring.extend(s)
-            return data
+            return self._mix_overlays(data)
 
         if self._mode == "scratch":
             if now >= self._hold_until:
                 self._mode = "normal"
                 self._rate = 1.0
                 self._cursor = 0.0
-                return self._source.read()
-            return self._read_resampled(self._rate)
+                return self._mix_overlays(self._source.read())
+            return self._mix_overlays(self._read_resampled(self._rate))
 
         if self._mode == "backspin":
             dt = now - self._mode_start
@@ -787,17 +922,17 @@ class ScratchPCMBuffer(discord.AudioSource):
                 self._mode = "normal"
                 self._rate = 1.0
                 self._cursor = 0.0
-                return self._source.read()
+                return self._mix_overlays(self._source.read())
             # Curva esponenziale: parte forte indietro (-3.0) poi decelera fino a 0
             rate = -3.0 * ((1.0 - dt / 0.85) ** 1.6)
-            return self._read_resampled(rate)
+            return self._mix_overlays(self._read_resampled(rate))
 
         if self._mode == "brake":
             dt = now - self._mode_start
             if dt >= 0.65:
-                return b"\x00" * self.FRAME_BYTES
+                return self._mix_overlays(b"\x00" * self.FRAME_BYTES)
             rate = max(0.0, 1.0 - (dt / 0.65))
-            return self._read_resampled(rate)
+            return self._mix_overlays(self._read_resampled(rate))
 
         if self._mode == "spinup":
             dt = now - self._mode_start
@@ -805,11 +940,11 @@ class ScratchPCMBuffer(discord.AudioSource):
                 self._mode = "normal"
                 self._rate = 1.0
                 self._cursor = 0.0
-                return self._source.read()
+                return self._mix_overlays(self._source.read())
             rate = min(1.0, dt / 0.45)
-            return self._read_resampled(rate)
+            return self._mix_overlays(self._read_resampled(rate))
 
-        return self._source.read()
+        return self._mix_overlays(self._source.read())
 
     def cleanup(self) -> None:
         try:
@@ -1251,9 +1386,22 @@ class GuildPlayer:
         self._scratch_source = scratch_wrapped
         return discord.PCMVolumeTransformer(scratch_wrapped, volume=self.volume)
 
-    def set_scratch_rate(self, rate: float, hold_sec: float = 0.22) -> bool:
-        """Applica scratch reale in tempo reale sul flusso PCM verso Discord."""
+    def _get_scratch_source(self):
         src = getattr(self, "_scratch_source", None)
+        if src is not None:
+            return src
+        vc = getattr(self, "voice_client", None)
+        cur_src = getattr(vc, "source", None) if vc else None
+        if isinstance(cur_src, ScratchPCMBuffer):
+            return cur_src
+        orig = getattr(cur_src, "original", None)
+        if isinstance(orig, ScratchPCMBuffer):
+            return orig
+        return None
+
+    def set_scratch_rate(self, rate: float, hold_sec: float = 0.28) -> bool:
+        """Applica scratch reale in tempo reale sul flusso PCM verso Discord."""
+        src = self._get_scratch_source()
         if not src or not self.is_playing():
             return False
         src.set_scratch(rate, hold_sec=hold_sec)
@@ -1261,7 +1409,7 @@ class GuildPlayer:
 
     def trigger_backspin(self) -> bool:
         """Esegue un vero backspin sul brano in onda su Discord."""
-        src = getattr(self, "_scratch_source", None)
+        src = self._get_scratch_source()
         if not src or not self.is_playing():
             return False
         src.trigger_backspin()
@@ -1269,10 +1417,37 @@ class GuildPlayer:
 
     def toggle_brake(self) -> bool:
         """Attiva/disattiva il freno vinile (decelerazione stile Technics SL-1200) su Discord."""
-        src = getattr(self, "_scratch_source", None)
+        src = self._get_scratch_source()
         if not src or not self.is_playing():
             return False
         return src.toggle_brake()
+
+    async def play_dj_pad(self, kind: str) -> bool:
+        """Riproduce un effetto FX pad (scratch/airhorn/siren/drop) LIVE nel canale vocale Discord."""
+        vc = getattr(self, "voice_client", None)
+        if not vc or not vc.is_connected():
+            return False
+        k = (kind or "").strip().lower()
+        pcm = _synth_dj_pad_pcm(k)
+        if not pcm:
+            return False
+        src = self._get_scratch_source()
+        if k == "scratch" and src and self.is_playing():
+            src.trigger_backspin()
+            src.inject_overlay(pcm)
+            return True
+        if src and self.is_playing():
+            src.inject_overlay(pcm)
+            return True
+        # Nessun brano in play: riproduci l'effetto standalone direttamente su Discord
+        try:
+            import io as _io
+            raw = _RawPCMSource(pcm)
+            vc.play(discord.PCMVolumeTransformer(raw, volume=min(1.0, max(0.3, self.volume))))
+            return True
+        except Exception as e:
+            logger.warning(f"Errore riproduzione DJ pad '{k}': {e}")
+            return False
 
     async def set_effect(self, effect_key: str) -> str:
         """Imposta un filtro audio DJ e lo applica in tempo reale al brano in corso senza interromperlo."""

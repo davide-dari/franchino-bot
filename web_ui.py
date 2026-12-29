@@ -1057,6 +1057,10 @@ def create_web_app(bot, player_manager) -> web.Application:
         elif action == "brake":
             braking = bool(player.toggle_brake()) if hasattr(player, "toggle_brake") else False
             return web.json_response({"ok": True, "braking": braking})
+        elif action == "dj_pad":
+            kind = (data.get("value") or "").strip().lower()
+            ok = bool(await player.play_dj_pad(kind)) if hasattr(player, "play_dj_pad") else False
+            return web.json_response({"ok": ok, "kind": kind})
         else:
             return web.json_response({"ok": False, "error": f"Azione sconosciuta: {action}"}, status=400)
 

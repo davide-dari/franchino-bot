@@ -10389,42 +10389,15 @@ async function deleteCitoMsg(id) {
     if (typeof applyCustomEq === 'function') applyCustomEq();
   };
   window.playDjPad = function (kind) {
-    const ctx = _ensureAudio();
-    if (!ctx) return;
-    const now = ctx.currentTime;
+    // Invia SEMPRE l'effetto FX a Franchino su Discord (così lo sente tutto il canale vocale!)
+    _sendDiscordScratch('dj_pad', kind);
     if (kind === 'scratch') {
       S.vel = 22;
       setTimeout(() => { S.vel = -20; }, 110);
       setTimeout(() => { S.vel = 14; }, 220);
-      _playScratchBurst(900);
-      setTimeout(() => { if (S.scratchGain) S.scratchGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08); }, 340);
-    } else if (kind === 'airhorn') {
-      [440, 554.37, 659.25].forEach(f => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, now);
-        g.gain.setValueAtTime(0.08, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
-        o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.56);
-      });
-    } else if (kind === 'siren') {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(520, now);
-      o.frequency.linearRampToValueAtTime(1180, now + 0.25);
-      o.frequency.linearRampToValueAtTime(520, now + 0.55);
-      o.frequency.linearRampToValueAtTime(1180, now + 0.8);
-      g.gain.setValueAtTime(0.11, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
-      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.92);
-    } else if (kind === 'drop') {
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(160, now);
-      o.frequency.exponentialRampToValueAtTime(34, now + 0.65);
-      g.gain.setValueAtTime(0.28, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
-      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.72);
     }
+    const labels = { scratch: '💿 Scratch live!', airhorn: '📢 Airhorn su Discord!', siren: '🚨 Sirena su Discord!', drop: '💥 Bass Drop su Discord!' };
+    if (typeof toast === 'function') toast(labels[kind] || 'FX inviato su Discord!');
   };
 })();
 </script>
