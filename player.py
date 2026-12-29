@@ -952,9 +952,9 @@ class ScratchPCMBuffer(discord.AudioSource):
             # Interpolazione lineare vera: suono analogico liscio stile Technics SL-1200!
             l = ring[b0] + (ring[b1] - ring[b0]) * frac
             r = ring[b0 + 1] + (ring[b1 + 1] - ring[b0 + 1]) * frac
-            # Leggero boost presenza (+15%) per emergere chiaramente nell'Opus di Discord
-            vl = int(l * 1.15)
-            vr = int(r * 1.15)
+            # Leggero boost presenza (+22%) per emergere chiaramente nell'Opus di Discord
+            vl = int(l * 1.22)
+            vr = int(r * 1.22)
             o2 = i * 2
             out[o2] = 32767 if vl > 32767 else (-32768 if vl < -32768 else vl)
             out[o2 + 1] = 32767 if vr > 32767 else (-32768 if vr < -32768 else vr)
@@ -1466,10 +1466,11 @@ class GuildPlayer:
             return orig
         return None
 
-    def set_scratch_rate(self, rate: float, hold_sec: float = 0.28) -> bool:
+    def set_scratch_rate(self, rate: float, hold_sec: float = 0.45) -> bool:
         """Applica scratch reale in tempo reale sul flusso PCM verso Discord."""
         src = self._get_scratch_source()
         if not src or not self.is_playing():
+            logger.debug(f"Scratch ignorato: src={bool(src)}, playing={self.is_playing()}")
             return False
         src.set_scratch(rate, hold_sec=hold_sec)
         return True

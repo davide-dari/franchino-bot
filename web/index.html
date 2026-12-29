@@ -10247,17 +10247,38 @@ async function deleteCitoMsg(id) {
   }
 
   let _lastScratchSend = 0;
+  let _djWs = null;
+  let _djWsConnecting = false;
+  function _ensureDjWs() {
+    if (_djWs && _djWs.readyState === WebSocket.OPEN) return _djWs;
+    if (_djWsConnecting || !('WebSocket' in window)) return null;
+    _djWsConnecting = true;
+    try {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${proto}//${location.host}/ws/dj`);
+      ws.onopen = () => { _djWs = ws; _djWsConnecting = false; };
+      ws.onclose = () => { if (_djWs === ws) _djWs = null; _djWsConnecting = false; };
+      ws.onerror = () => { _djWsConnecting = false; };
+    } catch (e) { _djWsConnecting = false; }
+    return null;
+  }
   function _sendDiscordScratch(action, value) {
-    const gid = (typeof selectedGuildId !== 'undefined' && selectedGuildId) ? selectedGuildId : undefined;
+    const payload = JSON.stringify({ action, value });
+    const ws = _ensureDjWs();
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(payload);
+      return;
+    }
     fetch('/api/control', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, value, guild_id: gid }),
+      body: payload,
     }).catch(() => {});
   }
 
   platter.addEventListener('pointerdown', ev => {
     _ensureAudio();
+    _ensureDjWs();
     platter.setPointerCapture(ev.pointerId);
     S.scratching = true;
     S.braking = false;
@@ -10279,10 +10300,10 @@ async function deleteCitoMsg(id) {
     S.vel = delta * (16.6 / dt);
     const degPerSec = (delta / dt) * 1000;
     _playScratchBurst(degPerSec);
-    // Invia lo scratch reale in tempo reale al canale Discord tramite Franchino (throttle 45ms, alta sensibilità)
-    if (S.playing && now - _lastScratchSend >= 45) {
+    // Invia SEMPRE via WebSocket (fallback HTTP) ogni 25ms così lo scratch è fluido e immediato su Discord!
+    if (now - _lastScratchSend >= 25) {
       _lastScratchSend = now;
-      const rate = Math.max(-4.0, Math.min(4.0, degPerSec / 110));
+      const rate = Math.max(-4.0, Math.min(4.0, degPerSec / 100));
       _sendDiscordScratch('scratch', rate);
     }
     if (hint) hint.textContent = `💿 SCRATCH LIVE! ${degPerSec.toFixed(0)}°/s`;
@@ -10290,7 +10311,8 @@ async function deleteCitoMsg(id) {
   const _endScratch = () => {
     if (!S.scratching) return;
     S.scratching = false;
-    if (S.playing) _sendDiscordScratch('scratch', 1.0);
+    // Breve rilascio morbido (120ms) così anche i tocchi rapidi si sentono chiaramente in Discord
+    setTimeout(() => { if (!S.scratching) _sendDiscordScratch('scratch', 1.0); }, 120);
     if (S.scratchGain && S.ctx) S.scratchGain.gain.setTargetAtTime(0, S.ctx.currentTime, 0.06);
   };
   platter.addEventListener('pointerup', _endScratch);

@@ -2018,6 +2018,43 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/api/uo/map/tiles/{z}/{x}/{y}.png", uo_map_tile_proxy)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/play", api_play)
+
+    async def ws_dj_handler(request: web.Request):
+        """WebSocket ultra-veloce (zero overhead HTTP) per scratch manuale in diretta su Discord."""
+        ws = web.WebSocketResponse(heartbeat=25.0)
+        await ws.prepare(request)
+        import json as _json
+        async for msg in ws:
+            if msg.type != web.WSMsgType.TEXT:
+                continue
+            try:
+                data = _json.loads(msg.data)
+            except Exception:
+                continue
+            action = (data.get("action") or "").strip().lower()
+            _, player = _pick_guild_and_player(bot, player_manager, data.get("guild_id"))
+            if not player:
+                continue
+            if action == "scratch":
+                try:
+                    rate = float(data.get("value") or 0.0)
+                except (TypeError, ValueError):
+                    continue
+                if hasattr(player, "set_scratch_rate"):
+                    player.set_scratch_rate(rate, hold_sec=0.45)
+            elif action == "backspin":
+                if hasattr(player, "trigger_backspin"):
+                    player.trigger_backspin()
+            elif action == "brake":
+                if hasattr(player, "toggle_brake"):
+                    player.toggle_brake()
+            elif action == "dj_pad":
+                kind = (data.get("value") or "").strip().lower()
+                if hasattr(player, "play_dj_pad"):
+                    asyncio.create_task(player.play_dj_pad(kind))
+        return ws
+
+    app.router.add_get("/ws/dj", ws_dj_handler)
     app.router.add_get("/api/search", api_search)
     app.router.add_get("/api/music/insights", api_music_insights)
     app.router.add_post("/api/control", api_control)
