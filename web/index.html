@@ -2473,8 +2473,7 @@
     background: #003751;
     border-radius: 22px;
     opacity: 0; pointer-events: none;
-    box-shadow: inset 0 0 42px rgba(0, 14, 24, .65);
-    will-change: opacity, transform;
+    will-change: opacity, mask-image, -webkit-mask-image;
   }
   .uo-tiles-canvas:active { cursor: grabbing; }
   .uo-globe-dive {
@@ -6881,31 +6880,67 @@ function initUoGlobe3D() {
     GE.dirty = false;
   }
 
+  // Calcola lo zoom tile ESATTO che corrisponde alla scala in pixel del centro del globo 3D
+  // così lo stacco tra globo e tile HD è completamente invisibile.
+  const _TAN_HALF_FOV = Math.tan(0.38); // fovy = 0.76
+  const _Z3_PER_WORLD = (2048 / Math.PI) * (512 / 1792); // ~186.25 px z=3 per 1 rad lat
+  function _matchTileZForDist(dist) {
+    const hCss = Math.max(120, canvas.clientHeight || 300);
+    const dSurf = Math.max(0.18, dist - 1.0);
+    const exactPxPerZ3 = (hCss * 0.5) / (_TAN_HALF_FOV * dSurf * _Z3_PER_WORLD);
+    return Math.max(3.5, Math.min(8.0, 3 + Math.log2(Math.max(0.25, exactPxPerZ3 / 1.15))));
+  }
+  function _matchDistForTileZ(tileZ) {
+    const hCss = Math.max(120, canvas.clientHeight || 300);
+    const pxPerZ3 = Math.pow(2, tileZ - 3) * 1.15;
+    const dSurf = (hCss * 0.5) / (_TAN_HALF_FOV * Math.max(0.5, pxPerZ3) * _Z3_PER_WORLD);
+    return Math.max(1.22, Math.min(3.2, 1.0 + dSurf));
+  }
+  let _prewarmedAt = 0;
+  function _prewarmAroundGlobe() {
+    const now = performance.now();
+    if (now - _prewarmedAt < 400) return;
+    _prewarmedAt = now;
+    for (let y = 0; y <= 1; y++) for (let x = 0; x <= 2; x++) _getTile(3, x, y);
+    const [px3, py3] = _globeToPx3(_uoGlobe.yaw, _uoGlobe.pitch);
+    const cx4 = Math.floor((px3 * 2) / 256);
+    const cy4 = Math.floor((py3 * 2) / 256);
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const tx = cx4 + dx, ty = cy4 + dy;
+        if (tx >= 0 && tx <= 4 && ty >= 0 && ty <= 3) _getTile(4, tx, ty);
+      }
+    }
+  }
+
   function _enterTilesFromGlobe() {
     if (GE.mode === 'tiles') return;
     const [px3, py3] = _globeToPx3(_uoGlobe.yaw, _uoGlobe.pitch);
+    const matchedZ = _matchTileZForDist(_uoGlobe.dist);
     GE.cx3 = px3;
     GE.cy3 = py3;
-    GE.tileZ = 4.25;
-    GE.targetZ = Math.max(4.4, GE.targetZ);
+    GE.tileZ = matchedZ;
+    GE.targetZ = Math.max(matchedZ + 0.12, _matchTileZForDist(Math.min(_uoGlobe.targetDist, _uoGlobe.dist)));
+    GE.exitZ = Math.max(3.55, matchedZ - 0.18);
     GE.velX = 0;
     GE.velY = 0;
     GE.mode = 'tiles';
     GE.dirty = true;
-    // Precarica subito i tile base z=3 dell'overworld per fallback istantaneo
-    for (let y = 0; y <= 1; y++) for (let x = 0; x <= 2; x++) _getTile(3, x, y);
+    _prewarmAroundGlobe();
+    _drawTiles();
     if (GE.canvas) GE.canvas.style.pointerEvents = 'auto';
   }
 
   function _exitTilesToGlobe() {
     if (GE.mode === 'globe') return;
     const [yaw, pitch] = _px3ToGlobe(GE.cx3, GE.cy3);
+    const matchedDist = _matchDistForTileZ(GE.tileZ);
     _uoGlobe.yaw = yaw;
     _uoGlobe.pitch = pitch;
     _uoGlobe.targetYaw = null;
     _uoGlobe.targetPitch = null;
-    _uoGlobe.dist = 1.72;
-    _uoGlobe.targetDist = 1.92;
+    _uoGlobe.dist = matchedDist;
+    _uoGlobe.targetDist = Math.max(matchedDist + 0.08, 1.72);
     _uoGlobe.velYaw = 0;
     _uoGlobe.velPitch = 0;
     GE.mode = 'globe';
@@ -6928,7 +6963,8 @@ function initUoGlobe3D() {
     }
     GE.targetZ = nextZ;
     GE.dirty = true;
-    if (GE.targetZ <= 3.72) _exitTilesToGlobe();
+    const exitThreshold = GE.exitZ || 4.1;
+    if (GE.targetZ <= exitThreshold) _exitTilesToGlobe();
   }
 
   // Eventi touch / drag / pinch / wheel sulla vista Tile HD
@@ -7042,7 +7078,8 @@ function initUoGlobe3D() {
       if (lastPinchDist > 0 && pd > 0) {
         const delta = (lastPinchDist - pd) * 0.0085 * (_uoGlobe.dist / 2.2);
         zoomUoGlobe(delta);
-        if (_uoGlobe.targetDist <= 1.62) _enterTilesFromGlobe();
+        if (_uoGlobe.targetDist <= 2.35) _prewarmAroundGlobe();
+        if (_uoGlobe.targetDist <= 1.54) _enterTilesFromGlobe();
       }
       lastPinchDist = pd;
       return;
@@ -7075,10 +7112,12 @@ function initUoGlobe3D() {
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     zoomUoGlobe(e.deltaY > 0 ? 0.24 : -0.24);
-    if (_uoGlobe.targetDist <= 1.62) _enterTilesFromGlobe();
+    if (_uoGlobe.targetDist <= 2.35) _prewarmAroundGlobe();
+    if (_uoGlobe.targetDist <= 1.54) _enterTilesFromGlobe();
   }, { passive: false });
   canvas.addEventListener('dblclick', () => {
-    _uoGlobe.targetDist = 1.50;
+    _prewarmAroundGlobe();
+    _uoGlobe.targetDist = 1.44;
     _enterTilesFromGlobe();
   });
   window.addEventListener('resize', () => { _resizeUoGlobe(); _resizeTiles(); });
@@ -7093,16 +7132,26 @@ function initUoGlobe3D() {
     if (!_uoMapIs3d || (scr && !scr.classList.contains('active'))) return;
 
     const targetBlend = GE.mode === 'tiles' ? 1 : 0;
-    GE.blend += (targetBlend - GE.blend) * 0.16;
-    if (Math.abs(targetBlend - GE.blend) < 0.008) GE.blend = targetBlend;
+    GE.blend += (targetBlend - GE.blend) * (GE.mode === 'tiles' ? 0.11 : 0.13);
+    if (Math.abs(targetBlend - GE.blend) < 0.006) GE.blend = targetBlend;
+    // Curva smoothstep cubica + maschera radiale morbida: nessun bordo rettangolare o flash!
+    const e = GE.blend * GE.blend * (3 - 2 * GE.blend);
 
     if (GE.canvas) {
-      GE.canvas.style.opacity = GE.blend.toFixed(3);
+      GE.canvas.style.opacity = e.toFixed(3);
       GE.canvas.style.pointerEvents = GE.mode === 'tiles' ? 'auto' : 'none';
-      const s = 0.92 + 0.08 * GE.blend;
-      GE.canvas.style.transform = GE.blend < 0.999 ? `scale(${s.toFixed(4)})` : 'none';
+      if (e > 0.002 && e < 0.996) {
+        const inner = (18 + e * 68).toFixed(1);
+        const outer = (38 + e * 96).toFixed(1);
+        const mask = `radial-gradient(circle at 50% 50%, #000 ${inner}%, transparent ${outer}%)`;
+        GE.canvas.style.maskImage = mask;
+        GE.canvas.style.webkitMaskImage = mask;
+      } else {
+        GE.canvas.style.maskImage = 'none';
+        GE.canvas.style.webkitMaskImage = 'none';
+      }
     }
-    canvas.style.opacity = (1 - GE.blend * 0.95).toFixed(3);
+    canvas.style.opacity = (1 - e).toFixed(3);
 
     if (GE.blend < 0.98) {
       _resizeUoGlobe();
@@ -7126,7 +7175,10 @@ function initUoGlobe3D() {
         }
       }
       _uoGlobe.dist += (_uoGlobe.targetDist - _uoGlobe.dist) * 0.14;
-      if (_uoGlobe.dist <= 1.62 && GE.mode === 'globe') {
+      if (_uoGlobe.dist <= 2.35 && GE.mode === 'globe') {
+        _prewarmAroundGlobe();
+      }
+      if (_uoGlobe.dist <= 1.54 && GE.mode === 'globe') {
         _enterTilesFromGlobe();
       }
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
