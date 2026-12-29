@@ -2447,7 +2447,7 @@
     transform: translateY(-1px);
   }
 
-  /* Pure Floating 3D Globe (no card chrome, no UI overlays) */
+  /* Pure Floating 3D Globe -> Seamless Google Earth HD Tile Zoom */
   .uo-globe-bare {
     position: relative;
     width: 100%; height: 300px;
@@ -2455,14 +2455,28 @@
     display: flex; align-items: center; justify-content: center;
     background: transparent;
     border: none; box-shadow: none;
+    overflow: hidden;
+    border-radius: 22px;
   }
   @media (min-width: 900px) { .uo-globe-bare { height: 360px; margin: 4px 0 14px; } }
   .uo-globe-canvas {
     width: 100%; height: 100%; display: block;
     cursor: grab; touch-action: none;
     background: transparent;
+    transition: opacity .16s ease;
   }
   .uo-globe-canvas:active { cursor: grabbing; }
+  .uo-tiles-canvas {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%; display: block;
+    cursor: grab; touch-action: none;
+    background: #003751;
+    border-radius: 22px;
+    opacity: 0; pointer-events: none;
+    box-shadow: inset 0 0 42px rgba(0, 14, 24, .65);
+    will-change: opacity, transform;
+  }
+  .uo-tiles-canvas:active { cursor: grabbing; }
   .uo-globe-dive {
     position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%) translateY(8px);
     padding: 7px 14px; border-radius: 99px;
@@ -4178,9 +4192,10 @@
         </div>
       </div>
 
-      <!-- MAPPAMONDO 3D PURO (senza UI, sopra le 4 categorie) -->
+      <!-- MAPPAMONDO 3D -> ZOOM HD GOOGLE EARTH (senza UI, sopra le 4 categorie) -->
       <div class="uo-globe-bare" id="uoMap3dCard">
         <canvas class="uo-globe-canvas" id="uoGlobeCanvas" aria-label="Mappamondo 3D UO Outlands"></canvas>
+        <canvas class="uo-tiles-canvas" id="uoTilesCanvas" aria-hidden="true"></canvas>
       </div>
 
       <!-- LEVEL 1: 4 Category Pillars (Bespoke Ultima Online Medieval Icons) -->
@@ -6713,12 +6728,284 @@ function initUoGlobe3D() {
     }
     _uoGlobe.texReady = true;
   };
-  img.src = '/assets/uo_outlands_map.jpg?v=uhd';
+  img.src = '/assets/uo_outlands_map.jpg?v=uhd2';
 
   gl.enable(gl.DEPTH_TEST);
   gl.clearColor(0, 0, 0, 0);
 
-  // Controlli drag / touch + pinch-to-zoom a 2 dita + rotella mouse
+  // Stato Google Earth: transizione fluida Globo 3D <-> Piramide Tile HD (z=3..10)
+  // Riferimento pixel a z=3 (1 tile = 256px). L'overworld occupa x∈[0,560], y∈[0,512]
+  // ed è centrato nella texture equirettangolare 4096x2048 con offset (1068,128) size (1960,1792).
+  const GE = {
+    mode: 'globe',     // 'globe' | 'tiles'
+    blend: 0,          // 0 = solo globo, 1 = solo tile HD
+    tileZ: 3.6,        // livello zoom continuo [3.4 .. 10.6]
+    targetZ: 3.6,
+    cx3: 280,          // centro in coordinate pixel z=3
+    cy3: 245,
+    velX: 0,
+    velY: 0,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    ptrs: new Map(),
+    lastPinch: 0,
+    tiles: new Map(),  // cache LRU: "z/x/y" -> { img, state: 0|1|2, used }
+    maxCache: 220,
+    tick: 0,
+    dirty: true,
+    canvas: document.getElementById('uoTilesCanvas'),
+    ctx: null,
+  };
+  if (GE.canvas) GE.ctx = GE.canvas.getContext('2d');
+  window._uoGE = GE;
+
+  function _globeToPx3(yaw, pitch) {
+    const u = 0.5 - yaw / (2 * Math.PI);
+    const v = 0.5 - pitch / Math.PI;
+    const px3 = ((u * 4096 - 1068) / 1960) * 560;
+    const py3 = ((v * 2048 - 128) / 1792) * 512;
+    return [
+      Math.max(12, Math.min(548, px3)),
+      Math.max(12, Math.min(500, py3)),
+    ];
+  }
+  function _px3ToGlobe(px3, py3) {
+    const u = (1068 + (px3 / 560) * 1960) / 4096;
+    const v = (128 + (py3 / 512) * 1792) / 2048;
+    return [
+      (0.5 - u) * 2 * Math.PI,
+      Math.max(-1.25, Math.min(1.25, (0.5 - v) * Math.PI)),
+    ];
+  }
+
+  function _getTile(z, x, y) {
+    const key = `${z}/${x}/${y}`;
+    const existing = GE.tiles.get(key);
+    if (existing) {
+      existing.used = ++GE.tick;
+      return existing;
+    }
+    if (GE.tiles.size >= GE.maxCache) {
+      let oldestKey = null, oldestUsed = Infinity;
+      for (const [k, entry] of GE.tiles) {
+        if (entry.used < oldestUsed) { oldestUsed = entry.used; oldestKey = k; }
+      }
+      if (oldestKey) GE.tiles.delete(oldestKey);
+    }
+    const img = new Image();
+    img.decoding = 'async';
+    const entry = { img, state: 0, used: ++GE.tick };
+    GE.tiles.set(key, entry);
+    img.onload = () => {
+      entry.state = 1;
+      GE.dirty = true;
+    };
+    img.onerror = () => {
+      entry.state = 2;
+    };
+    img.src = `/api/uo/map/tiles/${z}/${x}/${y}.png`;
+    return entry;
+  }
+
+  function _resizeTiles() {
+    if (!GE.canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(10, Math.floor(GE.canvas.clientWidth * dpr));
+    const h = Math.max(10, Math.floor(GE.canvas.clientHeight * dpr));
+    if (GE.canvas.width !== w || GE.canvas.height !== h) {
+      GE.canvas.width = w;
+      GE.canvas.height = h;
+      GE.dirty = true;
+    }
+  }
+
+  function _drawTiles() {
+    if (!GE.ctx || !GE.canvas) return;
+    _resizeTiles();
+    const ctx = GE.ctx;
+    const W = GE.canvas.width;
+    const H = GE.canvas.height;
+    ctx.fillStyle = '#003751';
+    ctx.fillRect(0, 0, W, H);
+
+    const zInt = Math.max(3, Math.min(10, Math.round(GE.tileZ)));
+    const scaleZ = Math.pow(2, GE.tileZ - 3);      // px schermo per px z=3 (a dpr=1 sarebbe scalato)
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pxPerZ3 = scaleZ * dpr * 1.15;
+    const tileScreenPx = Math.pow(2, 3 - zInt) * 256 * pxPerZ3;
+    const halfW = W / 2;
+    const halfH = H / 2;
+    const worldScale = Math.pow(2, zInt - 3);
+    const maxTileX = Math.ceil(2.25 * worldScale) - 1;
+    const maxTileY = Math.ceil(2.05 * worldScale) - 1;
+
+    const minX = Math.floor((GE.cx3 * worldScale - (halfW / pxPerZ3) * worldScale) / 256);
+    const maxX = Math.floor((GE.cx3 * worldScale + (halfW / pxPerZ3) * worldScale) / 256);
+    const minY = Math.floor((GE.cy3 * worldScale - (halfH / pxPerZ3) * worldScale) / 256);
+    const maxY = Math.floor((GE.cy3 * worldScale + (halfH / pxPerZ3) * worldScale) / 256);
+
+    ctx.imageSmoothingEnabled = GE.tileZ < 8.5;
+    for (let ty = minY; ty <= maxY; ty++) {
+      for (let tx = minX; tx <= maxX; tx++) {
+        if (tx < 0 || ty < 0 || tx > maxTileX || ty > maxTileY) continue;
+        const dx = halfW + (tx * 256 / worldScale - GE.cx3) * pxPerZ3;
+        const dy = halfH + (ty * 256 / worldScale - GE.cy3) * pxPerZ3;
+        const entry = _getTile(zInt, tx, ty);
+        if (entry.state === 1 && entry.img.naturalWidth > 1) {
+          ctx.drawImage(entry.img, dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
+        } else {
+          // Fallback piramidale: usa il tile genitore già caricato (zero flash vuoti!)
+          let drawn = false;
+          for (let pz = zInt - 1; pz >= 3; pz--) {
+            const div = Math.pow(2, zInt - pz);
+            const ptx = Math.floor(tx / div);
+            const pty = Math.floor(ty / div);
+            const pEntry = _getTile(pz, ptx, pty);
+            if (pEntry.state === 1 && pEntry.img.naturalWidth > 1) {
+              const sub = 256 / div;
+              const sx = (tx % div) * sub;
+              const sy = (ty % div) * sub;
+              ctx.drawImage(pEntry.img, sx, sy, sub, sub, dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
+              drawn = true;
+              break;
+            }
+          }
+          if (!drawn && entry.state !== 1) {
+            ctx.fillStyle = '#003751';
+            ctx.fillRect(dx, dy, tileScreenPx + 0.6, tileScreenPx + 0.6);
+          }
+        }
+      }
+    }
+    GE.dirty = false;
+  }
+
+  function _enterTilesFromGlobe() {
+    if (GE.mode === 'tiles') return;
+    const [px3, py3] = _globeToPx3(_uoGlobe.yaw, _uoGlobe.pitch);
+    GE.cx3 = px3;
+    GE.cy3 = py3;
+    GE.tileZ = 4.25;
+    GE.targetZ = Math.max(4.4, GE.targetZ);
+    GE.velX = 0;
+    GE.velY = 0;
+    GE.mode = 'tiles';
+    GE.dirty = true;
+    // Precarica subito i tile base z=3 dell'overworld per fallback istantaneo
+    for (let y = 0; y <= 1; y++) for (let x = 0; x <= 2; x++) _getTile(3, x, y);
+    if (GE.canvas) GE.canvas.style.pointerEvents = 'auto';
+  }
+
+  function _exitTilesToGlobe() {
+    if (GE.mode === 'globe') return;
+    const [yaw, pitch] = _px3ToGlobe(GE.cx3, GE.cy3);
+    _uoGlobe.yaw = yaw;
+    _uoGlobe.pitch = pitch;
+    _uoGlobe.targetYaw = null;
+    _uoGlobe.targetPitch = null;
+    _uoGlobe.dist = 1.72;
+    _uoGlobe.targetDist = 1.92;
+    _uoGlobe.velYaw = 0;
+    _uoGlobe.velPitch = 0;
+    GE.mode = 'globe';
+    if (GE.canvas) GE.canvas.style.pointerEvents = 'none';
+  }
+
+  function _zoomTiles(deltaZ, screenX, screenY) {
+    const nextZ = Math.max(3.45, Math.min(10.6, GE.targetZ + deltaZ));
+    if (screenX !== undefined && screenY !== undefined && GE.canvas) {
+      const rect = GE.canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const ox = (screenX - rect.left - rect.width / 2) * dpr;
+      const oy = (screenY - rect.top - rect.height / 2) * dpr;
+      const oldScale = Math.pow(2, GE.targetZ - 3) * dpr * 1.15;
+      const newScale = Math.pow(2, nextZ - 3) * dpr * 1.15;
+      const worldX = GE.cx3 + ox / oldScale;
+      const worldY = GE.cy3 + oy / oldScale;
+      GE.cx3 = Math.max(0, Math.min(560, worldX - ox / newScale));
+      GE.cy3 = Math.max(0, Math.min(512, worldY - oy / newScale));
+    }
+    GE.targetZ = nextZ;
+    GE.dirty = true;
+    if (GE.targetZ <= 3.72) _exitTilesToGlobe();
+  }
+
+  // Eventi touch / drag / pinch / wheel sulla vista Tile HD
+  if (GE.canvas) {
+    const _tPinch = () => {
+      const vals = Array.from(GE.ptrs.values());
+      if (vals.length < 2) return 0;
+      return Math.hypot(vals[0].x - vals[1].x, vals[0].y - vals[1].y);
+    };
+    const _tMid = () => {
+      const vals = Array.from(GE.ptrs.values());
+      if (vals.length < 2) return null;
+      return { x: (vals[0].x + vals[1].x) / 2, y: (vals[0].y + vals[1].y) / 2 };
+    };
+    GE.canvas.addEventListener('pointerdown', e => {
+      GE.canvas.setPointerCapture(e.pointerId);
+      GE.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (GE.ptrs.size === 1) {
+        GE.dragging = true;
+        GE.lastX = e.clientX;
+        GE.lastY = e.clientY;
+        GE.velX = 0;
+        GE.velY = 0;
+      } else {
+        GE.dragging = false;
+        GE.lastPinch = _tPinch();
+      }
+    });
+    GE.canvas.addEventListener('pointermove', e => {
+      if (!GE.ptrs.has(e.pointerId)) return;
+      GE.ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (GE.ptrs.size >= 2) {
+        const pd = _tPinch();
+        const mid = _tMid();
+        if (GE.lastPinch > 0 && pd > 0) {
+          const ratio = pd / GE.lastPinch;
+          _zoomTiles(Math.log2(ratio) * 1.12, mid ? mid.x : undefined, mid ? mid.y : undefined);
+        }
+        GE.lastPinch = pd;
+        return;
+      }
+      if (!GE.dragging) return;
+      const dx = e.clientX - GE.lastX;
+      const dy = e.clientY - GE.lastY;
+      GE.lastX = e.clientX;
+      GE.lastY = e.clientY;
+      const pxPerZ3 = Math.pow(2, GE.tileZ - 3) * 1.15;
+      GE.velX = -dx / pxPerZ3;
+      GE.velY = -dy / pxPerZ3;
+      GE.cx3 = Math.max(0, Math.min(560, GE.cx3 + GE.velX));
+      GE.cy3 = Math.max(0, Math.min(512, GE.cy3 + GE.velY));
+      GE.dirty = true;
+    });
+    const _endTPtr = e => {
+      GE.ptrs.delete(e.pointerId);
+      if (GE.ptrs.size < 2) GE.lastPinch = 0;
+      if (GE.ptrs.size === 1) {
+        const rem = Array.from(GE.ptrs.values())[0];
+        GE.dragging = true;
+        GE.lastX = rem.x;
+        GE.lastY = rem.y;
+      } else {
+        GE.dragging = false;
+      }
+    };
+    GE.canvas.addEventListener('pointerup', _endTPtr);
+    GE.canvas.addEventListener('pointercancel', _endTPtr);
+    GE.canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      _zoomTiles(e.deltaY < 0 ? 0.55 : -0.55, e.clientX, e.clientY);
+    }, { passive: false });
+    GE.canvas.addEventListener('dblclick', e => {
+      _zoomTiles(1.0, e.clientX, e.clientY);
+    });
+  }
+
+  // Controlli drag / touch + pinch-to-zoom a 2 dita + rotella mouse sul Globo 3D
   const activePtrs = new Map();
   let lastPinchDist = 0;
   const _pinchDist = () => {
@@ -6755,6 +7042,7 @@ function initUoGlobe3D() {
       if (lastPinchDist > 0 && pd > 0) {
         const delta = (lastPinchDist - pd) * 0.0085 * (_uoGlobe.dist / 2.2);
         zoomUoGlobe(delta);
+        if (_uoGlobe.targetDist <= 1.62) _enterTilesFromGlobe();
       }
       lastPinchDist = pd;
       return;
@@ -6786,9 +7074,14 @@ function initUoGlobe3D() {
   canvas.addEventListener('pointercancel', _endPtr);
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
-    zoomUoGlobe(e.deltaY > 0 ? 0.22 : -0.22);
+    zoomUoGlobe(e.deltaY > 0 ? 0.24 : -0.24);
+    if (_uoGlobe.targetDist <= 1.62) _enterTilesFromGlobe();
   }, { passive: false });
-  window.addEventListener('resize', () => _resizeUoGlobe());
+  canvas.addEventListener('dblclick', () => {
+    _uoGlobe.targetDist = 1.50;
+    _enterTilesFromGlobe();
+  });
+  window.addEventListener('resize', () => { _resizeUoGlobe(); _resizeTiles(); });
 
   const uProj = gl.getUniformLocation(prog, 'uProj');
   const uModel = gl.getUniformLocation(prog, 'uModel');
@@ -6798,35 +7091,72 @@ function initUoGlobe3D() {
     _uoGlobe.raf = requestAnimationFrame(frame);
     const scr = document.getElementById('screen-uo');
     if (!_uoMapIs3d || (scr && !scr.classList.contains('active'))) return;
-    _resizeUoGlobe();
-    if (!_uoGlobe.dragging) {
-      if (_uoGlobe.targetYaw !== null) {
-        _uoGlobe.yaw += (_uoGlobe.targetYaw - _uoGlobe.yaw) * 0.10;
-        _uoGlobe.pitch += (_uoGlobe.targetPitch - _uoGlobe.pitch) * 0.10;
-        if (Math.abs(_uoGlobe.targetYaw - _uoGlobe.yaw) < 0.003) {
-          _uoGlobe.targetYaw = null;
-          _uoGlobe.targetPitch = null;
-        }
-      } else {
-        if (Math.abs(_uoGlobe.velYaw) > 0.0001 || Math.abs(_uoGlobe.velPitch) > 0.0001) {
-          _uoGlobe.yaw += _uoGlobe.velYaw;
-          _uoGlobe.pitch = Math.max(-1.25, Math.min(1.25, _uoGlobe.pitch + _uoGlobe.velPitch));
-          _uoGlobe.velYaw *= 0.94;
-          _uoGlobe.velPitch *= 0.92;
-        } else if (_uoGlobe.auto) {
-          _uoGlobe.yaw += 0.0022;
+
+    const targetBlend = GE.mode === 'tiles' ? 1 : 0;
+    GE.blend += (targetBlend - GE.blend) * 0.16;
+    if (Math.abs(targetBlend - GE.blend) < 0.008) GE.blend = targetBlend;
+
+    if (GE.canvas) {
+      GE.canvas.style.opacity = GE.blend.toFixed(3);
+      GE.canvas.style.pointerEvents = GE.mode === 'tiles' ? 'auto' : 'none';
+      const s = 0.92 + 0.08 * GE.blend;
+      GE.canvas.style.transform = GE.blend < 0.999 ? `scale(${s.toFixed(4)})` : 'none';
+    }
+    canvas.style.opacity = (1 - GE.blend * 0.95).toFixed(3);
+
+    if (GE.blend < 0.98) {
+      _resizeUoGlobe();
+      if (!_uoGlobe.dragging) {
+        if (_uoGlobe.targetYaw !== null) {
+          _uoGlobe.yaw += (_uoGlobe.targetYaw - _uoGlobe.yaw) * 0.10;
+          _uoGlobe.pitch += (_uoGlobe.targetPitch - _uoGlobe.pitch) * 0.10;
+          if (Math.abs(_uoGlobe.targetYaw - _uoGlobe.yaw) < 0.003) {
+            _uoGlobe.targetYaw = null;
+            _uoGlobe.targetPitch = null;
+          }
+        } else {
+          if (Math.abs(_uoGlobe.velYaw) > 0.0001 || Math.abs(_uoGlobe.velPitch) > 0.0001) {
+            _uoGlobe.yaw += _uoGlobe.velYaw;
+            _uoGlobe.pitch = Math.max(-1.25, Math.min(1.25, _uoGlobe.pitch + _uoGlobe.velPitch));
+            _uoGlobe.velYaw *= 0.94;
+            _uoGlobe.velPitch *= 0.92;
+          } else if (_uoGlobe.auto) {
+            _uoGlobe.yaw += 0.0022;
+          }
         }
       }
+      _uoGlobe.dist += (_uoGlobe.targetDist - _uoGlobe.dist) * 0.14;
+      if (_uoGlobe.dist <= 1.62 && GE.mode === 'globe') {
+        _enterTilesFromGlobe();
+      }
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const aspect = canvas.width / Math.max(1, canvas.height);
+      gl.uniformMatrix4fv(uProj, false, _mat4Perspective(0.76, aspect, 0.1, 20.0));
+      gl.uniformMatrix4fv(uModel, false, _mat4Model(_uoGlobe.yaw, _uoGlobe.pitch, _uoGlobe.dist));
+      gl.uniform1f(uHasTex, _uoGlobe.texReady ? 1.0 : 0.0);
+      gl.drawElements(gl.TRIANGLES, _uoGlobe.bufCount, gl.UNSIGNED_SHORT, 0);
     }
-    _uoGlobe.dist += (_uoGlobe.targetDist - _uoGlobe.dist) * 0.12;
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    const aspect = canvas.width / Math.max(1, canvas.height);
-    gl.uniformMatrix4fv(uProj, false, _mat4Perspective(0.76, aspect, 0.1, 20.0));
-    gl.uniformMatrix4fv(uModel, false, _mat4Model(_uoGlobe.yaw, _uoGlobe.pitch, _uoGlobe.dist));
-    gl.uniform1f(uHasTex, _uoGlobe.texReady ? 1.0 : 0.0);
-    gl.drawElements(gl.TRIANGLES, _uoGlobe.bufCount, gl.UNSIGNED_SHORT, 0);
+
+    if (GE.blend > 0.02) {
+      if (!GE.dragging && (Math.abs(GE.velX) > 0.001 || Math.abs(GE.velY) > 0.001)) {
+        GE.cx3 = Math.max(0, Math.min(560, GE.cx3 + GE.velX));
+        GE.cy3 = Math.max(0, Math.min(512, GE.cy3 + GE.velY));
+        GE.velX *= 0.91;
+        GE.velY *= 0.91;
+        GE.dirty = true;
+      }
+      if (Math.abs(GE.targetZ - GE.tileZ) > 0.002) {
+        GE.tileZ += (GE.targetZ - GE.tileZ) * 0.18;
+        GE.dirty = true;
+      } else if (GE.tileZ !== GE.targetZ) {
+        GE.tileZ = GE.targetZ;
+        GE.dirty = true;
+      }
+      if (GE.dirty) _drawTiles();
+    }
   }
   _resizeUoGlobe();
+  _resizeTiles();
   frame();
 }
 

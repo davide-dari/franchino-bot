@@ -758,6 +758,64 @@ def create_web_app(bot, player_manager) -> web.Application:
             return web.FileResponse(map_path, headers={"Cache-Control": "public, max-age=86400"})
         return web.Response(status=404)
 
+    _MAP_TILE_CACHE_DIR = os.path.join("/tmp", "franchino_map_tiles")
+    _OCEAN_TILE_1X1_PNG = (
+        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+        b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\x60(\x15\x00"
+        b"\x00\x00\x9e\x00N\xe7\xc1\x1e\xa9\x00\x00\x00\x00IEND\xaeB`\x82"
+    )
+
+    async def uo_map_tile_proxy(request: web.Request):
+        """Proxy con cache disco per la piramide ad alta definizione exploreoutlands.com (zoom 0..11)."""
+        try:
+            z = int(request.match_info["z"])
+            x = int(request.match_info["x"])
+            y = int(request.match_info["y"])
+        except (KeyError, ValueError):
+            return web.Response(status=400, text="Invalid tile coords")
+        if not (0 <= z <= 11 and 0 <= x <= 4096 and 0 <= y <= 4096):
+            return web.Response(status=404)
+
+        cache_path = os.path.join(_MAP_TILE_CACHE_DIR, str(z), str(x), f"{y}.png")
+        if os.path.isfile(cache_path) and os.path.getsize(cache_path) > 0:
+            return web.FileResponse(
+                cache_path,
+                headers={"Content-Type": "image/png", "Cache-Control": "public, max-age=604800"},
+            )
+
+        url = f"https://exploreoutlands.com/outlands_newCav/{z}/{x}/{y}.png"
+        try:
+            import aiohttp as _aio
+            async with _aio.ClientSession(timeout=_aio.ClientTimeout(total=8)) as sess:
+                async with sess.get(url, headers={"User-Agent": "Mozilla/5.0"}) as resp:
+                    if resp.status == 200:
+                        data = await resp.read()
+                        if data:
+                            try:
+                                os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+                                with open(cache_path, "wb") as fh:
+                                    fh.write(data)
+                            except Exception:
+                                pass
+                            return web.Response(
+                                body=data,
+                                content_type="image/png",
+                                headers={"Cache-Control": "public, max-age=604800"},
+                            )
+                    if resp.status == 404:
+                        return web.Response(
+                            body=_OCEAN_TILE_1X1_PNG,
+                            content_type="image/png",
+                            headers={"Cache-Control": "public, max-age=86400"},
+                        )
+        except Exception:
+            pass
+        return web.Response(
+            body=_OCEAN_TILE_1X1_PNG,
+            content_type="image/png",
+            headers={"Cache-Control": "public, max-age=300"},
+        )
+
     async def api_state(request: web.Request):
         gid = request.query.get("guild_id")
         return web.json_response(_build_state_payload(bot, player_manager, gid))
@@ -1896,6 +1954,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/assets/uo_outlands.png", uo_logo_asset)
     app.router.add_get("/assets/default_cover.jpg", default_cover_asset)
     app.router.add_get("/assets/uo_outlands_map.jpg", uo_map_asset)
+    app.router.add_get("/api/uo/map/tiles/{z}/{x}/{y}.png", uo_map_tile_proxy)
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/play", api_play)
     app.router.add_get("/api/search", api_search)
