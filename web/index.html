@@ -2508,6 +2508,192 @@
   }
   .uo-eo-coords.show { display: inline-flex; align-items: center; gap: 5px; }
 
+  /* Console DJ — Technics SL-1200 × Apple Dark Aluminum */
+  .dj-deck-card {
+    position: relative; overflow: hidden;
+    border-radius: 22px; padding: 16px; margin-bottom: 14px;
+    background:
+      radial-gradient(460px 260px at 50% 38%, rgba(29,185,84,.12), transparent 68%),
+      linear-gradient(165deg, #1b1d24 0%, #101116 62%, #18131a 100%);
+    border: 1px solid rgba(255,255,255,.10);
+    box-shadow: 0 22px 46px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  .dj-deck-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    margin-bottom: 10px;
+  }
+  .dj-kicker {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 9.5px; font-weight: 800; letter-spacing: .16em;
+    color: rgba(255,255,255,.55); text-transform: uppercase;
+  }
+  .dj-led {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #444; box-shadow: none; transition: background .2s ease, box-shadow .2s ease;
+  }
+  .dj-led.on { background: #1ed760; box-shadow: 0 0 10px #1ed760; }
+  .dj-track-title {
+    font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px;
+  }
+  .dj-track-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+  .dj-bpm-badge {
+    padding: 5px 10px; border-radius: 99px; flex-shrink: 0;
+    background: rgba(0,0,0,.45); border: 1px solid rgba(30,215,96,.35);
+    color: #1ed760; font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums;
+  }
+  .dj-stage {
+    display: flex; align-items: center; justify-content: center;
+    padding: 8px 0 6px;
+  }
+  .dj-platter-wrap {
+    position: relative;
+    width: min(290px, 76vw); height: min(290px, 76vw);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dj-platter {
+    position: relative;
+    width: 92%; height: 92%; border-radius: 50%;
+    background: radial-gradient(circle, #0e0e11 66%, #31343d 68%, #15161b 72%, #2c2f38 100%);
+    box-shadow: 0 18px 42px rgba(0,0,0,.78), inset 0 0 0 3px rgba(255,255,255,.07), 0 0 0 4px rgba(0,0,0,.55);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+    cursor: grab;
+  }
+  .dj-platter:active { cursor: grabbing; }
+  .dj-vinyl-spin {
+    position: relative; width: 100%; height: 100%; border-radius: 50%;
+    will-change: transform;
+  }
+  .dj-vinyl-img {
+    width: 100%; height: 100%; border-radius: 50%;
+    display: block; object-fit: cover; pointer-events: none;
+  }
+  .dj-label-art {
+    position: absolute; top: 50%; left: 50%;
+    width: 30%; height: 30%; transform: translate(-50%, -50%);
+    border-radius: 50%; overflow: hidden;
+    border: 3px solid #f0e6d2;
+    box-shadow: 0 0 12px rgba(0,0,0,.65);
+    background: #141418; pointer-events: none;
+  }
+  .dj-label-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .dj-spindle {
+    position: absolute; top: 50%; left: 50%;
+    width: 10px; height: 10px; transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #f4f4f6, #666 70%, #111);
+    box-shadow: 0 0 0 2px rgba(0,0,0,.85);
+    pointer-events: none;
+  }
+  .dj-gloss {
+    position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: linear-gradient(135deg, rgba(255,255,255,.12) 0%, transparent 40%, transparent 62%, rgba(255,255,255,.06) 100%);
+  }
+  .dj-tonearm {
+    position: absolute; top: 10px; right: 2px;
+    width: 48px; height: 168px;
+    transform-origin: 24px 24px;
+    transform: rotate(-28deg);
+    transition: transform .55s cubic-bezier(.22,1,.36,1);
+    pointer-events: none; z-index: 6;
+  }
+  .dj-tonearm.on { transform: rotate(18deg); }
+  .dj-ta-base {
+    position: absolute; top: 6px; left: 6px;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #8d93a1, #272a32 72%);
+    border: 2px solid rgba(255,255,255,.18);
+    box-shadow: 0 6px 14px rgba(0,0,0,.6);
+  }
+  .dj-ta-rod {
+    position: absolute; top: 28px; left: 21px;
+    width: 6px; height: 122px; border-radius: 4px;
+    background: linear-gradient(90deg, #5a606c, #e5e8ee 48%, #474c56);
+    box-shadow: 3px 4px 10px rgba(0,0,0,.55);
+  }
+  .dj-ta-head {
+    position: absolute; bottom: 0; left: 14px;
+    width: 18px; height: 30px; border-radius: 4px;
+    background: linear-gradient(180deg, #2b2d34, #101116);
+    border: 1px solid rgba(255,255,255,.22);
+    transform: rotate(-16deg);
+    box-shadow: 0 4px 10px rgba(0,0,0,.65);
+  }
+  .dj-scratch-hint {
+    text-align: center; font-size: 11px; font-weight: 700;
+    color: rgba(255,255,255,.58); margin: 2px 0 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .dj-viz {
+    display: flex; align-items: flex-end; justify-content: center;
+    gap: 4px; height: 26px; margin-bottom: 12px;
+  }
+  .dj-viz span {
+    width: 5px; height: 4px; border-radius: 99px;
+    background: linear-gradient(180deg, #1ed760, #0d8a3c);
+    transition: height .12s ease;
+  }
+  .dj-viz.playing span { animation: djBar .55s ease-in-out infinite alternate; }
+  .dj-viz span:nth-child(2n) { animation-duration: .42s !important; }
+  .dj-viz span:nth-child(3n) { animation-duration: .68s !important; }
+  .dj-viz span:nth-child(4n) { animation-delay: .15s !important; }
+  .dj-viz span:nth-child(5n) { animation-delay: .28s !important; }
+  @keyframes djBar { from { height: 4px; opacity: .55; } to { height: 24px; opacity: 1; } }
+
+  .dj-transport {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 12px;
+  }
+  @media (min-width: 640px) { .dj-transport { grid-template-columns: repeat(6, 1fr); } }
+  .dj-tbtn {
+    border: 1px solid rgba(255,255,255,.12);
+    background: rgba(255,255,255,.06);
+    color: #f4f4f6; border-radius: 11px;
+    padding: 9px 8px; font-size: 11.5px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+    transition: transform .12s ease, background .15s ease, border-color .15s ease;
+  }
+  .dj-tbtn:hover { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.26); }
+  .dj-tbtn:active { transform: scale(.94); }
+  .dj-tbtn.main { background: #1db954; border-color: #1ed760; color: #05160b; }
+  .dj-tbtn.active { border-color: #1ed760; color: #1ed760; background: rgba(30,215,96,.12); }
+
+  .dj-faders {
+    display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px;
+    padding: 10px 12px; border-radius: 14px;
+    background: rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.07);
+  }
+  @media (min-width: 640px) { .dj-faders { grid-template-columns: repeat(3, 1fr); } }
+  .dj-fader { display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: rgba(255,255,255,.66); }
+  .dj-fader span { display: flex; justify-content: space-between; }
+  .dj-fader b { color: #1ed760; font-variant-numeric: tabular-nums; }
+  .dj-fader input[type="range"] { width: 100%; accent-color: #1ed760; }
+
+  .dj-pads {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
+  }
+  .dj-pad {
+    border: 1px solid rgba(255,255,255,.14); border-radius: 12px;
+    padding: 11px 6px; font-size: 18px;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    color: #fff; font-weight: 800; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 6px 14px rgba(0,0,0,.4);
+    transition: transform .08s ease, filter .12s ease;
+  }
+  .dj-pad span { font-size: 9.5px; letter-spacing: .08em; }
+  .dj-pad:active { transform: scale(.92); filter: brightness(1.3); }
+  .dj-pad.c1 { background: linear-gradient(155deg, #2563eb, #1e3a8a); }
+  .dj-pad.c2 { background: linear-gradient(155deg, #e11d48, #881337); }
+  .dj-pad.c3 { background: linear-gradient(155deg, #d97706, #78350f); }
+  .dj-pad.c4 { background: linear-gradient(155deg, #7c3aed, #3b0764); }
+
+  .dj-kill-btn {
+    border: 1px solid rgba(255,92,92,.35); background: rgba(255,92,92,.10);
+    color: #ff9c9c; font-size: 9.5px; font-weight: 800; letter-spacing: .09em;
+    padding: 4px 6px; border-radius: 7px; cursor: pointer;
+  }
+  .dj-kill-btn.active { background: #ef4444; color: #fff; border-color: #f87171; }
+
+  /* Console DJ — Technics end */
   /* Cursori classici Ultima Online su tutto il portale web */
   html, body {
     cursor: url('/assets/cursors/uo_normal.png?v=2') 1 1, auto;
@@ -4035,7 +4221,7 @@
         <button class="chip" onclick="openMusicTab('radio', this)">Radio Live</button>
         <button class="chip" onclick="openMusicTab('playlists', this)">Playlist</button>
         <button class="chip" onclick="openMusicTab('stats', this)">Classifiche</button>
-        <button class="chip" onclick="openMusicTab('queue', this)">Coda &amp; EQ</button>
+        <button class="chip" onclick="openMusicTab('queue', this)">Console DJ</button>
       </div>
 
       <div class="card" id="searchResultsCard" style="display:none;margin-bottom:14px">
@@ -4193,8 +4379,83 @@
 
       <!-- TAB 5: CODA, EFFETTI DJ & EQUALIZZATORE -->
       <div class="sp-pane" id="sp-queue">
+        <!-- CONSOLE DJ PROFESSIONALE (Vinile scratchabile + Tonearm + Mixer + FX Pads) -->
+        <div class="dj-deck-card">
+          <div class="dj-deck-head">
+            <div>
+              <div class="dj-kicker"><span class="dj-led" id="djLed"></span>TECHNICS • FRANCHINO MK-II</div>
+              <div class="dj-track-title" id="djTrackTitle">Nessun brano in onda</div>
+              <div class="dj-track-sub" id="djTrackSub">Avvia una traccia per far girare il vinile</div>
+            </div>
+            <div class="dj-bpm-badge" id="djRpmBadge">33⅓ RPM</div>
+          </div>
+
+          <div class="dj-stage">
+            <div class="dj-platter-wrap">
+              <div class="dj-platter" id="djPlatter" title="Trascina per fare scratch!">
+                <div class="dj-vinyl-spin" id="djVinylSpin">
+                  <img class="dj-vinyl-img" src="/assets/dj_vinyl.png?v=1" alt="Vinile DJ" draggable="false">
+                  <div class="dj-label-art">
+                    <img id="djVinylLabelImg" src="/assets/default_cover.jpg" alt="Copertina" draggable="false">
+                  </div>
+                  <div class="dj-spindle"></div>
+                </div>
+                <div class="dj-gloss"></div>
+              </div>
+              <!-- Braccio metallico del giradischi -->
+              <div class="dj-tonearm" id="djTonearm" aria-hidden="true">
+                <div class="dj-ta-base"></div>
+                <div class="dj-ta-rod"></div>
+                <div class="dj-ta-head"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dj-scratch-hint" id="djScratchHint">✋ Trascina il disco per fare scratch • 0.0°/s</div>
+
+          <!-- Spettro live -->
+          <div class="dj-viz" id="djViz" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+
+          <!-- Transport & Trick DJ -->
+          <div class="dj-transport">
+            <button class="dj-tbtn" onclick="djBackspin()" title="Backspin">↺ Backspin</button>
+            <button class="dj-tbtn main" id="djPlayBtn" onclick="ctrl('toggle')" title="Play / Pausa">▶ Play</button>
+            <button class="dj-tbtn" onclick="ctrl('skip')" title="Salta brano">⏭ Skip</button>
+            <button class="dj-tbtn" onclick="djBrake()" title="Brake / Freno vinile">■ Brake</button>
+            <button class="dj-tbtn" onclick="ctrl('shuffle')" title="Shuffle coda">🔀 Mix</button>
+            <button class="dj-tbtn" id="djLoopBtn" onclick="ctrl('loop')" title="Loop">🔁 Loop</button>
+          </div>
+
+          <!-- Faders: Pitch / Master Volume / Crossfader -->
+          <div class="dj-faders">
+            <label class="dj-fader">
+              <span>PITCH <b id="djPitchVal">0%</b></span>
+              <input type="range" id="djPitch" min="-16" max="16" value="0" step="1" oninput="setDjPitch(this.value)">
+            </label>
+            <label class="dj-fader">
+              <span>VOLUME <b id="djVolVal">50%</b></span>
+              <input type="range" id="djVol" min="0" max="150" value="50" oninput="document.getElementById('djVolVal').textContent=this.value+'%'" onchange="ctrl('volume', this.value)">
+            </label>
+            <label class="dj-fader">
+              <span>CROSSFADER <b id="djCfVal">A • B</b></span>
+              <input type="range" id="djCrossfader" min="-100" max="100" value="0" oninput="setDjCrossfader(this.value)">
+            </label>
+          </div>
+
+          <!-- Performance FX Pads (Web Audio sintesi istantanea) -->
+          <div class="dj-pads">
+            <button class="dj-pad c1" onclick="playDjPad('scratch')">💿<span>SCRATCH</span></button>
+            <button class="dj-pad c2" onclick="playDjPad('airhorn')">📢<span>AIRHORN</span></button>
+            <button class="dj-pad c3" onclick="playDjPad('siren')">🚨<span>SIRENA</span></button>
+            <button class="dj-pad c4" onclick="playDjPad('drop')">💥<span>BASS DROP</span></button>
+          </div>
+        </div>
+
         <div class="card">
-          <h3>🎛️ Equalizzatore Live</h3>
+          <h3>🎚️ Equalizzatore 3-Bande + Kill</h3>
           <div class="chips" id="eqPresets" style="margin-bottom:10px">
             <button class="chip active" onclick="applyEqPreset('normal', this)">Normale</button>
             <button class="chip" onclick="applyEqPreset('bass', this)">🔊 Bass Boost</button>
@@ -4203,15 +4464,24 @@
             <button class="chip" onclick="applyEqPreset('cinema', this)">🎬 Cinema</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-            <label class="muted" style="display:flex;flex-direction:column;gap:4px">Bassi (<span id="eqBassVal">0</span> dB)
-              <input type="range" id="eqBass" min="-12" max="12" value="0" style="accent-color:var(--green)" oninput="document.getElementById('eqBassVal').textContent=this.value" onchange="applyCustomEq()">
-            </label>
-            <label class="muted" style="display:flex;flex-direction:column;gap:4px">Medi (<span id="eqMidVal">0</span> dB)
-              <input type="range" id="eqMid" min="-12" max="12" value="0" style="accent-color:var(--green)" oninput="document.getElementById('eqMidVal').textContent=this.value" onchange="applyCustomEq()">
-            </label>
-            <label class="muted" style="display:flex;flex-direction:column;gap:4px">Alti (<span id="eqTrebleVal">0</span> dB)
-              <input type="range" id="eqTreble" min="-12" max="12" value="0" style="accent-color:var(--green)" oninput="document.getElementById('eqTrebleVal').textContent=this.value" onchange="applyCustomEq()">
-            </label>
+            <div style="display:flex;flex-direction:column;gap:5px">
+              <label class="muted" style="display:flex;flex-direction:column;gap:4px">Bassi (<span id="eqBassVal">0</span> dB)
+                <input type="range" id="eqBass" min="-12" max="12" value="0" style="accent-color:var(--green)" oninput="document.getElementById('eqBassVal').textContent=this.value" onchange="applyCustomEq()">
+              </label>
+              <button class="dj-kill-btn" onclick="djKillBand('eqBass','eqBassVal',this)">KILL</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px">
+              <label class="muted" style="display:flex;flex-direction:column;gap:4px">Medi (<span id="eqMidVal">0</span> dB)
+                <input type="range" id="eqMid" min="-12" max="12" value="0" style="accent-color:var(--green)" oninput="document.getElementById('eqMidVal').textContent=this.value" onchange="applyCustomEq()">
+              </label>
+              <button class="dj-kill-btn" onclick="djKillBand('eqMid','eqMidVal',this)">KILL</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px">
+              <label class="muted" style="display:flex;flex-direction:column;gap:4px">Alti (<span id="eqTrebleVal">0</span> dB)
+                <input type="range" id="eqTreble" min="-12" max="12" value="0" style="accent-color:var(--green)" oninput="document.getElementById('eqTrebleVal').textContent=this.value" onchange="applyCustomEq()">
+              </label>
+              <button class="dj-kill-btn" onclick="djKillBand('eqTreble','eqTrebleVal',this)">KILL</button>
+            </div>
           </div>
         </div>
         <div class="card">
@@ -5423,6 +5693,7 @@ async function refreshState() {
     const mWave = document.getElementById('miniEqWave');
     if (hWave) hWave.classList.toggle('playing', isActivelyPlaying);
     if (mWave) mWave.classList.toggle('playing', isActivelyPlaying);
+    if (window._djSyncState) window._djSyncState(title, sub, cover || defaultCover, isActivelyPlaying, s.volume ?? 50, s.loop_mode);
     updateNowPlayingOverlay(title, sub, cover, playIcon);
     document.getElementById('volRange').value = s.volume ?? 50;
     document.getElementById('volVal').textContent = (s.volume ?? 50) + '%';
@@ -9898,6 +10169,245 @@ async function deleteCitoMsg(id) {
   await loadCitoConversations(true);
   await openCitoThread(_activePeerId || 'channel', null, false);
 }
+
+// =====================================================================
+// CONSOLE DJ — Vinile Scratchabile + Web Audio Scratch/FX Synth Engine
+// =====================================================================
+(function _initDjConsole() {
+  const platter = document.getElementById('djPlatter');
+  const vinyl = document.getElementById('djVinylSpin');
+  const arm = document.getElementById('djTonearm');
+  const led = document.getElementById('djLed');
+  const viz = document.getElementById('djViz');
+  const hint = document.getElementById('djScratchHint');
+  const rpmBadge = document.getElementById('djRpmBadge');
+  if (!platter || !vinyl) return;
+
+  const S = {
+    angle: 0,
+    vel: 0,            // gradi / frame
+    baseRpm: 33.33,
+    pitch: 0,          // -16 .. +16 (%)
+    playing: false,
+    braking: false,
+    scratching: false,
+    lastPtrAngle: 0,
+    lastTime: 0,
+    ctx: null,
+    scratchGain: null,
+    scratchFilter: null,
+    savedEq: { eqBass: 0, eqMid: 0, eqTreble: 0 },
+  };
+
+  function _ensureAudio() {
+    if (S.ctx) {
+      if (S.ctx.state === 'suspended') S.ctx.resume().catch(() => {});
+      return S.ctx;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    S.ctx = new AC();
+    // Generatore rumore filtrato per simulare la puntina sui solchi del vinile
+    const len = S.ctx.sampleRate * 1.2;
+    const buf = S.ctx.createBuffer(1, len, S.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * (i % 7 === 0 ? 1.0 : 0.35);
+    }
+    const src = S.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const flt = S.ctx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.frequency.value = 1100;
+    flt.Q.value = 2.6;
+    const g = S.ctx.createGain();
+    g.gain.value = 0;
+    src.connect(flt).connect(g).connect(S.ctx.destination);
+    src.start();
+    S.scratchFilter = flt;
+    S.scratchGain = g;
+    return S.ctx;
+  }
+
+  function _playScratchBurst(degPerSec) {
+    if (!S.scratchGain || !S.scratchFilter || !S.ctx) return;
+    const speed = Math.min(1, Math.abs(degPerSec) / 520);
+    const now = S.ctx.currentTime;
+    const freq = 420 + speed * 2400;
+    S.scratchFilter.frequency.setTargetAtTime(freq, now, 0.02);
+    S.scratchGain.gain.setTargetAtTime(speed * 0.24, now, 0.015);
+  }
+
+  function _ptrAngle(ev) {
+    const r = platter.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    return Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI);
+  }
+
+  platter.addEventListener('pointerdown', ev => {
+    _ensureAudio();
+    platter.setPointerCapture(ev.pointerId);
+    S.scratching = true;
+    S.braking = false;
+    S.lastPtrAngle = _ptrAngle(ev);
+    S.lastTime = performance.now();
+    S.vel = 0;
+  });
+  platter.addEventListener('pointermove', ev => {
+    if (!S.scratching) return;
+    const a = _ptrAngle(ev);
+    let delta = a - S.lastPtrAngle;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+    const now = performance.now();
+    const dt = Math.max(8, now - S.lastTime);
+    S.lastPtrAngle = a;
+    S.lastTime = now;
+    S.angle += delta;
+    S.vel = delta * (16.6 / dt);
+    const degPerSec = (delta / dt) * 1000;
+    _playScratchBurst(degPerSec);
+    if (hint) hint.textContent = `💿 SCRATCH! ${degPerSec.toFixed(0)}°/s`;
+  });
+  const _endScratch = () => {
+    if (!S.scratching) return;
+    S.scratching = false;
+    if (S.scratchGain && S.ctx) S.scratchGain.gain.setTargetAtTime(0, S.ctx.currentTime, 0.06);
+  };
+  platter.addEventListener('pointerup', _endScratch);
+  platter.addEventListener('pointercancel', _endScratch);
+
+  // Loop 60fps del piatto
+  function tick() {
+    requestAnimationFrame(tick);
+    const active = document.getElementById('sp-queue');
+    if (active && !active.classList.contains('active')) return;
+    const targetDegPerFrame = (S.playing && !S.braking)
+      ? ((S.baseRpm * (1 + S.pitch / 100)) * 360) / 3600
+      : 0;
+    if (!S.scratching) {
+      if (Math.abs(S.vel - targetDegPerFrame) > 0.02) {
+        S.vel += (targetDegPerFrame - S.vel) * (S.braking ? 0.04 : 0.08);
+      } else {
+        S.vel = targetDegPerFrame;
+      }
+      S.angle += S.vel;
+      if (hint) {
+        const dps = Math.abs(S.vel * 60);
+        hint.textContent = S.playing
+          ? `✋ Trascina il disco per fare scratch • ${dps.toFixed(0)}°/s`
+          : '✋ Trascina il disco per fare scratch';
+      }
+      if (S.scratchGain && S.ctx && Math.abs(S.vel) > 6) {
+        _playScratchBurst(S.vel * 60);
+      } else if (S.scratchGain && S.ctx) {
+        S.scratchGain.gain.setTargetAtTime(0, S.ctx.currentTime, 0.08);
+      }
+    }
+    vinyl.style.transform = `rotate(${S.angle.toFixed(2)}deg)`;
+  }
+  tick();
+
+  window._djSyncState = function (title, sub, cover, isPlaying, vol, loopMode) {
+    S.playing = !!isPlaying;
+    if (isPlaying) S.braking = false;
+    const tEl = document.getElementById('djTrackTitle');
+    const sEl = document.getElementById('djTrackSub');
+    const imgEl = document.getElementById('djVinylLabelImg');
+    const pb = document.getElementById('djPlayBtn');
+    const lb = document.getElementById('djLoopBtn');
+    const vr = document.getElementById('djVol');
+    const vv = document.getElementById('djVolVal');
+    if (tEl) tEl.textContent = title || 'Nessun brano in onda';
+    if (sEl) sEl.textContent = sub || 'Avvia una traccia per far girare il vinile';
+    if (imgEl && imgEl.dataset.src !== cover) {
+      imgEl.dataset.src = cover;
+      imgEl.src = cover || '/assets/default_cover.jpg';
+    }
+    if (arm) arm.classList.toggle('on', S.playing);
+    if (led) led.classList.toggle('on', S.playing);
+    if (viz) viz.classList.toggle('playing', S.playing);
+    if (pb) pb.textContent = S.playing ? '⏸ Pausa' : '▶ Play';
+    if (lb) lb.classList.toggle('active', loopMode && loopMode !== 'off');
+    if (vr && document.activeElement !== vr) { vr.value = vol; if (vv) vv.textContent = vol + '%'; }
+  };
+
+  window.djBackspin = function () {
+    _ensureAudio();
+    S.vel = -26;
+    S.braking = false;
+  };
+  window.djBrake = function () {
+    _ensureAudio();
+    S.braking = !S.braking;
+    if (hint) hint.textContent = S.braking ? '■ Brake vinile attivo' : '✋ Trascina il disco per fare scratch';
+  };
+  window.setDjPitch = function (val) {
+    S.pitch = Number(val) || 0;
+    const el = document.getElementById('djPitchVal');
+    if (el) el.textContent = (S.pitch > 0 ? '+' : '') + S.pitch + '%';
+    if (rpmBadge) rpmBadge.textContent = `${(S.baseRpm * (1 + S.pitch / 100)).toFixed(1)} RPM`;
+  };
+  window.setDjCrossfader = function (val) {
+    const v = Number(val) || 0;
+    const el = document.getElementById('djCfVal');
+    if (el) el.textContent = v < -15 ? `A ${Math.abs(v)}%` : (v > 15 ? `B ${v}%` : 'A • B');
+  };
+  window.djKillBand = function (inputId, valId, btn) {
+    const inp = document.getElementById(inputId);
+    const val = document.getElementById(valId);
+    if (!inp) return;
+    const isKilled = btn.classList.toggle('active');
+    if (isKilled) {
+      S.savedEq[inputId] = Number(inp.value) || 0;
+      inp.value = -12;
+    } else {
+      inp.value = S.savedEq[inputId] || 0;
+    }
+    if (val) val.textContent = inp.value;
+    if (typeof applyCustomEq === 'function') applyCustomEq();
+  };
+  window.playDjPad = function (kind) {
+    const ctx = _ensureAudio();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    if (kind === 'scratch') {
+      S.vel = 22;
+      setTimeout(() => { S.vel = -20; }, 110);
+      setTimeout(() => { S.vel = 14; }, 220);
+      _playScratchBurst(900);
+      setTimeout(() => { if (S.scratchGain) S.scratchGain.gain.setTargetAtTime(0, ctx.currentTime, 0.08); }, 340);
+    } else if (kind === 'airhorn') {
+      [440, 554.37, 659.25].forEach(f => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.08, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.56);
+      });
+    } else if (kind === 'siren') {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(520, now);
+      o.frequency.linearRampToValueAtTime(1180, now + 0.25);
+      o.frequency.linearRampToValueAtTime(520, now + 0.55);
+      o.frequency.linearRampToValueAtTime(1180, now + 0.8);
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.92);
+    } else if (kind === 'drop') {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(160, now);
+      o.frequency.exponentialRampToValueAtTime(34, now + 0.65);
+      g.gain.setValueAtTime(0.28, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+      o.connect(g).connect(ctx.destination); o.start(now); o.stop(now + 0.72);
+    }
+  };
+})();
 </script>
 <script>
 /* PWA: registra il service worker minimale (nessuna cache: solo installabilità) */

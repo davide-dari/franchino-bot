@@ -640,7 +640,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             path in ("/auth", "/auth/discord", "/auth/discord/callback", "/auth/logout", "/api/me")
             or path.startswith("/icons/")
             or path.startswith("/assets/cursors/")
-            or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png", "/assets/default_cover.jpg", "/assets/uo_outlands_map.jpg")
+            or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png", "/assets/default_cover.jpg", "/assets/uo_outlands_map.jpg", "/assets/dj_vinyl.png")
         ):
             return await handler(request)
         cookie = request.cookies.get(AUTH_COOKIE, "")
@@ -757,6 +757,12 @@ def create_web_app(bot, player_manager) -> web.Application:
         map_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "uo_outlands_map.jpg")
         if os.path.isfile(map_path):
             return web.FileResponse(map_path, headers={"Cache-Control": "public, max-age=604800, immutable"})
+        return web.Response(status=404)
+
+    async def dj_vinyl_asset(_request: web.Request):
+        v_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "dj_vinyl.png")
+        if os.path.isfile(v_path):
+            return web.FileResponse(v_path, headers={"Content-Type": "image/png", "Cache-Control": "public, max-age=2592000, immutable"})
         return web.Response(status=404)
 
     _ALLOWED_CURSORS = {"uo_normal.png", "uo_link.png", "uo_text.png", "uo_busy.png", "uo_wib.png"}
@@ -1993,6 +1999,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/assets/uo_outlands.png", uo_logo_asset)
     app.router.add_get("/assets/default_cover.jpg", default_cover_asset)
     app.router.add_get("/assets/uo_outlands_map.jpg", uo_map_asset)
+    app.router.add_get("/assets/dj_vinyl.png", dj_vinyl_asset)
     app.router.add_get("/assets/cursors/{name}", uo_cursor_asset)
     app.router.add_get("/api/uo/map/tiles/{z}/{x}/{y}.png", uo_map_tile_proxy)
     app.router.add_get("/api/state", api_state)
