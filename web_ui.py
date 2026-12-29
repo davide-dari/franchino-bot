@@ -849,6 +849,25 @@ def create_web_app(bot, player_manager) -> web.Application:
                 counts[t]["plays"] += 1
             user_top_songs = sorted(counts.values(), key=lambda x: x["plays"], reverse=True)[:5]
 
+        # Pre-riscalda in background le top tracce nella cache in memoria di source_manager
+        # così il clic su una canzone parte in 0 ms senza attendere yt-dlp!
+        if player and getattr(player, "source_manager", None):
+            _prewarm_targets = []
+            for _row in ([last_song] if last_song else []) + list(top_songs[:5]) + list(user_top_songs[:3]):
+                if not _row:
+                    continue
+                _u = (_row.get("webpage_url") or _row.get("title") or "").strip()
+                if _u and _u not in _prewarm_targets:
+                    _prewarm_targets.append(_u)
+            if _prewarm_targets:
+                async def _prewarm_bg(_sm, _urls):
+                    for _t in _urls[:6]:
+                        try:
+                            await _sm.resolve_url_or_query(_t, requester=None)
+                        except Exception:
+                            pass
+                asyncio.create_task(_prewarm_bg(player.source_manager, _prewarm_targets))
+
         return web.json_response({
             "last_song": last_song,
             "top_songs": top_songs,
@@ -912,12 +931,18 @@ def create_web_app(bot, player_manager) -> web.Application:
             player.autoplay = not bool(getattr(player, "autoplay", False))
             await _notify_discord(player, f"📻 AutoPlay **{'attivo' if player.autoplay else 'disattivo'}** (Web App).")
         elif action == "volume":
+            import inspect as _insp
             vol = max(0, min(150, int(data.get("value", 50))))
-            await player.set_volume(vol / 100.0)
+            _r = player.set_volume(vol / 100.0)
+            if _insp.isawaitable(_r):
+                await _r
             await _notify_discord(player, f"🔊 Volume impostato a **{vol}%** dalla **Web App**.")
         elif action == "effect":
+            import inspect as _insp
             eff = (data.get("value") or "off").strip().lower()
-            await player.set_effect(eff)
+            _r = player.set_effect(eff)
+            if _insp.isawaitable(_r):
+                await _r
             await _notify_discord(player, f"🎛️ Effetto DJ impostato su **`{eff}`** dalla **Web App**.")
         else:
             return web.json_response({"ok": False, "error": f"Azione sconosciuta: {action}"}, status=400)
