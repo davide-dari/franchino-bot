@@ -23,6 +23,7 @@ FROM mcr.microsoft.com/dotnet/runtime:11.0 AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libargon2-1 \
         libicu-dev \
+        libisal2 \
         ca-certificates \
         tzdata \
     && rm -rf /var/lib/apt/lists/*
