@@ -6020,8 +6020,9 @@ async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='')
   const bar = document.getElementById('streamSourcesBar');
   const renderSources = (list) => {
     const clean = (list || []).filter(s => s && s.url && /^https?:\/\//i.test(s.url));
+    // Se matchUrl è presente (pagina partita completa), assicurati che sia disponibile e prima dell'iframe nudo
     if (matchUrl && /^https?:\/\//i.test(matchUrl) && !clean.some(s => s.url === matchUrl)) {
-      clean.push({ label: '🌐 Pagina partita originale (MadPlay)', url: matchUrl });
+      clean.unshift({ label: '📡 Player 1 (Diretto)', url: matchUrl });
     }
     if (!clean.length) {
       bar.innerHTML = '<div class="muted" style="padding:10px 0">Nessuna fonte streaming disponibile al momento per questa partita.</div>';
@@ -6031,7 +6032,10 @@ async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='')
       `<a class="btn ${idx===0?'':'sec'}" href="${escAttr(s.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:left;display:flex;align-items:center;justify-content:space-between;padding:12px 14px"><span>${_esc(s.label || 'Player')}</span><span>↗</span></a>`
     ).join('');
   };
-  const primaryUrl = (url && /^https?:\/\//i.test(url)) ? url : matchUrl;
+  // Dai sempre priorità alla pagina partita reale (matchUrl / url) rispetto all'iframe embed nudo
+  const primaryUrl = (matchUrl && /^https?:\/\//i.test(matchUrl))
+    ? matchUrl
+    : ((url && /^https?:\/\//i.test(url)) ? url : '');
   const fallback = primaryUrl ? [{ label: '📡 Player 1 (Diretto)', url: primaryUrl }] : [];
   renderSources(fallback);
   document.getElementById('streamModal').classList.add('open');
@@ -6375,16 +6379,16 @@ function renderUnifiedSportView() {
       const matchRows = [];
       const orderedMatches = [...(st.matches || [])].sort((a, b) => {
         if (!!a.is_live !== !!b.is_live) return a.is_live ? -1 : 1;
+        if (!!a.is_finished !== !!b.is_finished) return a.is_finished ? 1 : -1;
         return String(a.time || '99:99').localeCompare(String(b.time || '99:99'));
       });
       for (const m of orderedMatches) {
-        if (m.is_finished) continue; // Rimuovi subito le partite finite
         const stream = _findStreamForMatch(m);
         if (stream) matchedStreamIds.add(String(stream.id || stream.title));
-        if (_lsStreamOnly && !stream) continue;
+        if (_lsStreamOnly && (!stream || m.is_finished)) continue;
         if (!matchesQuery(`${m.home} ${m.away} ${st.title} ${m.league || ''}`)) continue;
-        const stCls = m.is_live ? 'ls-status live' : 'ls-status';
-        const statusLabel = m.is_live ? (m.status || 'LIVE') : (m.time || m.status || 'Oggi');
+        const stCls = m.is_live ? 'ls-status live' : (m.is_finished ? 'ls-status fin' : 'ls-status');
+        const statusLabel = m.is_live ? (m.status || 'LIVE') : (m.is_finished ? 'FINITA' : (m.time || m.status || 'Oggi'));
         const hw = m.home_score !== '' && m.away_score !== '' && Number(m.home_score) > Number(m.away_score);
         const aw = m.home_score !== '' && m.away_score !== '' && Number(m.away_score) > Number(m.home_score);
         const payload = escAttr(JSON.stringify({
@@ -6392,7 +6396,7 @@ function renderUnifiedSportView() {
           home: m.home, away: m.away, home_logo: m.home_logo, away_logo: m.away_logo,
           score: m.score || '- : -', status: statusLabel, quarters: m.quarters || []
         }));
-        const watchBtn = stream
+        const watchBtn = (stream && !m.is_finished)
           ? `<button class="ls-watch-btn" onclick="event.stopPropagation();openStreamModal('${escAttr(stream.url)}','${escAttr(stream.title)}','${escAttr(stream.id||'')}','${stream.sport_type||1}','${escAttr(stream.match_url||'')}')">▶ Guarda</button>`
           : `<span></span>`;
         matchRows.push(`<div class="ls-match-row" role="button" tabindex="0" onclick="openMatchDetail(this)" data-match="${payload}">
@@ -6425,12 +6429,15 @@ function renderUnifiedSportView() {
     if (unmatchedStreams.length) {
       extraCard.style.display = 'block';
       extraList.innerHTML = unmatchedStreams.map(sm => {
+        const matchedEv = _findLiveMatchForStream(sm);
+        const isFin = !!sm.is_finished || !!(matchedEv && matchedEv.is_finished);
         const hLogo = sm.home_logo ? `<img class="ls-logo" src="${escAttr(sm.home_logo)}" alt="" onerror="this.style.display='none'">` : '';
         const aLogo = sm.away_logo ? `<img class="ls-logo" src="${escAttr(sm.away_logo)}" alt="" onerror="this.style.display='none'">` : '';
-        const scoreBadge = sm.score ? `<span class="pill" style="color:var(--green);margin-right:4px;font-variant-numeric:tabular-nums">${_esc(sm.score)}</span>` : '';
-        const rightEl = (sm.is_live && sm.url)
+        const scoreStr = (matchedEv && matchedEv.score) ? matchedEv.score : (sm.score || '');
+        const scoreBadge = scoreStr ? `<span class="pill" style="color:${isFin?'var(--muted)':'var(--green)'};margin-right:4px;font-variant-numeric:tabular-nums">${_esc(scoreStr)}</span>` : '';
+        const rightEl = (!isFin && sm.is_live && sm.url)
           ? `<button class="ls-watch-btn" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">▶ Guarda</button>`
-          : `<span class="pill" style="flex-shrink:0">${_esc(sm.status || 'In arrivo')}</span>`;
+          : `<span class="pill" style="flex-shrink:0${isFin?';opacity:.7':''}">${isFin ? 'FINITA' : _esc(sm.status || 'In arrivo')}</span>`;
         return `<div class="row-item">
           <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
             ${hLogo || aLogo ? `<span style="display:inline-flex;align-items:center;gap:3px;flex-shrink:0">${hLogo}${aLogo}</span>` : ''}

@@ -1736,12 +1736,28 @@ class SportsScraper:
         token = "7011c2a84af83d5d939f3b5d8a8768eb"
         sources: List[Dict[str, Any]] = []
         base_iframe = _build_madplay_iframe_url(clean_id, st_int)
-        sources.append({
-            "id": "primary_iframe",
-            "label": "📡 Player 1 (Diretto)",
-            "kind": "iframe",
-            "url": base_iframe,
-        })
+        # Priorità alla pagina partita completa MadPlay: l'endpoint iframe nudo spesso
+        # resta vuoto se aperto fuori dal sito senza Referer/postMessage.
+        if match_url and match_url.startswith("http"):
+            sources.append({
+                "id": "match_page",
+                "label": "📡 Player 1 (Diretto)",
+                "kind": "page",
+                "url": match_url,
+            })
+            sources.append({
+                "id": "primary_iframe",
+                "label": "🔁 Player alternativo (Embed)",
+                "kind": "iframe",
+                "url": base_iframe,
+            })
+        else:
+            sources.append({
+                "id": "primary_iframe",
+                "label": "📡 Player 1 (Diretto)",
+                "kind": "iframe",
+                "url": base_iframe,
+            })
 
         if clean_id:
             try:
