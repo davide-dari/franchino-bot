@@ -45,6 +45,117 @@ _CLEAN_TITLE_NOISE_RE = re.compile(
 )
 
 
+def _clean_music_title_for_match(title: str) -> str:
+    s = _CLEAN_TITLE_NOISE_RE.sub("", str(title or "")).lower()
+    s = re.sub(r"[^a-z0-9àèéìòùáéíóú\s]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+async def match_song_from_history(
+    guild_id: Any,
+    user_id: Any,
+    queries: List[str],
+    min_score: float = 0.72,
+) -> Optional[str]:
+    """
+    Confronta TUTTE le ipotesi N-best dello Speech-to-Text con lo storico reale
+    dell'utente e del server su Central Hub. Se una canzone già ascoltata corrisponde
+    chiaramente (es. STT sente 'sburro around' -> 'Tiger Fregna - Sburoaround'),
+    restituisce il titolo esatto per azzeccare sempre il brano al primo colpo!
+    """
+    clean_queries = []
+    for q in (queries or []):
+        nq = re.sub(r"[^a-z0-9àèéìòùáéíóú\s]", " ", str(q or "").lower())
+        nq = re.sub(r"\s+", " ", nq).strip()
+        if len(nq) >= 3 and nq not in clean_queries:
+            clean_queries.append(nq)
+    if not clean_queries:
+        return None
+
+    try:
+        from central_hub import hub
+        gid = str(guild_id or "")
+        uid = str(user_id or "")
+        # Recupera storico personale + storico gilda in parallelo
+        user_hist_task = hub.get_user_song_history(gid, user_id=uid, limit=60) if uid and uid != "0" else None
+        guild_hist_task = hub.get_user_song_history(gid, user_id=None, limit=120)
+        if user_hist_task:
+            user_hist, guild_hist = await asyncio.gather(user_hist_task, guild_hist_task, return_exceptions=True)
+        else:
+            user_hist = []
+            guild_hist = await guild_hist_task
+        if isinstance(user_hist, Exception):
+            user_hist = []
+        if isinstance(guild_hist, Exception):
+            guild_hist = []
+    except Exception:
+        return None
+
+    # Aggrega conteggi per titolo pulito (boost leggero per i brani ascoltati spesso dall'utente)
+    title_scores_base: Dict[str, Tuple[str, float]] = {}
+    for row in (guild_hist or []):
+        t = (row.get("title") or "").strip()
+        if not t:
+            continue
+        key = _clean_music_title_for_match(t)
+        if key:
+            prev_t, prev_b = title_scores_base.get(key, (t, 0.0))
+            title_scores_base[key] = (prev_t, min(0.04, prev_b + 0.008))
+    for row in (user_hist or []):
+        t = (row.get("title") or "").strip()
+        if not t:
+            continue
+        key = _clean_music_title_for_match(t)
+        if key:
+            prev_t, prev_b = title_scores_base.get(key, (t, 0.0))
+            title_scores_base[key] = (prev_t, min(0.08, prev_b + 0.025))
+
+    if not title_scores_base:
+        return None
+
+    best_title: Optional[str] = None
+    best_score = 0.0
+    for q in clean_queries:
+        q_nospace = q.replace(" ", "")
+        q_words = {w for w in q.split() if len(w) >= 3}
+        for key, (orig_title, pop_bonus) in title_scores_base.items():
+            key_nospace = key.replace(" ", "")
+            # 1. Match esatto / compatto (senza spazi: es. "sburo around" == "sburoaround")
+            if q == key or q_nospace == key_nospace:
+                sc = 1.0
+            elif len(q_nospace) >= 5 and (q_nospace in key_nospace):
+                # Bonus forte se la query è contenuta nel titolo (es. "sburo" in "tiger fregna sburoaround")
+                ratio_len = len(q_nospace) / max(len(key_nospace), 1)
+                sc = 0.78 + 0.20 * ratio_len
+            else:
+                # 2. Confronto su titolo intero, parte dopo " - ", e sequenza compatta
+                parts = [key]
+                for sep in (" - ", " – ", " — "):
+                    if sep in orig_title:
+                        parts.append(_clean_music_title_for_match(orig_title.split(sep, 1)[1]))
+                sc = max(
+                    difflib.SequenceMatcher(None, q, p).ratio()
+                    for p in parts if p
+                )
+                sc_ns = difflib.SequenceMatcher(None, q_nospace, key_nospace).ratio()
+                sc = max(sc, sc_ns)
+                # 3. Bonus sovrapposizione parole (es. ordine invertito o parola extra STT)
+                if q_words:
+                    k_words = {w for w in key.split() if len(w) >= 3}
+                    if k_words:
+                        overlap = len(q_words & k_words) / len(q_words)
+                        sc = max(sc, 0.55 + 0.42 * overlap)
+            total = sc + pop_bonus
+            if total > best_score:
+                best_score = total
+                best_title = orig_title
+
+    if best_title and best_score >= min_score:
+        logger.info("🎯 Voice History MATCH (%.2f): %s -> '%s'", best_score, clean_queries[:3], best_title)
+        return best_title
+    return None
+
+
 def detect_personal_dj_mode(text: str) -> Optional[str]:
     """Riconosce richieste vocali/chat di raccomandazione musicale personalizzata."""
     t = (text or "").lower().strip().replace("’", "'")

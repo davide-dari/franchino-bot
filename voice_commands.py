@@ -1116,6 +1116,7 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
                 all_candidates.append(clean_cand)
 
         user = await self._resolve_user_object(key, speaker_obj)
+        self._last_stt_candidates = list(all_candidates)
         uid = getattr(user, "id", 0)
         latency.set_user(getattr(user, "display_name", "") or "")
         now = time.monotonic()
@@ -3037,21 +3038,56 @@ class FranchinoVoiceSink(voice_recv.AudioSink):
 
             query = raw_query
             if query:
-                # Normalizzazione: rimuove filler italiani che rovinano la ricerca YouTube
-                query = re.sub(
-                    r'^(?:su\s+|la\s+(?:canzone|canzoni|musica|traccia|bella\s+canzone)|'
-                    r'il\s+(?:brano|pezzo)|un\s+(?:brano|pezzo|po\s+di|po\'\s+di)|'
-                    r'una\s+(?:canzone|traccia|bella|bella\s+canzone)|'
-                    r'qualcosa\s+di|'
-                    r'del|della|di|un\s+po\'\s+di|un\s+po\s+di)\s+',
-                    '', query.strip(), flags=re.IGNORECASE
-                ).strip()
-                # Rimuove suffissi inutili
-                query = re.sub(
+                # Normalizzazione multi-passaggio: rimuove TUTTI i filler italiani che rovinano la ricerca YouTube
+                _lead_re = re.compile(
+                    r'^(?:fammi\s+sentire|metti\s+su|su\s+|ascoltiamo|vorrei\s+sentire|voglio\s+sentire|'
+                    r'la\s+canzone|le\s+canzoni|la\s+musica|la\s+traccia|la\s+bella\s+canzone|'
+                    r'il\s+brano|il\s+pezzo|il\s+titolo|un\s+brano|un\s+pezzo|un\s+po\'\s+di|un\s+po\s+di|'
+                    r'una\s+canzone|una\s+traccia|una\s+bella\s+canzone|una\s+bella|'
+                    r'quella\s+che\s+fa|quella\s+di|quello\s+di|che\s+si\s+chiama|intitolat[ao]|'
+                    r'qualcosa\s+di|musica\s+di|brano\s+di|canzone\s+di|pezzo\s+di|'
+                    r'del|della|dello|dei|degli|delle|di|da|il|la|lo|l\'|un|una)\s+',
+                    re.IGNORECASE,
+                )
+                _trail_re = re.compile(
                     r'\s+(?:per\s+(?:me|favore|piacere)|adesso|subito|dai|su|please|now|'
-                    r'in\s+questo\s+momento|al\s+più\s+presto)\s*$',
-                    '', query, flags=re.IGNORECASE
-                ).strip()
+                    r'di\s+nuovo|un\'altra\s+volta|altra\s+volta|grazie|fratello|fra|bro|'
+                    r'in\s+vocale|nel\s+canale|in\s+riproduzione|in\s+coda|in\s+questo\s+momento|al\s+più\s+presto)\s*$',
+                    re.IGNORECASE,
+                )
+                query = query.strip(" .,!?\"'")
+                for _ in range(4):
+                    nq = _lead_re.sub('', query).strip()
+                    nq = _trail_re.sub('', nq).strip()
+                    if nq == query:
+                        break
+                    query = nq
+
+                # Arricchimento intelligente con storico utente/server usando TUTTE le ipotesi N-best STT!
+                if query and not query.lower().startswith("http"):
+                    try:
+                        from personal_dj import match_song_from_history
+                        nbest = [query]
+                        for c in (getattr(self, "_last_stt_candidates", None) or [])[:5]:
+                            c_clean = re.sub(
+                                r'^(?:hey|ehi|hei|ciao|ok|dai|su)?\s*franchino\s+(?:metti|fammi\s+sentire|riproduci|suona|play|avvia)\s+',
+                                '', str(c or '').strip(), flags=re.IGNORECASE,
+                            ).strip(" .,!?\"'")
+                            for _ in range(3):
+                                c_clean = _lead_re.sub('', c_clean).strip()
+                                c_clean = _trail_re.sub('', c_clean).strip()
+                            if c_clean and c_clean not in nbest:
+                                nbest.append(c_clean)
+                        hist_hit = await match_song_from_history(
+                            guild_id=getattr(self.player.guild, "id", 0),
+                            user_id=getattr(user, "id", 0),
+                            queries=nbest,
+                            min_score=0.72,
+                        )
+                        if hist_hit:
+                            query = hist_hit
+                    except Exception as _mh_err:
+                        logger.debug(f"History match skipped: {_mh_err}")
 
                 self.player._manual_stop = False
                 # Se è una richiesta descrittiva/mood (almeno 3 parole), Gemma la trasforma nella miglior query YouTube
