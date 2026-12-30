@@ -277,7 +277,7 @@
 
   /* Search / Inputs / Buttons */
   .search-box { display: flex; gap: 8px; margin-bottom: 12px; }
-  input[type=text], input[type=number], select {
+  input[type=text], input[type=search], input[type=number], select {
     flex: 1; background: var(--card); border: 1px solid rgba(255,255,255,.1);
     color: var(--text); padding: 11px 13px; border-radius: 12px; font-size: 14px; outline: none; min-width: 0;
   }
@@ -1014,6 +1014,65 @@
     background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08);
     padding: 3px 9px; border-radius: 99px;
   }
+  .sfx-search-pill {
+    display: flex; align-items: center; gap: 9px; flex: 1; min-width: 0;
+    padding: 0 12px 0 13px; height: 42px; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+    border: 1px solid rgba(255,255,255,.11);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+    transition: border-color .16s ease, background .16s ease, box-shadow .16s ease;
+  }
+  .sfx-search-pill:hover {
+    border-color: rgba(255,255,255,.2);
+    background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.045));
+  }
+  .sfx-search-pill:focus-within {
+    border-color: var(--green);
+    background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.05));
+    box-shadow: 0 0 0 3px rgba(29,185,84,.16), inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .sfx-search-icon {
+    width: 16px; height: 16px; flex-shrink: 0; color: var(--muted);
+    transition: color .16s ease;
+  }
+  .sfx-search-pill:focus-within .sfx-search-icon { color: var(--green); }
+  .sfx-search-pill input[type=search] {
+    flex: 1; min-width: 0; height: 100%;
+    background: transparent !important; border: none !important; box-shadow: none !important;
+    padding: 0 !important; border-radius: 0 !important;
+    color: var(--text); font-size: 13.5px; font-weight: 500; outline: none;
+  }
+  .sfx-search-pill input[type=search]::placeholder { color: var(--muted); opacity: .82; }
+  .sfx-search-pill input[type=search]::-webkit-search-decoration,
+  .sfx-search-pill input[type=search]::-webkit-search-cancel-button,
+  .sfx-search-pill input[type=search]::-webkit-search-results-button,
+  .sfx-search-pill input[type=search]::-webkit-search-results-decoration {
+    -webkit-appearance: none; display: none;
+  }
+  .sfx-search-clear {
+    width: 24px; height: 24px; border-radius: 50%; border: none; padding: 0;
+    background: rgba(255,255,255,.11); color: var(--text);
+    display: none; align-items: center; justify-content: center;
+    font-size: 12px; line-height: 1; cursor: pointer; flex-shrink: 0;
+    transition: background .14s ease, transform .12s ease;
+  }
+  .sfx-search-clear.visible { display: inline-flex; }
+  .sfx-search-clear:hover { background: rgba(255,255,255,.22); }
+  .sfx-search-clear:active { transform: scale(.9); }
+  html[data-theme="light"] .sfx-search-pill {
+    background: rgba(255,255,255,.88);
+    border-color: rgba(0,0,0,.10);
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  html[data-theme="light"] .sfx-search-pill:hover { border-color: rgba(0,0,0,.18); }
+  html[data-theme="light"] .sfx-search-pill:focus-within {
+    background: #fff; border-color: var(--green);
+    box-shadow: 0 0 0 3px rgba(29,185,84,.16);
+  }
+  html[data-theme="light"] .sfx-search-pill input[type=search] { color: #16161d; }
+  html[data-theme="light"] .sfx-search-clear { background: rgba(0,0,0,.08); color: #16161d; }
+  html[data-theme="light"] .sfx-search-clear:hover { background: rgba(0,0,0,.14); }
   .sfx-grid {
     display: grid; grid-template-columns: repeat(2, 1fr); gap: 11px;
   }
@@ -1144,6 +1203,7 @@
   html[data-theme="light"] .sp-hero-sub,
   html[data-theme="light"] .muted { color: #5b5b66 !important; }
   html[data-theme="light"] input[type=text],
+  html[data-theme="light"] input[type=search],
   html[data-theme="light"] input[type=number],
   html[data-theme="light"] select {
     background: rgba(0,0,0,.045); border-color: rgba(0,0,0,.10); color: #111116;
@@ -5334,8 +5394,15 @@
             <h3>⚔️ Suoni di Ultima Online</h3>
             <span class="sfx-sec-badge" id="sfxBaseBadge">0 clip</span>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
-            <input type="search" id="uoSfxSearch" placeholder="Cerca suono UO (es. cat, dragon, heal, lute)..." oninput="renderSfxSections()" style="flex:1;min-width:180px">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px">
+            <label class="sfx-search-pill" for="uoSfxSearch">
+              <svg class="sfx-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="search" id="uoSfxSearch" placeholder="Cerca suono UO (es. cat, dragon, heal, lute)..." oninput="renderSfxSections()" autocomplete="off" spellcheck="false">
+              <button type="button" class="sfx-search-clear" id="uoSfxSearchClear" title="Cancella ricerca" aria-label="Cancella ricerca" onclick="document.getElementById('uoSfxSearch').value='';renderSfxSections();document.getElementById('uoSfxSearch').focus();">✕</button>
+            </label>
           </div>
           <div class="chips" id="uoSfxCatChips" style="margin-bottom:10px">
             <button class="chip active" data-uocat="all" onclick="setUoSfxCat('all', this)">Tutti</button>
@@ -5991,7 +6058,10 @@ function setUoSfxCat(cat, btnEl) {
 function renderSfxSections() {
   const custom = _sfxCache.filter(e => !!e.custom);
   const baseAll = _sfxCache.filter(e => !e.custom);
-  const q = ((document.getElementById('uoSfxSearch') || {}).value || '').trim().toLowerCase();
+  const qRaw = (document.getElementById('uoSfxSearch') || {}).value || '';
+  const q = qRaw.trim().toLowerCase();
+  const clearBtn = document.getElementById('uoSfxSearchClear');
+  if (clearBtn) clearBtn.classList.toggle('visible', qRaw.length > 0);
   const base = baseAll.filter(e => {
     if (_uoSfxCat !== 'all' && (e.category || 'gioco') !== _uoSfxCat) return false;
     if (q && !String(e.label || '').toLowerCase().includes(q) && !String(e.key || '').toLowerCase().includes(q)) return false;
