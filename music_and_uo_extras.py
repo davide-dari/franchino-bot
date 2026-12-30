@@ -635,8 +635,7 @@ def register_music_uo_routes(
             "client_version": "7.0.118.46",
             "host": public_host,
             "port": port,
-            "ws_url": f"wss://{public_host}/uo-ws",
-            "web_client_url": "https://play.classicuo.org/",
+            "web_client_url": "https://uo-franchino.duckdns.org/",
             "maps": 7,
             "regions": 1005,
         })

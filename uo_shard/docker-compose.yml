@@ -1,7 +1,7 @@
 services:
   # ============================================================================
-  # 1. ModernUO Game Server (TCP 2593)
-  # Richiede i file originali del client UO (.mul / .uop) in ./uodata
+  # ModernUO Game Server (TCP 2593) — unico client web: UO Nexus (uonexus-minimal)
+  # Stack UO Nexus separato in /opt/franchino-uonexus (https://uo-franchino.duckdns.org/)
   # ============================================================================
   modernuo:
     build:
@@ -16,7 +16,6 @@ services:
     environment:
       - TZ=Europe/Rome
     ports:
-      # Esposto per client desktop ClassicUO (opzionale aprire TCP 2593 sul firewall OCI)
       - "0.0.0.0:2593:2593"
     volumes:
       - ./config:/app/Configuration
@@ -29,51 +28,3 @@ services:
           memory: 1536M
         reservations:
           memory: 384M
-
-  # ============================================================================
-  # 2. Ponte WebSocket <-> TCP (websockify)
-  # Espone ModernUO TCP:2593 su WebSocket locale 127.0.0.1:6080
-  # Caddy pubblica poi wss://franchino-app.duckdns.org/uo-ws -> 127.0.0.1:6080
-  # ============================================================================
-  uo-websockify:
-    build:
-      context: .
-      dockerfile: websockify.Dockerfile
-    container_name: franchino-uo-ws
-    restart: unless-stopped
-    command: ["6080", "modernuo:2593"]
-    ports:
-      - "127.0.0.1:6080:6080"
-    depends_on:
-      - modernuo
-    deploy:
-      resources:
-        limits:
-          memory: 64M
-
-  # ============================================================================
-  # 3. Anima Web Client (VERA grafica isometrica UO via PixiJS WebGPU/WebGL2)
-  # Legge ./uodata in sola lettura e parla TCP diretto con modernuo:2593
-  # Caddy pubblica https://franchino-app.duckdns.org/uo-play/ -> 127.0.0.1:8095
-  # ============================================================================
-  anima:
-    build:
-      context: .
-      dockerfile: anima.Dockerfile
-    container_name: franchino-anima
-    restart: unless-stopped
-    environment:
-      - ANIMA_LOGIN=1
-      - ANIMA_BIND=0.0.0.0
-      - ANIMA_PROFILE_DIR=/app/profile
-    ports:
-      - "127.0.0.1:8095:8095"
-    volumes:
-      - ./uodata:/app/uodata:ro
-      - ./anima_profile:/app/profile
-    depends_on:
-      - modernuo
-    deploy:
-      resources:
-        limits:
-          memory: 2048M

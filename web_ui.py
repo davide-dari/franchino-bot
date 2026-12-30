@@ -854,18 +854,6 @@ def create_web_app(bot, player_manager) -> web.Application:
             )
         return web.Response(status=404)
 
-    async def uo_client_js_asset(_request: web.Request):
-        path = os.path.join(WEB_DIR, "uo_client.js")
-        if os.path.isfile(path):
-            return web.FileResponse(
-                path,
-                headers={
-                    "Content-Type": "application/javascript; charset=utf-8",
-                    "Cache-Control": "no-cache",
-                },
-            )
-        return web.Response(status=404)
-
     async def icon_asset(request: web.Request):
         name = os.path.basename(request.match_info.get("name", ""))
         path = os.path.join(WEB_DIR, "icons", name)
@@ -2204,7 +2192,6 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_get("/assets/default_cover.jpg", default_cover_asset)
     app.router.add_get("/assets/uo_outlands_map.jpg", uo_map_asset)
     app.router.add_get("/assets/dj_vinyl.png", dj_vinyl_asset)
-    app.router.add_get("/assets/uo_client.js", uo_client_js_asset)
     app.router.add_get("/assets/cursors/{name}", uo_cursor_asset)
     app.router.add_get("/api/uo/map/tiles/{z}/{x}/{y}.png", uo_map_tile_proxy)
     app.router.add_get("/api/state", api_state)
