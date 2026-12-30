@@ -766,7 +766,7 @@ def create_web_app(bot, player_manager) -> web.Application:
             path in ("/auth", "/auth/discord", "/auth/discord/callback", "/auth/logout", "/api/me")
             or path.startswith("/icons/")
             or path.startswith("/assets/cursors/")
-            or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png", "/assets/default_cover.jpg", "/assets/uo_outlands_map.jpg", "/assets/dj_vinyl.png")
+            or path in ("/manifest.webmanifest", "/sw.js", "/assets/franchino.jpg", "/assets/uo_outlands.png", "/assets/uo_franchino.png", "/assets/default_cover.jpg", "/assets/uo_outlands_map.jpg", "/assets/dj_vinyl.png")
         ):
             return await handler(request)
         cookie = request.cookies.get(AUTH_COOKIE, "")
@@ -869,6 +869,12 @@ def create_web_app(bot, player_manager) -> web.Application:
 
     async def uo_logo_asset(_request: web.Request):
         logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "uo_outlands.png")
+        if os.path.isfile(logo_path):
+            return web.FileResponse(logo_path, headers={"Cache-Control": "public, max-age=86400"})
+        return web.Response(status=404)
+
+    async def uo_franchino_logo_asset(_request: web.Request):
+        logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "uo_franchino.png")
         if os.path.isfile(logo_path):
             return web.FileResponse(logo_path, headers={"Cache-Control": "public, max-age=86400"})
         return web.Response(status=404)
@@ -2189,6 +2195,7 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_post("/auth", auth_submit)
     app.router.add_get("/assets/franchino.jpg", logo_asset)
     app.router.add_get("/assets/uo_outlands.png", uo_logo_asset)
+    app.router.add_get("/assets/uo_franchino.png", uo_franchino_logo_asset)
     app.router.add_get("/assets/default_cover.jpg", default_cover_asset)
     app.router.add_get("/assets/uo_outlands_map.jpg", uo_map_asset)
     app.router.add_get("/assets/dj_vinyl.png", dj_vinyl_asset)
