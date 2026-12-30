@@ -219,6 +219,7 @@ async def discord_auth_middleware(request: web.Request, handler):
             "/sw.js",
             "/assets/franchino.jpg",
             "/assets/uo_outlands.png",
+            "/assets/uo_franchino.png",
             "/assets/default_cover.jpg",
             "/assets/uo_outlands_map.jpg",
         )
