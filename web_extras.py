@@ -778,8 +778,8 @@ async def check_and_notify_market_alerts(
     force: bool = False,
 ) -> List[Dict[str, Any]]:
     """
-    Controlla gli alert di Vendor Search su UO Outlands e invia un DM Discord diretto
-    all'utente che ha impostato l'alert (con fallback in canale menzionandolo se ha i DM chiusi).
+    Controlla gli alert di Vendor Search su UO Outlands e invia esclusivamente un DM Discord diretto
+    all'utente che ha impostato l'alert (mai in #musica o altri canali pubblici).
     Evita spam dello stesso prezzo per 6 ore (salvo force=True).
     """
     from uo_outlands_service import search_vendor
@@ -855,30 +855,37 @@ async def check_and_notify_market_alerts(
                     f"• Apri Franchino App: https://franchino-app.duckdns.org"
                 )
                 dm_sent = False
-                if owner_id.isdigit() and bot is not None:
-                    try:
-                        user = bot.get_user(int(owner_id)) or await bot.fetch_user(int(owner_id))
-                        if user is not None:
-                            await user.send(dm_text)
+                if bot is not None:
+                    target_user = None
+                    if owner_id.isdigit():
+                        try:
+                            target_user = bot.get_user(int(owner_id)) or await bot.fetch_user(int(owner_id))
+                        except Exception:
+                            target_user = None
+                    # Se un vecchio alert non aveva user_id, cerca il membro per nome nella guild per inviare comunque in DM
+                    if target_user is None and owner_name:
+                        try:
+                            g_obj = bot.get_guild(int(gid)) if str(gid).isdigit() else None
+                            if g_obj:
+                                low = owner_name.strip().lower()
+                                for m in getattr(g_obj, "members", ()):
+                                    if (
+                                        (getattr(m, "display_name", "") or "").lower() == low
+                                        or (getattr(m, "name", "") or "").lower() == low
+                                        or (getattr(m, "global_name", "") or "").lower() == low
+                                    ):
+                                        target_user = m
+                                        break
+                        except Exception:
+                            pass
+                    if target_user is not None:
+                        try:
+                            await target_user.send(dm_text)
                             dm_sent = True
-                    except Exception:
-                        dm_sent = False
+                        except Exception as e:
+                            logger.warning(f"Impossibile inviare DM alert Vendor Search a {owner_name} ({owner_id}): {e}")
                 hit_info["dm_sent"] = dm_sent
-
-                # Fallback sul canale testuale Discord se DM chiusi o senza ID utente
-                if not dm_sent and player_manager is not None:
-                    try:
-                        player = None
-                        for p in (getattr(player_manager, "players", {}) or {}).values():
-                            g = getattr(p, "guild", None)
-                            if g and str(g.id) == str(gid):
-                                player = p
-                                break
-                        if player and getattr(player, "text_channel", None):
-                            mention = f"<@{owner_id}> " if owner_id.isdigit() else f"**{owner_name}** — "
-                            await player.text_channel.send(f"{mention}{dm_text}")
-                    except Exception:
-                        pass
+                # Solo chat privata (DM): mai inviare alert Vendor Search in #musica o altri canali pubblici.
             except Exception:
                 continue
 
