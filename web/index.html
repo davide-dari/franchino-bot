@@ -6702,12 +6702,37 @@ function renderUnifiedSportView() {
   };
 
   // Costruisci chip unificati per tutte le categorie sport disponibili (LiveScore + Streaming)
-  const liveStreamsAll = (_allSportMatches || []).filter(sm => {
+  let liveStreamsAll = (_allSportMatches || []).filter(sm => {
     if (!sm.watch_url || sm.is_finished) return false;
     const matched = _findLiveMatchForStream(sm);
     if (matched && matched.is_finished) return false;
     return !!sm.is_live;
   });
+  // Se il feed ESPN non risponde (può essere bloccato), usa le partite in diretta
+  // del feed LiveScore: ognuna ha già il link ufficiale «dove vederla».
+  if (!liveStreamsAll.length) {
+    const fromScores = [];
+    for (const st of stages) {
+      for (const m of (st.matches || [])) {
+        if (!m.is_live || m.is_finished || !m.watch_url) continue;
+        fromScores.push({
+          id: m.eid,
+          eid: m.eid,
+          title: `${m.home} vs ${m.away}`,
+          league: m.league || st.title || '',
+          sport_name: m.sport === 'basketball' ? '🏀 Basket' : '⚽ Calcio',
+          is_live: true,
+          score: m.score || '',
+          watch_url: m.watch_url,
+          watch_label: m.watch_label || '',
+          home_logo: m.home_logo,
+          away_logo: m.away_logo,
+          sport_type: m.sport === 'basketball' ? 2 : 1,
+        });
+      }
+    }
+    liveStreamsAll = fromScores;
+  }
   const catSet = new Set(['⚽ Calcio', '🏀 Basket']);
   const catCounts = {};
   for (const sm of liveStreamsAll) {
@@ -6793,7 +6818,8 @@ function renderUnifiedSportView() {
       for (const m of orderedMatches) {
         const stream = _findStreamForMatch(m);
         if (stream) matchedStreamIds.add(String(stream.id || stream.title));
-        if (_lsStreamOnly && (!stream || m.is_finished)) continue;
+        const watchUrl = (stream && stream.watch_url) || m.watch_url || '';
+        if (_lsStreamOnly && (!watchUrl || m.is_finished)) continue;
         if (!matchesQuery(`${m.home} ${m.away} ${st.title} ${m.league || ''}`)) continue;
         const stCls = m.is_live ? 'ls-status live' : (m.is_finished ? 'ls-status fin' : 'ls-status');
         const statusLabel = m.is_live ? (m.status || 'LIVE') : (m.is_finished ? 'FINITA' : (m.time || m.status || 'Oggi'));
@@ -6804,8 +6830,8 @@ function renderUnifiedSportView() {
           home: m.home, away: m.away, home_logo: m.home_logo, away_logo: m.away_logo,
           score: m.score || '- : -', status: statusLabel, quarters: m.quarters || []
         }));
-        const watchBtn = (stream && !m.is_finished)
-          ? `<button class="ls-watch-btn" onclick="event.stopPropagation();openWatch('${escAttr(stream.watch_url||'')}')">▶ Guarda</button>`
+        const watchBtn = (watchUrl && !m.is_finished)
+          ? `<button class="ls-watch-btn" onclick="event.stopPropagation();openWatch('${escAttr(watchUrl)}')">▶ Guarda</button>`
           : `<span></span>`;
         matchRows.push(`<div class="ls-match-row" role="button" tabindex="0" onclick="openMatchDetail(this)" data-match="${payload}">
           <span class="${stCls}">${_esc(statusLabel)}</span>

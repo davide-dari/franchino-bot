@@ -88,3 +88,57 @@ def watch_links(match: Dict[str, Any]) -> List[Dict[str, str]]:
         })
 
     return links
+
+
+# (regex sul testo «paese • competizione» del feed LiveScore, chiave in ESPN_LEAGUES)
+_LEAGUE_MATCHERS = [
+    (r"serie a\b.*\bbasket|\blega\b", "serie_a_basket"),
+    (r"italy\b.*\bserie a\b", "serie_a"),
+    (r"italy\b.*\bserie b\b", "serie_b"),
+    (r"italy\b.*\bcoppa italia\b", "coppa_italia"),
+    (r"\bchampions league\b", "champions_league"),
+    (r"\beuropa league\b", "europa_league"),
+    (r"\bconference league\b", "conference_league"),
+    (r"england\b.*\bpremier league\b", "premier_league"),
+    (r"spain\b.*\b(la ?liga|primera divisi[oó]n)\b", "la_liga"),
+    (r"germany\b.*\bbundesliga\b", "bundesliga"),
+    (r"france\b.*\bligue 1\b", "ligue_1"),
+    (r"\bnba\b", "nba"),
+    (r"\beuroleague\b", "euroleague"),
+    (r"\batp\b", "tennis_atp"),
+    (r"\bwta\b", "tennis_wta"),
+    (r"\bformula 1\b|\bf1\b", "f1"),
+]
+
+
+def channels_for_league(league_text: str, sport: str = "") -> str:
+    """Canali TV ufficiali di una competizione italiana/internazionale nota.
+
+    Il testo arriva dal feed LiveScore (es. "Italy • Serie A", "England • Premier
+    League"): si confronta con una tabella precisa paese+competizione per evitare
+    falsi positivi (es. "Israel • Liga Leumit" non è la Liga spagnola).
+    Stringa vuota se la competizione non è riconosciuta.
+    """
+    text = (league_text or "").lower().strip()
+    if not text:
+        return ""
+    try:
+        from sports_scraper import ESPN_LEAGUES
+    except Exception:
+        return ""
+
+    for pattern, key in _LEAGUE_MATCHERS:
+        config = ESPN_LEAGUES.get(key)
+        if config and re.search(pattern, text):
+            return str(config.get("tv_channels") or "")
+    return ""
+
+
+def watch_links_for_league(league_text: str, sport: str = "") -> List[Dict[str, str]]:
+    """Link «dove vederla» a partire dal solo nome della competizione (feed LiveScore)."""
+    channels = channels_for_league(league_text, sport)
+    return watch_links({
+        "tv_channels": channels,
+        "league": league_text,
+        "sport_name": sport,
+    })

@@ -435,12 +435,40 @@ async def enrich_streaming_matches_with_logos(matches: List[Dict[str, Any]]) -> 
     return matches
 
 
+def attach_watch_links(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Aggancia a ogni partita del feed LiveScore il link ufficiale «dove vederla».
+
+    Il feed LiveScore riporta solo il nome della competizione (es. "Italy • Serie A"):
+    da lì si ricavano le emittenti ufficiali italiane (DAZN, Sky/NOW, Mediaset, ...)
+    così il tasto «Guarda» della dashboard porta sempre a un link ufficiale, anche
+    quando il feed ESPN non ha eventi.
+    """
+    try:
+        from sports_broadcasters import watch_links_for_league
+    except Exception:
+        return payload
+
+    for stage in payload.get("stages") or []:
+        stage_title = str(stage.get("title") or "")
+        for match in stage.get("matches") or []:
+            if not isinstance(match, dict):
+                continue
+            league_text = str(match.get("league") or stage_title)
+            sport = str(match.get("sport") or "")
+            links = watch_links_for_league(league_text, sport)
+            match["watch"] = links
+            match["watch_url"] = links[0]["url"] if links else ""
+            match["watch_label"] = links[0]["label"] if links else ""
+    return payload
+
+
 def register_sports_live_routes(app: web.Application) -> None:
     async def api_sports_scores(request: web.Request):
         sport = (request.query.get("sport") or "soccer").strip().lower()
         date_str = (request.query.get("date") or "").strip()
         live_only = (request.query.get("live_only") or "0") in ("1", "true", "yes")
         payload = await fetch_scores(sport=sport, date_str=date_str, live_only=live_only)
+        payload = attach_watch_links(payload)
         return web.json_response(payload)
 
     async def api_sports_match(request: web.Request):

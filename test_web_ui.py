@@ -519,3 +519,37 @@ class TestSportsWhereToWatch(unittest.IsolatedAsyncioTestCase):
         async with TestClient(TestServer(app)) as client:
             r = await client.get("/api/sports/sources?match_id=1")
             self.assertEqual(r.status, 404)
+
+    def test_watch_links_for_league_from_livescore_name(self):
+        from sports_broadcasters import PROVIDERS, watch_links_for_league
+
+        links = watch_links_for_league("Italy • Serie A")
+        self.assertTrue(links)
+        self.assertEqual(links[0]["url"], PROVIDERS["dazn"]["url"])
+        self.assertIn("Sky Sport / NOW", [l["name"] for l in links])
+
+    def test_watch_links_for_league_ignores_foreign_lookalikes(self):
+        from sports_broadcasters import GUIDA_TV, watch_links_for_league
+
+        for name in ("Israel • Liga Leumit", "Libya • Premier League: Group A", "Japan • Emperor's Cup"):
+            links = watch_links_for_league(name)
+            self.assertEqual([l["url"] for l in links], [GUIDA_TV["url"]], name)
+
+    def test_attach_watch_links_annotates_livescore_payload(self):
+        from sports_live_hub import attach_watch_links
+
+        payload = {"stages": [{
+            "title": "Serie A",
+            "matches": [
+                {"eid": "1", "sport": "soccer", "league": "Italy • Serie A",
+                 "home": "Inter", "away": "Juventus", "is_live": True},
+                {"eid": "2", "sport": "soccer", "league": "Australia • A-League",
+                 "home": "Sydney", "away": "Melbourne", "is_live": False},
+            ],
+        }]}
+        out = attach_watch_links(payload)
+        serie_a = out["stages"][0]["matches"][0]
+        self.assertIn("dazn.com", serie_a["watch_url"])
+        self.assertEqual(serie_a["watch_label"], "Guarda su DAZN")
+        other = out["stages"][0]["matches"][1]
+        self.assertIn("sport.sky.it/guida-tv", other["watch_url"])
