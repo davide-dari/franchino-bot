@@ -437,3 +437,85 @@ class TestWebExtras(unittest.IsolatedAsyncioTestCase):
                     st_q = await (await client.get(f"/api/quiz/status?id={q_live['id']}")).json()
                     self.assertTrue(st_q["solved"])
                     self.assertEqual(st_q["winner"], "Davide")
+
+
+class TestSportsWhereToWatch(unittest.IsolatedAsyncioTestCase):
+    """Sport Live: tasto «Guarda» → link ufficiali «dove vederla», nessuno stream incorporato."""
+
+    def _make_app(self):
+        bot = SimpleNamespace(guilds=[], commands=[])
+        pm = SimpleNamespace(get_player=lambda _g: None)
+        return create_web_app(bot, pm)
+
+    def test_watch_links_dazn_sky_for_serie_a(self):
+        from sports_broadcasters import PROVIDERS, watch_links
+
+        links = watch_links({
+            "tv_channels": "DAZN (tutti i 10 match) • Sky Sport / NOW (3 match in co-esclusiva)",
+            "league": "Serie A",
+            "title": "Inter vs Juventus",
+        })
+        names = [link["name"] for link in links]
+        self.assertEqual(links[0]["url"], PROVIDERS["dazn"]["url"])
+        self.assertIn("Sky Sport / NOW", names)
+        self.assertIn("Guida TV Sky", names)
+
+    def test_watch_links_mediaset_for_coppa_italia(self):
+        from sports_broadcasters import PROVIDERS, watch_links
+
+        links = watch_links({
+            "tv_channels": "Mediaset (Canale 5, Italia 1, Mediaset Infinity in chiaro)",
+            "league": "Coppa Italia",
+        })
+        self.assertEqual(links[0]["url"], PROVIDERS["mediaset"]["url"])
+
+    def test_watch_links_never_points_to_madplay(self):
+        from sports_broadcasters import watch_links
+
+        links = watch_links({
+            "tv_channels": "Sky Sport / NOW",
+            "palinsesto_url": "https://web01.madplay77.ru/it/football.html",
+        })
+        for link in links:
+            self.assertNotIn("madplay", link["url"].lower())
+
+    def test_watch_links_fallback_is_sky_guide(self):
+        from sports_broadcasters import GUIDA_TV, watch_links
+
+        links = watch_links({"sport_name": "Curling", "title": "Italia vs Svezia"})
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0]["url"], GUIDA_TV["url"])
+
+    async def test_api_sports_exposes_official_watch_links_only(self):
+        app = self._make_app()
+        fake_matches = [{
+            "id": "espn-1",
+            "sport_name": "Calcio",
+            "title": "Inter vs Juventus",
+            "league": "Serie A",
+            "status": "20:45",
+            "is_live": True,
+            "tv_channels": "DAZN (tutti i 10 match) • Sky Sport / NOW",
+            "palinsesto_url": "https://www.legaseriea.it/it/serie-a/calendario-e-risultati",
+        }]
+        async with TestClient(TestServer(app)) as client:
+            with patch("sports_scraper.sports_scraper.get_tonight_matches", new=AsyncMock(return_value={"matches": fake_matches})) as mocked:
+                with patch("sports_live_hub.enrich_streaming_matches_with_logos", new=AsyncMock(side_effect=lambda m: m)):
+                    r = await client.get("/api/sports")
+                    self.assertEqual(r.status, 200)
+                    data = await r.json()
+                    # il palinsesto della dashboard non usa più MadPlay
+                    self.assertTrue(mocked.await_args.kwargs.get("include_madplay") is False)
+                    match = data["matches"][0]
+                    self.assertIn("dazn.com", match["watch_url"])
+                    self.assertEqual(match["watch"][0]["name"], "DAZN")
+                    self.assertIn("guide_url", data)
+                    # i vecchi campi delle fonti streaming non ci sono più
+                    for legacy in ("url", "match_url", "is_madplay", "stream_page"):
+                        self.assertNotIn(legacy, match if legacy != "stream_page" else data)
+
+    async def test_sports_sources_endpoint_is_gone(self):
+        app = self._make_app()
+        async with TestClient(TestServer(app)) as client:
+            r = await client.get("/api/sports/sources?match_id=1")
+            self.assertEqual(r.status, 404)

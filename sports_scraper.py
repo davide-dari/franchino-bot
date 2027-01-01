@@ -1024,17 +1024,19 @@ class SportsScraper:
         self,
         sport_filter: Optional[str] = None,
         league_filter: Optional[str] = None,
+        include_madplay: bool = True,
     ) -> Dict[str, Any]:
         """
         Raccoglie il palinsesto degli incontri di oggi e stasera per tutti gli sport o per uno sport/lega specificata.
         Unifica i feed ESPN (Serie A, Champions, Premier, NBA, Tennis, Euroleague) con lo streaming live di MadPlay77.
+        Con include_madplay=False (usato dalla dashboard) il palinsesto arriva solo dai feed ESPN.
         """
         rome_now = datetime.now(ROME_TZ)
         today_date_str = rome_now.strftime("%Y%m%d")
         today_iso_prefix = rome_now.strftime("%Y-%m-%d")
 
-        # 1. Recupera partite live da MadPlay77
-        madplay_events = await self.get_live_matches()
+        # 1. Recupera partite live da MadPlay77 (solo se richiesto)
+        madplay_events = await self.get_live_matches() if include_madplay else []
 
         # 2. Identifica le leghe da interrogare
         target_leagues = list(ESPN_LEAGUES.keys())
@@ -1212,7 +1214,9 @@ class SportsScraper:
         )
 
         pal_url = MADPLAY_FOOTBALL_PAGE
-        if sport_filter:
+        if not include_madplay:
+            pal_url = (matched_league_cfg or {}).get("palinsesto_url") or SKY_GUIDA_TV_URL
+        elif sport_filter:
             sf = sport_filter.lower()
             if sf in ("basket", "pallacanestro"):
                 pal_url = f"{MADPLAY_BASE_URL}/it/basketball.html"

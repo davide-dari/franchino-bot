@@ -1572,37 +1572,36 @@ def create_web_app(bot, player_manager) -> web.Application:
         return web.json_response({"songs": songs, "djs": djs, "wrapped": wrapped, "guild_name": guild.name})
 
     async def api_sports(request: web.Request):
+        """Palinsesto pulito: per ogni partita i link ufficiali «dove vederla».
+
+        Nessuno stream incorporato e nessuna fonte non autorizzata: il palinsesto
+        arriva dai feed ESPN e i tasti rimandano alle emittenti che detengono i
+        diritti (DAZN, Sky/NOW, Prime Video, Mediaset, RaiPlay, TV8, ...).
+        """
         from community_features import match_tracker
-        from sports_scraper import MADPLAY_FOOTBALL_PAGE, _build_madplay_iframe_url, sports_scraper
+        from sports_broadcasters import watch_links
+        from sports_scraper import SKY_GUIDA_TV_URL, sports_scraper
+
         guild, _ = _pick_guild_and_player(bot, player_manager, request.query.get("guild_id"))
         followed = match_tracker.list_followed(guild.id) if guild else []
-        res = await sports_scraper.get_tonight_matches()
+        res = await sports_scraper.get_tonight_matches(include_madplay=False)
         matches = []
         for m in (res.get("matches") or [])[:60]:
-            is_live = bool(m.get("is_live", False))
-            raw_link = (m.get("url") or "").strip()
-            is_generic = (not raw_link) or (raw_link.rstrip("/") == MADPLAY_FOOTBALL_PAGE.rstrip("/"))
-            match_id = m.get("id")
-            sport_type = m.get("sport_type", 1)
-            # Quando la partita è LIVE, il tasto apre direttamente il player video della partita su MadPlay77
-            if is_live and match_id:
-                direct_url = _build_madplay_iframe_url(match_id, sport_type)
-            elif not is_generic:
-                direct_url = raw_link
-            else:
-                direct_url = ""
             sport_label = (m.get("sport_name") or m.get("sport") or "🏆 Sport").strip()
+            links = watch_links(m)
+            primary = links[0] if links else {}
             matches.append({
-                "id": str(match_id or ""),
-                "sport_type": sport_type,
+                "id": str(m.get("id") or ""),
+                "sport_type": m.get("sport_type", 1),
                 "sport_name": sport_label,
                 "title": m.get("title", ""),
                 "league": m.get("league") or sport_label,
                 "status": m.get("status") or m.get("time") or "",
-                "is_live": is_live,
-                "url": direct_url,
-                "match_url": "" if is_generic else raw_link,
-                "is_madplay": bool(match_id) or ("madplay" in raw_link.lower()),
+                "is_live": bool(m.get("is_live", False)),
+                "watch": links,
+                "watch_url": primary.get("url", ""),
+                "watch_label": primary.get("label", ""),
+                "tv_channels": m.get("tv_channels") or "",
             })
         try:
             from sports_live_hub import enrich_streaming_matches_with_logos
@@ -1612,18 +1611,8 @@ def create_web_app(bot, player_manager) -> web.Application:
         return web.json_response({
             "followed": followed,
             "matches": matches,
-            "stream_page": MADPLAY_FOOTBALL_PAGE,
+            "guide_url": SKY_GUIDA_TV_URL,
         })
-
-    async def api_sports_sources(request: web.Request):
-        from sports_scraper import sports_scraper
-        match_id = (request.query.get("match_id") or "").strip()
-        sport_type = request.query.get("sport_type") or "1"
-        match_url = (request.query.get("match_url") or "").strip()
-        if not match_id:
-            return web.json_response({"sources": []})
-        sources = await sports_scraper.get_match_sources(match_id, sport_type=int(sport_type) if sport_type.isdigit() else 1, match_url=match_url)
-        return web.json_response({"sources": sources})
 
     async def api_follow(request: web.Request):
         from community_features import match_tracker
@@ -2253,7 +2242,6 @@ def create_web_app(bot, player_manager) -> web.Application:
     app.router.add_post("/api/sfx/delete", api_sfx_delete)
     app.router.add_get("/api/top", api_top)
     app.router.add_get("/api/sports", api_sports)
-    app.router.add_get("/api/sports/sources", api_sports_sources)
     app.router.add_post("/api/follow", api_follow)
     app.router.add_post("/api/unfollow", api_unfollow)
     app.router.add_get("/api/uo/alerts", api_uo_alerts)

@@ -3947,18 +3947,6 @@
   <div class="main-col">
   <div class="notch"></div>
 
-  <!-- MODALE SCELTA FONTE STREAMING (apre il player originale con tutto schermo nativo) -->
-  <div class="modal-bg" id="streamModal" onclick="if(event.target===this)closeStreamModal()">
-    <div class="modal-card" style="max-width:420px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
-        <h3 style="margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" id="streamModalTitle">🔴 Scegli fonte streaming</h3>
-        <button class="btn sec" style="padding:5px 10px" onclick="closeStreamModal()">✕</button>
-      </div>
-      <div class="muted" style="margin-bottom:12px">Premi una fonte per aprire direttamente il player originale (con tutto schermo nativo e senza blocchi):</div>
-      <div id="streamSourcesBar" style="display:flex;flex-direction:column;gap:8px"></div>
-    </div>
-  </div>
-
   <!-- MODALE DETTAGLIO PARTITA (Statistiche, Marcatori, Formazioni) -->
   <div class="modal-bg" id="matchDetailModal" onclick="if(event.target===this)closeMatchDetailModal()">
     <div class="modal-card" style="max-width:520px;max-height:min(86dvh,740px);overflow-y:auto">
@@ -4622,6 +4610,10 @@
           <div class="muted" style="font-size:12px">Risultati e dirette in corso</div>
         </div>
         <button class="btn sec" style="border-radius:99px;padding:7px 12px;font-size:12px" onclick="refreshCurrentSportView()">↻ Aggiorna</button>
+      </div>
+
+      <div class="muted" style="font-size:12px;margin:2px 0 10px">
+        «Guarda» apre l'emittente ufficiale della partita (DAZN, Sky/NOW, Prime Video, Mediaset, RaiPlay, TV8…): nessuno streaming incorporato.
       </div>
 
       <div class="sfx-seg" id="sportMainTabs" style="display:none">
@@ -6455,41 +6447,14 @@ async function loadTop() {
     : 'Nessun dato DJ.';
 }
 
-function closeStreamModal() {
-  document.getElementById('streamModal').classList.remove('open');
-}
-async function openStreamModal(url, title, matchId='', sportType=1, matchUrl='') {
-  document.getElementById('streamModalTitle').textContent = '🔴 ' + (title || 'Streaming Live');
-  const bar = document.getElementById('streamSourcesBar');
-  const renderSources = (list) => {
-    const clean = (list || []).filter(s => s && s.url && /^https?:\/\//i.test(s.url));
-    // Se matchUrl è presente (pagina partita completa), assicurati che sia disponibile e prima dell'iframe nudo
-    if (matchUrl && /^https?:\/\//i.test(matchUrl) && !clean.some(s => s.url === matchUrl)) {
-      clean.unshift({ label: '📡 Player 1 (Diretto)', url: matchUrl });
-    }
-    if (!clean.length) {
-      bar.innerHTML = '<div class="muted" style="padding:10px 0">Nessuna fonte streaming disponibile al momento per questa partita.</div>';
-      return;
-    }
-    bar.innerHTML = clean.map((s, idx) =>
-      `<a class="btn ${idx===0?'':'sec'}" href="${escAttr(s.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;text-align:left;display:flex;align-items:center;justify-content:space-between;padding:12px 14px"><span>${_esc(s.label || 'Player')}</span><span>↗</span></a>`
-    ).join('');
-  };
-  // Dai sempre priorità alla pagina partita reale (matchUrl / url) rispetto all'iframe embed nudo
-  const primaryUrl = (matchUrl && /^https?:\/\//i.test(matchUrl))
-    ? matchUrl
-    : ((url && /^https?:\/\//i.test(url)) ? url : '');
-  const fallback = primaryUrl ? [{ label: '📡 Player 1 (Diretto)', url: primaryUrl }] : [];
-  renderSources(fallback);
-  document.getElementById('streamModal').classList.add('open');
-
-  if (matchId) {
-    try {
-      const qs = `match_id=${encodeURIComponent(matchId)}&sport_type=${encodeURIComponent(sportType)}&match_url=${encodeURIComponent(matchUrl || '')}`;
-      const r = await api('/api/sports/sources?' + qs);
-      if ((r.sources || []).length > 0) renderSources(r.sources);
-    } catch (e) {}
+/* Tasto "Guarda": apre il link ufficiale «dove vederla» (emittente che detiene i
+   diritti o guida TV). Nessuno streaming incorporato, nessuna fonte non autorizzata. */
+function openWatch(url) {
+  if (!url || !/^https?:\/\//i.test(url)) {
+    toast('Nessun link ufficiale disponibile per questa partita', true);
+    return;
   }
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 let _allSportMatches = [];
@@ -6541,8 +6506,8 @@ function renderSportsList() {
     const hLogo = m.home_logo ? `<img class="ls-logo" src="${escAttr(m.home_logo)}" alt="" onerror="this.style.display='none'">` : '';
     const aLogo = m.away_logo ? `<img class="ls-logo" src="${escAttr(m.away_logo)}" alt="" onerror="this.style.display='none'">` : '';
     const scoreBadge = m.score ? `<span class="pill" style="color:var(--green);margin-right:4px;font-variant-numeric:tabular-nums">${_esc(m.score)}</span>` : '';
-    const rightEl = (m.is_live && m.url)
-      ? `<button class="stream-btn live" onclick="openStreamModal('${escAttr(m.url)}','${escAttr(m.title)}','${escAttr(m.id||'')}','${m.sport_type||1}','${escAttr(m.match_url||'')}')">🔴 Live</button>`
+    const rightEl = m.watch_url
+      ? `<a class="stream-btn${m.is_live ? ' live' : ''}" href="${escAttr(m.watch_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center">${m.is_live ? '🔴 Guarda' : '📺 Dove vederla'}</a>`
       : `<span class="pill" style="flex-shrink:0">${_esc(m.status || 'In arrivo')}</span>`;
     return `<div class="row-item">
       <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
@@ -6581,7 +6546,7 @@ function _findStreamForMatch(ev) {
   const eh = _normTeamKey(ev.home);
   const ea = _normTeamKey(ev.away);
   for (const sm of _allSportMatches) {
-    if (!sm.is_live || !sm.url) continue;
+    if (!sm.watch_url) continue;
     if (sm.eid && String(sm.eid) === String(ev.eid)) return sm;
     const parts = String(sm.title || '').split(/\s+vs\.?\s+|\s+-\s+/i);
     if (parts.length === 2) {
@@ -6738,7 +6703,7 @@ function renderUnifiedSportView() {
 
   // Costruisci chip unificati per tutte le categorie sport disponibili (LiveScore + Streaming)
   const liveStreamsAll = (_allSportMatches || []).filter(sm => {
-    if (!sm.url || sm.is_finished) return false;
+    if (!sm.watch_url || sm.is_finished) return false;
     const matched = _findLiveMatchForStream(sm);
     if (matched && matched.is_finished) return false;
     return !!sm.is_live;
@@ -6801,10 +6766,10 @@ function renderUnifiedSportView() {
           </span>`;
           scoresHtml = `<span class="ls-scores"></span>`;
         }
-        return `<div class="ls-match-row" role="button" tabindex="0" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">
+        return `<div class="ls-match-row" role="button" tabindex="0" onclick="openWatch('${escAttr(sm.watch_url||'')}')">
           <span class="${stCls}">${_esc(badge.txt)}</span>
           ${teamsHtml}
-          <button class="ls-watch-btn" onclick="event.stopPropagation();openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">▶ Guarda</button>
+          <button class="ls-watch-btn" onclick="event.stopPropagation();openWatch('${escAttr(sm.watch_url||'')}')">▶ Guarda</button>
           ${scoresHtml}
         </div>`;
       }).join('');
@@ -6840,7 +6805,7 @@ function renderUnifiedSportView() {
           score: m.score || '- : -', status: statusLabel, quarters: m.quarters || []
         }));
         const watchBtn = (stream && !m.is_finished)
-          ? `<button class="ls-watch-btn" onclick="event.stopPropagation();openStreamModal('${escAttr(stream.url)}','${escAttr(stream.title)}','${escAttr(stream.id||'')}','${stream.sport_type||1}','${escAttr(stream.match_url||'')}')">▶ Guarda</button>`
+          ? `<button class="ls-watch-btn" onclick="event.stopPropagation();openWatch('${escAttr(stream.watch_url||'')}')">▶ Guarda</button>`
           : `<span></span>`;
         matchRows.push(`<div class="ls-match-row" role="button" tabindex="0" onclick="openMatchDetail(this)" data-match="${payload}">
           <span class="${stCls}">${_esc(statusLabel)}</span>
@@ -6878,8 +6843,8 @@ function renderUnifiedSportView() {
         const aLogo = sm.away_logo ? `<img class="ls-logo" src="${escAttr(sm.away_logo)}" alt="" onerror="this.style.display='none'">` : '';
         const scoreStr = (matchedEv && matchedEv.score) ? matchedEv.score : (sm.score || '');
         const scoreBadge = scoreStr ? `<span class="pill" style="color:${isFin?'var(--muted)':'var(--green)'};margin-right:4px;font-variant-numeric:tabular-nums">${_esc(scoreStr)}</span>` : '';
-        const rightEl = (!isFin && sm.is_live && sm.url)
-          ? `<button class="ls-watch-btn" onclick="openStreamModal('${escAttr(sm.url)}','${escAttr(sm.title)}','${escAttr(sm.id||'')}','${sm.sport_type||1}','${escAttr(sm.match_url||'')}')">▶ Guarda</button>`
+        const rightEl = (!isFin && sm.watch_url)
+          ? `<button class="ls-watch-btn" onclick="openWatch('${escAttr(sm.watch_url)}')">▶ Guarda</button>`
           : `<span class="pill" style="flex-shrink:0${isFin?';opacity:.7':''}">${isFin ? 'FINITA' : _esc(sm.status || 'In arrivo')}</span>`;
         return `<div class="row-item">
           <div style="flex:1;min-width:0;display:flex;align-items:center;gap:8px">
